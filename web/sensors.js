@@ -743,9 +743,7 @@ function nodeStatus(mac, esp) {
   const n = heard.reduce((a, b) => (b.ago < a.ago ? b : a)), // its latest report
     silent = mine.some((m) => m.state == "silent"),
     parts = [
-      silent
-        ? tr("Silent, last heard {ago}", { ago: heardAgo(n.ago) })
-        : tr("Heard {ago}", { ago: heardAgo(n.ago) }),
+      silent ? tr("Silent, last heard {ago}", { ago: heardAgo(n.ago) }) : tr("Heard {ago}", { ago: heardAgo(n.ago) }),
     ];
   if (n.battery != null)
     parts.push(
