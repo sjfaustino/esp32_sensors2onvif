@@ -371,8 +371,9 @@ def test_settings_pages(page):
           'from before hardware settings' in page.text_content('#tree details:has(summary:has-text("Hardware"))')
           and page.is_disabled('#tree button:has-text("Save hardware")'))
     status = page.text_content('#tree .nodeStatus')
-    check("a node's card says how it is doing: when it was last heard, and its signal, or that it never was",
-          ('Heard' in status and 'signal' in status) or status == 'Not heard yet', status)
+    # Its signal and battery only when it sends them: a sensor that calls a web address has neither.
+    check("a node's card says how it is doing: when it was last heard, or that it never was",
+          status.startswith(('Heard ', 'Silent, last heard ')) or status == 'Not heard yet', status)
 
     # A node's own page, from its name on the Sensors page.
     page.click('#tree .nodeName a')
