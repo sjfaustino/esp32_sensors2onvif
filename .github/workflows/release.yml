@@ -17,7 +17,7 @@ permissions:
   contents: write
   id-token: write      # the build attestation's signing certificate
   attestations: write
-  actions: read        # whether the commit's Checks passed
+  actions: write       # whether the commit's Checks passed, and to start the install page's build
 
 jobs:
   release:
@@ -126,3 +126,11 @@ jobs:
           The firmware contains software by others under their own licences, listed in the `notices` file.
           EOF
           gh release create "$v" out/* --title "$v" --notes-file notes.md --verify-tag
+
+      # A release made with this workflow's own token starts no other workflow, so the install page's "release
+      # published" never fires for it; asked for by name, it does.
+      - name: Rebuild the install page with this release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref "$GITHUB_REF_NAME"

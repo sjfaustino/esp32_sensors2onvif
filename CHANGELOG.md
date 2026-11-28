@@ -5,6 +5,11 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+### Fixes
+
+- A release rebuilds the install page itself: one made by the release workflow starts no other workflow by its own
+  event, so v0.8.0's page was built by hand.
+
 ## [0.8.0] - 2026-11-28
 
 ### Security
