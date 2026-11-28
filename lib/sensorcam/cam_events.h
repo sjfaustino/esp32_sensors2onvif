@@ -37,6 +37,7 @@ enum CamEventKind : uint8_t {
   CAM_EVENT_BUSY_SENSOR = 20,          // a sensor fired CAM_BUSY_ALERTS times within an hour
   CAM_EVENT_TIME_REFUSED = 21,         // a hub event: an NTP reading too far from the clock; the detail is the step, as "+3600 s"
   CAM_EVENT_WAITING_CLEARED = 22,      // a hub event: the alerts waiting for the NVR were cleared on the page; the detail is how many
+  CAM_EVENT_BACKUP_NETWORK = 23,       // a hub event: active, it joined its backup Wi-Fi network; else back on its main one; the detail names it
   CAM_EVENT_KIND_COUNT                 // not a kind: one more than the last, so code can go through them all
 };
 // The one name for each event, used by the history, the CSV file, the web page and the webhook.
@@ -57,9 +58,10 @@ struct CamDailyCheck {
   int alerts = 0, notDelivered = 0;   // in the last day
   bool allCounted = true;             // false when the events kept in memory do not reach back a whole day
   bool nvrListening = false;
-  long long testAgoS = -1;  // since the last test alert; -1 when none is among the events kept in memory
-  uint32_t memoryLow = 0;   // the least free memory since the last daily check, in bytes; 0 when not known
-  uint32_t stackLeast = 0;  // the least the main loop's stack has had free since the start, in bytes; 0 when not known
+  long long testAgoS = -1;    // since the last test alert; -1 when none is among the events kept in memory
+  uint32_t memoryLow = 0;     // the least free memory since the last daily check, in bytes; 0 when not known
+  uint32_t stackLeast = 0;    // the least the main loop's stack has had free since the start, in bytes; 0 when not known
+  std::string backupNetwork;  // the backup Wi-Fi network the hub is on; empty on the main one
 };
 std::string camDailyMessage(const CamDailyCheck& d);
 

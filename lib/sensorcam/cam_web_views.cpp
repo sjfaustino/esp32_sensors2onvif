@@ -138,6 +138,10 @@ std::string CamWeb::overviewJson(uint32_t now) {
       j.null("last");
     }
     j.num("dropped", memoryFailures()).num("uptime_s", now / 1000).flag("storageFailed", cfg_.storageFailed);
+    std::string backup;
+    uint32_t backupS = 0;
+    bool onBackup = radio_->onBackupNetwork(backup, backupS);
+    j.object("network").flag("backup", onBackup).str("name", backup).num("for_s", onBackup, backupS).end();
     // For the Overview's checklist: what must be right before the hub can be trusted.
     time_t t = chip_->wallTime(), lastTest = alarm_.lastTestAt();
     for (int n = 0; n < alarm_.log().count(); n++)

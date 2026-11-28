@@ -5,6 +5,12 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+### Added
+
+- The hub says when it is on its backup Wi-Fi network: each move is logged and sent as **on backup network** and
+  **back on main network**, the bar at the top of every page says so meanwhile, and so does the daily check. The NVR
+  is usually on the main network, so on the backup the hub's alerts may not reach it.
+
 ### Fixes
 
 - One outage of the main Wi-Fi network no longer moves the hub off it for good. Joining the backup made the backup the

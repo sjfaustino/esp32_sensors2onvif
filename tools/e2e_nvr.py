@@ -505,6 +505,24 @@ def a_push_answered_with_an_error_is_sent_again(s):
 
 
 @case(pc=True)
+def the_backup_network_is_told(s):
+    """The NVR is usually on the main network, so the hub on its backup may not reach it: each move is an event, and the
+    Overview says where it is meanwhile."""
+    try:
+        control('network-backup')
+        moved = poll(event_list, lambda l: l and l[0]['kind'] == 23)
+        check('joining the backup network is an event, naming it', moved and moved[0]['active'] and moved[0]['detail'] == 'test-backup'
+              and moved[0]['event'] == 'on backup network', moved[:1])
+        net = get_json('/api/overview')['network']
+        check('and the Overview says so meanwhile', net['backup'] and net['name'] == 'test-backup' and net['for_s'] == 90, net)
+    finally:
+        control('network-main')
+    back = poll(event_list, lambda l: l and l[0]['kind'] == 23 and not l[0]['active'])
+    check('getting back on the main network is one too', back and back[0]['event'] == 'back on main network', back[:1])
+    check('and the Overview no longer says so', get_json('/api/overview')['network']['backup'] is False)
+
+
+@case(pc=True)
 def an_alert_push_takes_a_socket_from_a_page(s):
     """The board has 16 sockets, and a browser alone holds six. A push that finds none takes the place of the oldest web
     connection that is not the NVR's: an alert outranks a page."""

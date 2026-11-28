@@ -41,6 +41,7 @@ const char* camEventName(uint8_t kind, bool active, bool delayed) {
     case CAM_EVENT_BUSY_SENSOR: return "firing often";
     case CAM_EVENT_TIME_REFUSED: return "time refused";
     case CAM_EVENT_WAITING_CLEARED: return "waiting alerts cleared";
+    case CAM_EVENT_BACKUP_NETWORK: return active ? "on backup network" : "back on main network";
     default: return !active ? "clear" : delayed ? "delayed alert" : "alert";
   }
 }
@@ -107,6 +108,13 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
           "{0}: {1} nodes stopped reporting at the same time. Batteries fail one at a time, so something may be blocking the radio, such as a "
           "jammer",
           {who, std::to_string(leadingNumber(detail))});
+    case CAM_EVENT_BACKUP_NETWORK:
+      return delayed  // here: not the backup but the main network again
+                 ? camText("{0} is back on its main Wi-Fi network, {1}", {who, detail})
+                 : camText(
+                       "{0} has joined its backup Wi-Fi network, {1}, as its main one is not answering: the NVR gets its alerts only if it is on "
+                       "that network too",
+                       {who, detail});
     case CAM_EVENT_WAITING_CLEARED:
       return camText("{0}: {1} alerts waiting for the NVR were cleared on the web page, so it will not record them",
                      {who, std::to_string(leadingNumber(detail))});
@@ -173,6 +181,7 @@ std::string camDailyMessage(const CamDailyCheck& d) {
   // Told only when low, as a figure every day would be read past; the JSON has it every day.
   if (d.memoryLow && d.memoryLow < CAM_MEMORY_LOW_WARN)
     m += "; " + camText("free memory fell to {0} KB, which risks dropped work: see Device info", {std::to_string(d.memoryLow / 1024)});
+  if (!d.backupNetwork.empty()) m += "; " + camText("on its backup Wi-Fi network, {0}, as its main one is not answering", {d.backupNetwork});
   // Every day while it stays so, as the least since the start cannot come back up; a stack overflow restarts the hub.
   if (d.stackLeast && d.stackLeast < CAM_STACK_LOW_WARN)
     m += "; " + camText("the main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info",

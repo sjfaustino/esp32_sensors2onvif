@@ -194,6 +194,8 @@ class CamRadio {
   virtual void onvifNetwork(SoapContext& s) {}                                 // fills in the hub's network details for ONVIF clients
   virtual void espNowInfo(CamJson& j) { j.str("mac", "").num("channel", 0); }  // the Nodes and pairing page's: the hub's mac and channel
   virtual int wifiChannel() { return 0; }                                      // told to nodes in the pairing answer
+  // On the backup Wi-Fi network: its name, and how many seconds since it was joined. False on the main one.
+  virtual bool onBackupNetwork(std::string& name, uint32_t& forS) { return false; }
   virtual bool hasEspNow() { return false; }
   // Sends an ESP-NOW message, a confirmation, to a sensor node. Called from the task that calls poll().
   virtual void espNowSend(const uint8_t mac[6], const uint8_t* data, int len) {}

@@ -23,6 +23,7 @@ static const char ESPNOW_KEY[] = "test-espnow-key-0123456789";
 static bool setupOn = false;
 static bool firmwareRefused = false;            // the next update cannot start, as on a board short of memory
 static uint32_t diskTotal = 10u * 1024 * 1024;  // a pretend storage size, which the test can shrink
+static bool onBackupNet = false;                // as the board's hub on its backup network; see network-backup
 static std::string lastSent;                    // the last ESP-NOW message the hub sent, as hex: this build has no radio to send it on
 static std::string allSent;                     // every one since "all-sent" was last asked, each as lastSent, joined by ";"
 
@@ -66,6 +67,9 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
   static uint32_t counter = 77;
   if (command == "setup-on" || command == "setup-off") {  // stands in for the board opening and closing its setup network
     setupOn = command == "setup-on";
+  } else if (command == "network-backup" || command == "network-main") {  // the hub moves to its backup network, or back
+    onBackupNet = command == "network-backup";
+    hub.backupNetwork(onBackupNet, onBackupNet ? "test-backup" : "test-net");
   } else if (command == "push-no-socket") {  // the next push finds no socket, as when the board's 16 are all taken
     camPostSocketsFail = 1;
   } else if (command == "end-alerts") {  // so the test need not wait out each hold
@@ -245,6 +249,12 @@ class TestChip : public CamChip {
 
 class TestRadio : public CamRadio {
  public:
+  bool onBackupNetwork(std::string& name, uint32_t& forS) override {
+    if (!onBackupNet) return false;
+    name = "test-backup";
+    forS = 90;
+    return true;
+  }
   bool setupActive() override { return setupOn; }
   void wifiNetworks(CamJson& j) override {  // a network name can hold any character, so the second one tests the escaping
     j.str("name", "hub.local").str("current", "").str("backup", "").flag("scanning", false).array("networks");

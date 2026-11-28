@@ -150,6 +150,34 @@ static void closeSetup() {
   Serial.println("Joined Wi-Fi; setup network closed.");
 }
 
+// Which of the two networks the hub is on, by the one joined: the plan already counts a try at the main network as
+// back, and a try that fails would then tell the backup twice. Kept as it was while off both.
+static bool onBackup = false;
+static uint32_t backupAt = 0;
+static int networkMove = 0;
+
+static void noteWhichNetwork(bool connected, uint32_t now) {
+  if (!connected || !settings.wifiSsid[1].length()) return;
+  bool backup = WiFi.SSID() == settings.wifiSsid[1] && WiFi.SSID() != settings.wifiSsid[0];
+  if (backup == onBackup) return;
+  onBackup = backup;
+  backupAt = now;
+  networkMove = backup ? 1 : -1;
+}
+
+bool backupNetworkInfo(std::string& name, uint32_t& forS) {
+  if (!onBackup) return false;
+  name = settings.wifiSsid[1].c_str();
+  forS = (millis() - backupAt) / 1000;
+  return true;
+}
+
+int takeNetworkMove() {
+  int move = networkMove;
+  networkMove = 0;
+  return move;
+}
+
 bool keepOnNetwork(bool connected, bool justLost) {
   CamWifiPlan::Pass p;
   p.now = millis();
@@ -179,6 +207,7 @@ bool keepOnNetwork(bool connected, bool justLost) {
     p.setupOpen = false;
     Serial.println("The setup network's 15 minutes are up; press the button to open it again.");
   }
+  noteWhichNetwork(connected, p.now);
   int act = plan.step(p);
   if (act & CamWifiPlan::CLOSE_SETUP) closeSetup();
   if (act & CamWifiPlan::OPEN_SETUP) openSetup();

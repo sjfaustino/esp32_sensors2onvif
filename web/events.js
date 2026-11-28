@@ -84,6 +84,14 @@
       tr("Alerts that were waiting for the NVR were cleared on purpose, so it will not record them."),
       tr("If nobody here cleared them, change the hub password: whoever did could also disarm the hub."),
     ],
+    23: [
+      tr(
+        "The hub moved between its main and backup Wi-Fi networks. On the backup it looks for the main network every few minutes and goes back once it is there.",
+      ),
+      tr(
+        "While it is on the backup, check that the NVR still listens: alerts reach it only if it is on that network too.",
+      ),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)
@@ -194,7 +202,7 @@
   }
   // Filtered here, from the list the hub sends, so the hub builds nothing more for it.
   const ALERT_KINDS = [0, 3, 5, 10, 13, 15],
-    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22];
+    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23];
   // Each event's label in the colour of what it is: red an alert, amber a problem, green the NVR back, the arm modes in
   // their own colours, grey the rest.
   function kindChip(e, what) {
@@ -206,7 +214,7 @@
             : "none"
           : k == 15
             ? "bad"
-            : k == 7
+            : k == 7 || (k == 23 && !e.active)
               ? "ok"
               : k == 11
                 ? "away"

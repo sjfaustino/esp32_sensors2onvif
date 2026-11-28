@@ -92,6 +92,11 @@ static void the_daily_check_says_what_matters() {
   d.stackLeast = 700;
   TEST_ASSERT_TRUE(camDailyMessage(d).find("the main loop's stack came within 700 bytes of running out") != std::string::npos);
   d.stackLeast = 0;  // not known
+  // On the backup network, the NVR may not be there: said every day while it lasts.
+  d.backupNetwork = "Fabrica";
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("on its backup Wi-Fi network, Fabrica, as its main one is not answering") != std::string::npos);
+  d.backupNetwork.clear();
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("backup") == std::string::npos);
   // Over a month since the last test alert, the daily check asks for one, so the reminder reaches the phone.
   d.testAgoS = 31LL * 86400;
   TEST_ASSERT_TRUE(camDailyMessage(d).find("last test alert 31 days 0 h ago, over a month: send one from the hub's Overview") != std::string::npos);

@@ -189,6 +189,8 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
     chip_->health(health);
     d.memoryLow = health.lowFree;
     d.stackLeast = health.stackLeast;
+    uint32_t backupS = 0;
+    if (!cfg_.radio || !cfg_.radio->onBackupNetwork(d.backupNetwork, backupS)) d.backupNetwork.clear();
     // The last test as the hub keeps it, too, which outlasts the events kept in memory, so a reminder is not sent early.
     time_t kept = alarm_.lastTestAt();
     if (kept >= CAM_CLOCK_VALID_AFTER && kept <= t && (d.testAgoS < 0 || (long long)(t - kept) < d.testAgoS)) d.testAgoS = (long long)(t - kept);
@@ -200,7 +202,7 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
             j.end().num("alerts", d.alerts).flag("allCounted", d.allCounted).num("notDelivered", d.notDelivered);
             j.flag("nvrListening", d.nvrListening).str("mode", d.mode).num("testAgo_s", d.testAgoS >= 0, d.testAgoS);
             j.num("memoryLow_kb", d.memoryLow != 0, d.memoryLow / 1024).num("memoryLowWeb", health.lowWeb).num("memoryLowVideo", health.lowVideo);
-            j.num("stackLeast", d.stackLeast != 0, d.stackLeast);
+            j.num("stackLeast", d.stackLeast != 0, d.stackLeast).str("backupNetwork", !d.backupNetwork.empty(), d.backupNetwork);
             j.str("message", message);
           }));
     chip_->healthDayStart();  // told: the next daily check tells the low from here

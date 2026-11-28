@@ -837,6 +837,20 @@ def test_a_hub_that_stops_answering_is_not_shown_as_all_good(page):
     page.unroute('**/api/overview')
 
 
+def test_the_bar_says_when_the_hub_is_on_its_backup_network(page):
+    """The NVR is usually on the main network: while the hub is on its backup, the bar on every page says so."""
+    real = get_json('/api/overview')
+    real['network'] = {'backup': True, 'name': 'Fabrica', 'for_s': 600}
+    page.route('**/api/overview', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps(real)))
+    try:
+        page.goto(URL + '#device')
+        check('the bar says the hub is on its backup network, and which',
+              page_wait(page, lambda: 'backup Wi-Fi network, Fabrica' in (page.text_content('#status') or '')
+                        and 'attention' in page.get_attribute('#status', 'class')), page.text_content('#status'))
+    finally:
+        page.unroute('**/api/overview')
+
+
 def test_a_moving_picture_plays_when_shown(page):
     """Show it on a moving picture plays its frames, 2 a second, as the hub does, not just the first. The stored picture
     is the hub's own shape: one SPS, then each frame's PPS and IDR; each frame goes to the decoder as a picture of its own."""
@@ -1020,6 +1034,7 @@ def page_cases(nvr, storage):
         ('a_sensor_camera', on_page(test_a_sensor_camera)),
         ('sensor_pictures', on_page(test_sensor_pictures)),
         ('a_moving_picture_plays_when_shown', on_page(test_a_moving_picture_plays_when_shown)),
+        ('the_bar_says_when_the_hub_is_on_its_backup_network', on_page(test_the_bar_says_when_the_hub_is_on_its_backup_network)),
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
         ('the_wifi_page_frames_the_setup_page', on_page(test_the_wifi_page_frames_the_setup_page)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),

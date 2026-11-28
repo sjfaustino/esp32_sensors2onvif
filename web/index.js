@@ -260,6 +260,8 @@
       );
     if (o.nvr.set && !o.nvr.listening) bad.push(tr("the NVR is not listening, so alerts are not recorded"));
     if (o.mode == "disarmed") attention.push(tr("disarmed"));
+    if (o.network && o.network.backup)
+      attention.push(tr("on its backup Wi-Fi network, {name}", { name: o.network.name }));
     if (o.problems.length) attention.push(trCount(o.problems.length, "{n} sensor problem", "{n} sensor problems"));
     const todo = readyItems(o).filter((i) => !i.ok).length;
     if (todo) attention.push(trCount(todo, "{n} setup step left", "{n} setup steps left"));

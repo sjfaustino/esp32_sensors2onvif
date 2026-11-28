@@ -101,6 +101,9 @@ The hub keeps a main and a backup network. It tries the main network for 30 seco
 On the backup, it looks for the main network every 2 minutes, in the background without leaving the backup, and goes
 back to it once it is seen; should the main network then not take it, the wait doubles, up to 30 minutes. So an
 outage of the main network, as while its router restarts, puts the hub on the backup only for as long as it lasts.
+Each move is logged and sent with node problems, as **on backup network** and **back on main network**, the bar at the
+top of every page says so while the hub is on the backup, and so does the daily check: the NVR is usually on the main
+network, and gets the hub's alerts only if it is on the backup too.
 
 If neither works, or none is saved, the hub opens its own network, `esp-alarmhub-setup`, protected by the hub password.
 It uses WPA3, which phones from 2019 on and Windows 10 and macOS from that time on can join; an older device cannot.
@@ -301,7 +304,8 @@ A saved token is never shown again; leave the field blank to keep it, or tick **
 internet, such as Telegram, Pushover or ntfy.sh itself, need https, which the hub does not have: reach them through
 a server on your network, such as Home Assistant or a self-hosted ntfy that forwards to ntfy.sh. Events are `alert`, `delayed alert`, `went silent`, `low battery`, `weak signal`,
 `node restarted by a fault`, `battery running out`, `possible jamming`, `firing often`, `alert not delivered`, `delayed alert not delivered`, `NVR not listening`,
-`NVR listening again`, `hub started`, `network lost`, `time refused`, `waiting alerts cleared`, `armed`, `disarmed` and `test`.
+`NVR listening again`, `hub started`, `network lost`, `on backup network`, `back on main network`, `time refused`, `waiting alerts cleared`, `armed`,
+`disarmed` and `test`.
 The hub's own events have `"sensor":"hub"` and an empty name, and give the reason a hub started as `"detail"`. An alert not delivered is sent
 whenever alerts or node problems are; the hub's own events are sent with node problems.
 **Daily check at** sends one message a day at that local time, as event `daily check` from `"sensor":"hub"`: how many
@@ -420,7 +424,7 @@ conditions:
       {{ trigger.to_state.attributes.event_type in ['went silent', 'low battery', 'weak signal',
          'node restarted by a fault', 'battery running out', 'possible jamming', 'firing often',
          'alert not delivered', 'delayed alert not delivered', 'NVR not listening', 'time refused',
-         'waiting alerts cleared'] }}
+         'waiting alerts cleared', 'on backup network'] }}
 actions:
   - action: notify.mobile_app_phone
     data:

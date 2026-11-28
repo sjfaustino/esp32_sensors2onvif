@@ -3966,6 +3966,41 @@ msgctxt "message"
 msgid "waiting alerts cleared"
 msgstr "alertas em espera apagados"
 
+msgid "on backup network"
+msgstr "na rede de reserva"
+
+msgctxt "message"
+msgid "on backup network"
+msgstr "na rede de reserva"
+
+msgid "back on main network"
+msgstr "de volta à rede principal"
+
+msgctxt "message"
+msgid "back on main network"
+msgstr "de volta à rede principal"
+
+msgctxt "message"
+msgid "on its backup Wi-Fi network, {0}, as its main one is not answering"
+msgstr "na rede Wi-Fi de reserva, {0}, porque a principal não responde"
+
+msgctxt "message"
+msgid "{0} has joined its backup Wi-Fi network, {1}, as its main one is not answering: the NVR gets its alerts only if it is on that network too"
+msgstr "{0} entrou na rede Wi-Fi de reserva, {1}, porque a principal não responde: o NVR só recebe os alertas se também estiver nessa rede"
+
+msgctxt "message"
+msgid "{0} is back on its main Wi-Fi network, {1}"
+msgstr "{0} voltou à rede Wi-Fi principal, {1}"
+
+msgid "on its backup Wi-Fi network, {name}"
+msgstr "na rede Wi-Fi de reserva, {name}"
+
+msgid "The hub moved between its main and backup Wi-Fi networks. On the backup it looks for the main network every few minutes and goes back once it is there."
+msgstr "A central mudou entre a rede Wi-Fi principal e a de reserva. Na de reserva, procura a principal a cada poucos minutos e volta a ela assim que estiver disponível."
+
+msgid "While it is on the backup, check that the NVR still listens: alerts reach it only if it is on that network too."
+msgstr "Enquanto estiver na de reserva, confirme que o NVR continua a ouvir: os alertas só lhe chegam se também estiver nessa rede."
+
 msgctxt "message"
 msgid "{0}: {1} alerts waiting for the NVR were cleared on the web page, so it will not record them"
 msgstr "{0}: {1} alertas à espera do NVR foram apagados na página web, por isso não os gravará"
