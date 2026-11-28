@@ -107,14 +107,16 @@ def check_commit(untested):
     gh = shutil.which('gh')
     if not gh:
         fail("the GitHub CLI (gh) is needed to see CI's verdict; install it, or add --untested")
+    # A commit can have several runs: its branch's, main's, and a release tag's, which starts after the others passed.
+    # One that passed is enough; otherwise the newest says why not.
     out = subprocess.run([gh, 'run', 'list', '--commit', sha, '--workflow', 'Checks', '--json', 'status,conclusion,url',
-                          '--limit', '1'], cwd=ROOT, capture_output=True, text=True)
+                          '--limit', '10'], cwd=ROOT, capture_output=True, text=True)
     runs = json.loads(out.stdout or '[]') if out.returncode == 0 else None
     if runs is None:
         fail("could not ask GitHub for CI's verdict: " + out.stderr.strip())
     if not runs:
         fail(f'CI has no run for {sha[:7]} yet')
-    run = runs[0]
+    run = next((r for r in runs if r['status'] == 'completed' and r['conclusion'] == 'success'), runs[0])
     if run['status'] != 'completed':
         fail(f'CI is still checking {sha[:7]}: {run["url"]}')
     if run['conclusion'] != 'success':
