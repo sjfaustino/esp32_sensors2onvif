@@ -149,8 +149,9 @@ Batteries run out one node at a time. When two or more nodes that had been repor
 half an hour of each other, the hub logs **possible jamming** as one of its own events, with how many, and sends it with
 node problems; with the Nodes and pairing page's NVR alarm on, the NVR records it as an alert from each of them. A node counts as
 stopped once its regular report is a fifth of its report time late, and a minute more, so how soon this is noticed
-depends on how often the nodes report: every 2 hours, the nodes' default, it takes about two and a half hours, little
-sooner than "went silent"; every 10 minutes, set under each node's Node settings, about 12 minutes. Only nodes that say
+depends on how often the nodes report: every 10 minutes, the nodes' default from their 0.4.0, about 12 minutes; every
+2 hours, as earlier nodes did, about two and a half hours, little sooner than "went silent". Each node's Node settings
+can change it. Only nodes that say
 how often they report, or are told, count, and only once they have reported since the hub started.
 
 A sensor that fires 20 times within an hour is logged once as **firing often** and sent with node problems: it is more
