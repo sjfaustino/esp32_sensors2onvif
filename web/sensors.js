@@ -732,7 +732,32 @@ function clearPanel() {
   };
   return d;
 }
-function render(t) {
+// How the node is doing, from its latest reports, so its card says it without a visit to Nodes and pairing: when it was
+// last heard, or that it went silent, its battery and its signal. esp is /api/espnow's, or null if it could not be read.
+function nodeStatus(mac, esp) {
+  if (!esp) return "";
+  const { batteryLeft, heardAgo, signal } = window.hub,
+    mine = esp.nodes.filter((n) => n.node == mac),
+    heard = mine.filter((n) => n.ago != null);
+  if (!heard.length) return el("div", { className: "nodeStatus", textContent: tr("Not heard yet") });
+  const n = heard.reduce((a, b) => (b.ago < a.ago ? b : a)), // its latest report
+    silent = mine.some((m) => m.state == "silent"),
+    parts = [
+      silent
+        ? tr("Silent, last heard {ago}", { ago: heardAgo(n.ago) })
+        : tr("Heard {ago}", { ago: heardAgo(n.ago) }),
+    ];
+  if (n.battery != null)
+    parts.push(
+      tr("battery {n}%", { n: n.battery }) +
+        (n.low ? tr(" (low)") : "") +
+        (n.saving ? tr(", saving it") : "") +
+        (n.daysLeft == null ? "" : ", " + batteryLeft(n.daysLeft)),
+    );
+  if (n.rssi != null) parts.push(tr("signal {signal}", { signal: signal(n.rssi) }));
+  return el("div", { className: "nodeStatus" + (silent || n.low ? " bad" : ""), textContent: parts.join(" · ") });
+}
+function render(t, esp) {
   $("usage").textContent = t.total
     ? tr(
         "Picture storage: {used} KB of {total} KB used. {kept} KB of what is left is kept for the event history, so pictures cannot use it.",
@@ -819,6 +844,7 @@ function render(t) {
             }),
           ),
           names.length ? el("div", { className: "mac", textContent: s.mac }) : "",
+          nodeStatus(s.mac, esp),
         ),
         el(
           "span",
@@ -912,7 +938,8 @@ function render(t) {
 $("showNames").onchange = () => $("view-sensors").classList.toggle("showNames", $("showNames").checked);
 async function load() {
   try {
-    render(await call("GET", "/api/tree"));
+    const [tree, esp] = await Promise.all([call("GET", "/api/tree"), call("GET", "/api/espnow").catch(() => null)]);
+    render(tree, esp);
   } catch (e) {
     say(e.message, true);
   }

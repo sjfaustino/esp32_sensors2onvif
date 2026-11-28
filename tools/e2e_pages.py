@@ -370,6 +370,9 @@ def test_settings_pages(page):
     check("a node's Hardware says when its firmware is too old to take settings",
           'from before hardware settings' in page.text_content('#tree details:has(summary:has-text("Hardware"))')
           and page.is_disabled('#tree button:has-text("Save hardware")'))
+    status = page.text_content('#tree .nodeStatus')
+    check("a node's card says how it is doing: when it was last heard, and its signal, or that it never was",
+          ('Heard' in status and 'signal' in status) or status == 'Not heard yet', status)
 
     # A node's own page, from its name on the Sensors page.
     page.click('#tree .nodeName a')
@@ -383,6 +386,8 @@ def test_settings_pages(page):
     page.goto(URL + '#espnow')
     page.wait_for_selector('#guideSteps li')
     check('"Add a node" shows its steps', 'Let it pair' in page.text_content('#guideSteps'), page.text_content('#guideSteps'))
+    check("and links to the nodes' install page to flash one",
+          page.get_attribute('#guideSteps a.btn', 'href') == 'https://sjfaustino.github.io/esp32_sensors2onvif_node/')
 
     get(f'/sensor?{sid(1)}')  # an alert of its own to see there, whatever ran before
     control('end-alerts')

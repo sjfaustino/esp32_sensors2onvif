@@ -2069,9 +2069,6 @@ msgstr "Agora toque onde está {sensor} na planta."
 msgid "On the Sensors page, name each of its sensors by where it is, such as Back door: alerts and notifications use the name."
 msgstr "Na página Sensores, dê a cada sensor o nome do sítio onde está, como Porta das traseiras: os alertas e as notificações usam esse nome."
 
-msgid "On the Sensors page, under the node's Hardware, choose its sensor and the pins you wired."
-msgstr "Na página Sensores, no Hardware do nó, escolha o sensor e os pinos que ligou."
-
 msgid "Once the node says hello, it is listed under Pairing below with its fingerprint."
 msgstr "Quando o nó se apresentar, aparece em Emparelhamento, abaixo, com a sua impressão digital."
 
@@ -2143,9 +2140,6 @@ msgstr "Passe por ele vindo de onde viria um intruso, e cada um dos seus sensore
 
 msgid "Weak: move the node or the hub"
 msgstr "Fraco: mude o nó ou a central de sítio"
-
-msgid "Write the node's firmware to it over USB: run python tools/flasher.py in the node project and choose its board, which also prints its label with its fingerprint. Or build it with PlatformIO, as the node's README says."
-msgstr "Grave o firmware no nó por USB: execute python tools/flasher.py no projeto do nó e escolha a placa, o que também imprime a etiqueta com a impressão digital. Ou compile-o com o PlatformIO, como diz o README do nó."
 
 msgid "Yes"
 msgstr "Sim"
@@ -4229,3 +4223,27 @@ msgstr "O que a luz de um nó diz"
 
 msgid "While pairing"
 msgstr "Durante o emparelhamento"
+
+msgid "Choose its hardware"
+msgstr "Escolher o hardware"
+
+msgid "Heard {ago}"
+msgstr "Ouvido {ago}"
+
+msgid "Open the node's install page"
+msgstr "Abrir a página de instalação do nó"
+
+msgid "Silent, last heard {ago}"
+msgstr "Em silêncio, ouvido pela última vez {ago}"
+
+msgid "Until then it watches the pin its firmware was built with, which may report nothing. Choose its sensor and the pins you wired."
+msgstr "Até lá vigia o pino com que o seu firmware foi compilado, e pode não comunicar nada. Escolha o seu sensor e os pinos que ligou."
+
+msgid "Write the node's firmware to it over USB, from the node's install page in Chrome or Edge on a computer: choose its board and press Flash, then read its fingerprint and print its label."
+msgstr "Grave o firmware do nó por USB, a partir da página de instalação do nó, no Chrome ou no Edge num computador: escolha a placa e carregue em Flash, depois leia a impressão digital e imprima a etiqueta."
+
+msgid "battery {n}%"
+msgstr "bateria {n}%"
+
+msgid "signal {signal}"
+msgstr "sinal {signal}"

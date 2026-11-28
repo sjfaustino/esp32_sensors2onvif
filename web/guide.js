@@ -32,8 +32,15 @@
         heard,
         tr("Flash it"),
         tr(
-          "Write the node's firmware to it over USB: run python tools/flasher.py in the node project and choose its board, which also prints its label with its fingerprint. Or build it with PlatformIO, as the node's README says.",
+          "Write the node's firmware to it over USB, from the node's install page in Chrome or Edge on a computer: choose its board and press Flash, then read its fingerprint and print its label.",
         ),
+        el("a", {
+          className: "btn",
+          href: "https://sjfaustino.github.io/esp32_sensors2onvif_node/",
+          target: "_blank",
+          rel: "noopener",
+          textContent: tr("Open the node's install page"),
+        }),
       ),
       step(
         2,
@@ -64,8 +71,14 @@
             )
           : node && node.hwSet
             ? tr("Saved: the node takes them after its next report and restarts into them.")
-            : tr("On the Sensors page, under the node's Hardware, choose its sensor and the pins you wired."),
-        button(tr("Open the Sensors page"), () => (location.hash = "sensors")),
+            : tr(
+                "Until then it watches the pin its firmware was built with, which may report nothing. Choose its sensor and the pins you wired.",
+              ),
+        node &&
+          button(tr("Choose its hardware"), () => {
+            window.openHardwareFor = node.mac; // opened, and brought into view, on the Sensors page
+            location.hash = "sensors";
+          }),
       ),
       step(
         5,

@@ -602,6 +602,12 @@ long its last alert took to be confirmed, how long its battery will last, and wh
 **Add a node**, at the top of the Nodes and pairing page, takes a node through its setting up a step at a time:
 flashing it, letting it pair, approving it, choosing its sensor and pins, naming its sensors, putting it on the floor
 plan, and walking past it. Each step is ticked as the hub sees it done, for the node chosen there, or for a new one.
+Flashing links to the node's [install page](https://sjfaustino.github.io/esp32_sensors2onvif_node/), which flashes a
+node from Chrome or Edge and prints its label with its fingerprint; choosing its sensor and pins opens that node's
+**Hardware** on the Sensors page, as approving it does.
+
+Each node's card on the Sensors page says under its name how it is doing: when it was last heard, or that it went
+silent, in red, with its battery, in red once low, and its signal.
 
 Each node's address, on the Nodes and pairing page, and its name on the Sensors page, open the node's own page: its
 board and firmware, the hardware it runs, its battery over time, its signal and restarts, each of its sensors with when
