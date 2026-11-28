@@ -1,0 +1,50 @@
+# The real hub, after each push to main or the working branch that Checks has passed: the build goes on over the
+# network, signed and kept through its trial as tools/update_hub.py does, and tools/hub_smoke.py checks what only the
+# board can show, such as the main loop's stack. It runs on the self-hosted runner beside the hub, labelled hub, which
+# reads the hub's address and the path of include/secrets.h from its .env file. Never for a pull request: one from
+# elsewhere could otherwise run on that PC.
+name: On the hub
+
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main, initial-firmware]
+
+permissions:
+  contents: read
+  actions: read  # tools/update_hub.py checks that Checks passed on the commit
+
+concurrency:
+  group: hub  # one hub: a second update waits for the first
+  cancel-in-progress: false
+
+jobs:
+  hub:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: [self-hosted, hub]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0  # the version is named with git describe, and tools/update_hub.py checks the commit is pushed
+
+      - name: The hub's login, from this PC
+        shell: powershell
+        run: Copy-Item $env:HUB_SECRETS include/secrets.h
+
+      - name: The build onto the hub, signed, and kept through its trial
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: py tools/update_hub.py $env:HUB_HOST --env esp32s3
+
+      - name: What only the board can show
+        shell: powershell
+        run: py tools/hub_smoke.py $env:HUB_HOST
+
+      - name: The login is not left behind
+        if: always()
+        shell: powershell
+        run: Remove-Item -ErrorAction SilentlyContinue include/secrets.h

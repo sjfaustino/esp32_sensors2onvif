@@ -22,6 +22,14 @@ On CI the end-to-end test runs with `S2O_MILLIS_START=4294667296`, so the PC bui
 minutes before it wraps, as the board's does after 49.7 days of uptime, which no other test reaches: a comparison of
 times that does not survive the wrap fails there. Set it the same way to run it so here.
 
+After each push to `main` or the working branch that Checks passes, `.github/workflows/hub.yml` puts the build on the
+real hub, over the network with `tools/update_hub.py`, and runs `tools/hub_smoke.py`, which checks what only the board
+shows: its firmware check, storage and sensors, the main loop's stack after the heaviest requests, its memory and its
+Wi-Fi network. It runs on a self-hosted runner labelled `hub`, on the PC beside the hub, whose `.env` gives `HUB_HOST`
+and `HUB_SECRETS`, the path of `include/secrets.h`; it never runs for a pull request, and the repository asks for
+approval before running any outside contributor's workflow. Run `python tools/hub_smoke.py <address>` by hand after
+updating a hub yourself.
+
 ```
 pio test -e native            # the unit tests
 pio run -e host               # the PC build that the next two drive
