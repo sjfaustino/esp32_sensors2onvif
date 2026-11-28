@@ -54,7 +54,7 @@ void restartForRule(CamRestartRule rule) {
     case CAM_RULE_LOW_MEMORY: return restartFor(RESTART_LOW_MEMORY);
     case CAM_RULE_STALLED: return restartFor(RESTART_STALLED);
     case CAM_RULE_SCHEDULED: return restartFor(RESTART_SCHEDULED);
-    case CAM_RULE_BAD_FIXED_ADDRESS: forgetStatic(); return restartFor(RESTART_BAD_FIXED_ADDRESS);
+    case CAM_RULE_BAD_FIXED_ADDRESS: return restartFor(RESTART_BAD_FIXED_ADDRESS);  // the next start takes DHCP: see hub_wifi.cpp
     case CAM_RULE_ROUTER_SILENT: return restartFor(RESTART_ROUTER_SILENT);
   }
 }

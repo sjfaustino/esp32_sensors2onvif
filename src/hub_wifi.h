@@ -14,8 +14,11 @@ void serveSetupNetwork();  // once a pass: its name lookups, which send every na
 bool onNetwork();  // joined, and with an address: joined without one counts as off
 bool setupIsOpen();
 bool usingStaticAddress();  // a fixed address, not DHCP, on the network the hub is on
-uint32_t wifiDrops();       // since the start, for the heartbeat and the radio test
-uint8_t wifiDropReason();   // the last drop's, as Wi-Fi gives it
+// The fixed address is not used until the next start: the last start ended because the router did not answer it.
+bool fixedAddressHeldBack();
+bool swapNetworks();       // the main and backup networks the other way round, saved; see hub_wifi.cpp
+uint32_t wifiDrops();      // since the start, for the heartbeat and the radio test
+uint8_t wifiDropReason();  // the last drop's, as Wi-Fi gives it
 
 // For the pages.
 void networksInfo(CamJson& j);  // the setup page's: the saved networks and those in range

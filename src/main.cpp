@@ -361,7 +361,33 @@ static void showStatus(bool connected) {
   colour = c;
 }
 
+// Commands over the USB cable, to put the hub right when it cannot be reached over the network: swap-networks swaps
+// the main and backup networks and restarts. Whoever holds the cable can put any firmware on the board anyway, so
+// this gives nothing more. A line is read a character a pass, never waited for.
+static void serialCommands() {
+  static std::string line;
+  while (Serial.available()) {
+    char ch = (char)Serial.read();
+    if (ch == '\r') continue;
+    if (ch != '\n') {
+      if (line.size() < 64) line += ch;
+      continue;
+    }
+    std::string command;
+    command.swap(line);
+    if (command == "swap-networks") {
+      bool ok = swapNetworks();
+      Serial.println(ok ? "The main and backup networks are swapped; restarting."
+                        : "Only one network is saved, or it could not be saved: nothing changed.");
+      if (ok) restartFor(RESTART_NEW_WIFI);
+    } else if (!command.empty()) {
+      Serial.println("Commands: swap-networks");
+    }
+  }
+}
+
 void loop() {
+  serialCommands();
   bool connected = onNetwork();
   bool justLost = !connected && wasConnected;
   if (connected && !wasConnected) onConnected();  // before keepOnNetwork, which forgets when the network went

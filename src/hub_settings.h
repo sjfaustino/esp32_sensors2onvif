@@ -50,7 +50,6 @@ bool storeSchedule(const CamSchedule& s);
 bool storeNvr(const std::string& ip);
 bool storeLeds(const CamLedPins& p);
 bool storeAddress(const CamAddress& a, const String& network);  // a fixed address for that network, or DHCP
-void forgetStatic();
 bool storeHealthAlarm(bool on);
 bool storeWebhook(const CamWebhook& w);
 bool storeMqtt(const CamMqtt& m);

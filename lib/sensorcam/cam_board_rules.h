@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <string>
 #include "cam_config.h"
+#include "cam_timing.h"
 
 // ---- Wi-Fi ----
 
@@ -14,13 +15,13 @@
 // stops the tries, as they move the radio and would drop that person.
 class CamWifiPlan {
  public:
-  enum Action : int {    // to carry out in this order
-    PROMOTE_BACKUP = 1,  // the backup joined: it becomes the main network, and the old main the backup
+  enum Action : int {  // to carry out in this order
     CLOSE_SETUP = 2,
     OPEN_SETUP = 4,
     TRY_MAIN = 8,
     TRY_BACKUP = 16,
     STOP_TRYING = 32,  // someone came onto the setup network: leave the network being tried
+    SCAN = 64,         // on the backup: look for the main network, in the background, without leaving the backup
   };
   struct Pass {
     uint32_t now = 0;
@@ -30,6 +31,8 @@ class CamWifiPlan {
     bool haveMain = false, haveBackup = false;
     bool setupOpen = false;  // as the board has it: opening it can fail
     int setupStations = 0;   // devices on it
+    bool scanDone = false;   // the scan SCAN asked for has ended
+    bool mainSeen = false;   // and found the main network
   };
   int step(const Pass& p);                  // the actions, as bits
   void triedFromStart(uint32_t now);        // the board's first try, at the start
@@ -38,6 +41,14 @@ class CamWifiPlan {
 
  private:
   int trying_ = 0;
+  // On the backup, the main network is looked for every backWait_, and tried once seen: the main network is where
+  // the hub was set up to be, as with the NVR, so a moment's outage of it must not keep the hub away for good. A try
+  // that fails doubles the wait, so a main network that is seen but will not take the hub cannot keep it off the backup.
+  bool onBackup_ = false;
+  bool scanning_ = false;
+  bool returning_ = false;  // trying the main network again from the backup
+  uint32_t backSince_ = 0;
+  uint32_t backWait_ = CAM_WIFI_BACK_FIRST_MS;
   int sameTries_ = 0;  // the network being tried, tried again after turning the hub away
   uint32_t tryAt_ = 0;
   bool hadGuest_ = false;

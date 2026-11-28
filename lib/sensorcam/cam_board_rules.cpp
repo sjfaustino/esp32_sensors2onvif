@@ -17,13 +17,35 @@ int CamWifiPlan::step(const Pass& p) {
   if (p.connected) {
     hadGuest_ = false;
     sameTries_ = 0;
-    if (trying_ == 1) {
-      act |= PROMOTE_BACKUP;
-      trying_ = 0;
-    }
     if (p.setupOpen) act |= CLOSE_SETUP;
+    if (trying_ == 0 || !p.haveMain) {  // on the main network: back for good, so the next outage waits the least again
+      onBackup_ = scanning_ = returning_ = false;
+      backWait_ = CAM_WIFI_BACK_FIRST_MS;
+      return act;
+    }
+    if (!onBackup_) {
+      onBackup_ = true;
+      backSince_ = p.now;
+    }
+    if (scanning_) {
+      if (!p.scanDone) return act;
+      scanning_ = false;
+      backSince_ = p.now;
+      if (p.mainSeen) {
+        act |= TRY_MAIN;
+        trying_ = 0;
+        tryAt_ = p.now;
+        returning_ = true;
+      }
+      return act;
+    }
+    if (p.now - backSince_ >= backWait_) {
+      act |= SCAN;
+      scanning_ = true;
+    }
     return act;
   }
+  onBackup_ = scanning_ = false;
   auto tryNetwork = [&](int i) {
     act |= i ? TRY_BACKUP : TRY_MAIN;
     trying_ = i;
@@ -43,6 +65,10 @@ int CamWifiPlan::step(const Pass& p) {
     sameTries_ = tries;
   }
   if (!guest && p.haveMain && p.now - tryAt_ > CAM_WIFI_TRY_MS) {
+    if (returning_) {  // the main network was seen but would not take the hub: the backup again, and longer before the next look
+      returning_ = false;
+      backWait_ = backWait_ * 2 < CAM_WIFI_BACK_MOST_MS ? backWait_ * 2 : CAM_WIFI_BACK_MOST_MS;
+    }
     if (trying_ == 0 && p.haveBackup) {
       tryNetwork(1);
     } else {  // neither network worked: open the setup network and keep trying behind it

@@ -237,10 +237,6 @@ bool storeAddress(const CamAddress& a, const String& network) {
   });
 }
 
-void forgetStatic() {
-  withPrefs("net", [](Preferences& p) { return p.remove("ipfor"); });
-}
-
 bool storeHealthAlarm(bool on) {
   return withPrefs("net", [on](Preferences& p) { return p.putBool("hlth", on) == 1; });
 }

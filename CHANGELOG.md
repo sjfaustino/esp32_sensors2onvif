@@ -7,6 +7,15 @@ before that, a new minor version may change settings or the messages.
 
 ### Fixes
 
+- One outage of the main Wi-Fi network no longer moves the hub off it for good. Joining the backup made the backup the
+  main network, so the hub stayed there after the main network was back, as the test hub did after its router stopped
+  answering for a while. On the backup, the hub now looks for the main network every 2 minutes, in the background, and
+  goes back once it is seen; a try that fails doubles the wait, up to 30 minutes.
+- A router that stops answering no longer erases the fixed address. The hub could not tell it from a wrong address and
+  forgot a right one; it now restarts and uses DHCP until its next start, keeping the setting.
+- `swap-networks`, typed on the board's USB serial port, swaps the main and backup networks and restarts the hub, for
+  one that cannot be reached on the network it is on.
+
 - A release rebuilds the install page itself: one made by the release workflow starts no other workflow by its own
   event, so v0.8.0's page was built by hand.
 

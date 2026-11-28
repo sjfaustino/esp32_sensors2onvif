@@ -90,13 +90,17 @@ language. Each language's words come from the hub once, and the browser keeps th
 ### IP address
 
 **Network > Network** switches between DHCP and a fixed address. A fixed address is used only on the WiFi network the
-hub was connected to when it was saved, and other networks use DHCP. If the router cannot be found from a fixed address, the
-hub forgets it about two minutes after joining and goes back to DHCP.
+hub was connected to when it was saved, and other networks use DHCP. If the router cannot be found from a fixed address
+about two minutes after joining, the hub restarts and uses DHCP until its next start, keeping the fixed address: a
+router that has stopped answering, as while it restarts, looks the same from the hub as a wrong address, and must not
+lose a right one.
 
 ### Changing the Wi-Fi network
 
-The hub keeps a main and a backup network. It tries the main network for 30 seconds, then the backup for 30 seconds. If
-the backup joins, it becomes the main network and the old main becomes the backup.
+The hub keeps a main and a backup network. It tries the main network for 30 seconds, then the backup for 30 seconds.
+On the backup, it looks for the main network every 2 minutes, in the background without leaving the backup, and goes
+back to it once it is seen; should the main network then not take it, the wait doubles, up to 30 minutes. So an
+outage of the main network, as while its router restarts, puts the hub on the backup only for as long as it lasts.
 
 If neither works, or none is saved, the hub opens its own network, `esp-alarmhub-setup`, protected by the hub password.
 It uses WPA3, which phones from 2019 on and Windows 10 and macOS from that time on can join; an older device cannot.
@@ -765,8 +769,10 @@ The ports can be changed on the web page, under **Network > ONVIF**, **HTTP** an
 the values in `config.h` and `secrets.h`. A new port or name takes effect after the hub restarts by itself, as every
 service listens on or announces them; a new password or other names apply at once, with no restart, and the page asks
 you to log in again with a new password. After changing the ONVIF port, set the same port on the NVR
-channel. The serial heartbeat always shows all three ports. A forgotten web password can only be cleared by erasing the board's
-settings over USB, which also erases its Wi-Fi networks.
+channel. The serial heartbeat always shows all three ports, and the address the hub has. A forgotten web password can only be cleared by erasing the board's
+settings over USB, which also erases its Wi-Fi networks. Typing `swap-networks` and Enter in a serial terminal on the
+board's USB port, at 115200 baud, swaps the main and backup networks and restarts the hub: for a hub that cannot be
+reached on the network it is on.
 
 | Request | Effect |
 |---|---|

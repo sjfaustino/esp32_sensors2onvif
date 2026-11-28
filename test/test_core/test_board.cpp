@@ -39,6 +39,40 @@ static void the_hub_tries_the_main_network_then_the_backup_then_opens_the_setup_
   TEST_ASSERT_TRUE(w.p.setupOpen);
 }
 
+// The main network is where the hub was set up to be, as with the NVR: a moment's outage that put the hub on the backup
+// must not keep it there. It looks for the main network now and then, without leaving the backup, and goes back once
+// it is seen; a main network that is seen but will not take the hub doubles the wait, up to half an hour.
+static void the_hub_goes_back_to_its_main_network_once_it_is_seen() {
+  Wifi w;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(1001 + CAM_WIFI_TRY_MS));
+  uint32_t t = 2000 + CAM_WIFI_TRY_MS;
+  w.p.connected = true;  // on the backup, which stays the backup
+  TEST_ASSERT_EQUAL(0, w.at(t));
+  TEST_ASSERT_EQUAL(1, w.plan.trying());
+  TEST_ASSERT_EQUAL(0, w.at(t + CAM_WIFI_BACK_FIRST_MS - 1));
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(t += CAM_WIFI_BACK_FIRST_MS));
+  TEST_ASSERT_EQUAL(0, w.at(t += 1000));  // the scan still running
+  w.p.scanDone = true;
+  TEST_ASSERT_EQUAL(0, w.at(t += 1000));  // done, without the main network: the backup stays
+  w.p.scanDone = false;
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(t += CAM_WIFI_BACK_FIRST_MS));  // looked for again
+  w.p.scanDone = w.p.mainSeen = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_MAIN, w.at(t += 1000));  // seen: tried
+  TEST_ASSERT_EQUAL(0, w.plan.trying());
+  // It would not take the hub: the backup again after the try's time, and twice as long before the next look.
+  w.p.connected = false;
+  w.p.scanDone = w.p.mainSeen = false;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(t += CAM_WIFI_TRY_MS + 1));
+  w.p.connected = true;
+  TEST_ASSERT_EQUAL(0, w.at(t += 1000));
+  TEST_ASSERT_EQUAL(0, w.at(t + 2 * CAM_WIFI_BACK_FIRST_MS - 1));
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(t += 2 * CAM_WIFI_BACK_FIRST_MS));
+  w.p.scanDone = w.p.mainSeen = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_MAIN, w.at(t += 1000));
+  TEST_ASSERT_EQUAL(0, w.at(t += 1000));  // joined the main network: back for good
+  TEST_ASSERT_EQUAL(0, w.plan.trying());
+}
+
 // A router that turns the hub away for a moment, as after a restart, gets it back soon, a few times, before the backup.
 static void a_network_that_says_come_back_is_tried_again_first() {
   Wifi w;
@@ -79,13 +113,16 @@ static void a_far_ntp_reading_is_refused_once_the_clock_is_set() {
   TEST_ASSERT_TRUE(camNtpTaken(5, set - 86400, false, 0));   // the last time not known
 }
 
-static void the_backup_that_joins_becomes_the_main_network_and_the_setup_network_closes() {
+// Joining the backup closes the setup network, and the backup stays the backup: an older firmware made it the main
+// network, so one outage of the main network kept the hub away from it for good.
+static void the_backup_that_joins_stays_the_backup_and_the_setup_network_closes() {
   Wifi w;
   w.at(1001 + CAM_WIFI_TRY_MS);  // trying the backup
   w.p.setupOpen = true;
   w.p.connected = true;
-  TEST_ASSERT_EQUAL(CamWifiPlan::PROMOTE_BACKUP | CamWifiPlan::CLOSE_SETUP, w.at(2000 + CAM_WIFI_TRY_MS));
-  TEST_ASSERT_EQUAL(0, w.plan.trying());
+  TEST_ASSERT_EQUAL(CamWifiPlan::CLOSE_SETUP, w.at(2000 + CAM_WIFI_TRY_MS));
+  w.p.setupOpen = false;
+  TEST_ASSERT_EQUAL(1, w.plan.trying());
   TEST_ASSERT_EQUAL(0, w.at(3000 + CAM_WIFI_TRY_MS));  // once
 }
 
@@ -205,9 +242,10 @@ static void the_scheduled_restart_minute_is_its_day_and_minute_with_the_clock_se
 
 void runBoardTests() {
   RUN_TEST(the_hub_tries_the_main_network_then_the_backup_then_opens_the_setup_network);
+  RUN_TEST(the_hub_goes_back_to_its_main_network_once_it_is_seen);
   RUN_TEST(a_network_that_says_come_back_is_tried_again_first);
   RUN_TEST(a_far_ntp_reading_is_refused_once_the_clock_is_set);
-  RUN_TEST(the_backup_that_joins_becomes_the_main_network_and_the_setup_network_closes);
+  RUN_TEST(the_backup_that_joins_stays_the_backup_and_the_setup_network_closes);
   RUN_TEST(a_hub_with_no_network_saved_opens_the_setup_network_and_tries_nothing);
   RUN_TEST(someone_on_the_setup_network_stops_the_tries_until_they_leave);
   RUN_TEST(a_lost_connection_tries_the_main_network_at_once);

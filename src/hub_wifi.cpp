@@ -21,11 +21,17 @@ static std::atomic<uint32_t> drops{0};
 static std::atomic<uint8_t> dropReason{0};
 static uint32_t dropsAtTry = 0;  // so a drop since the last try can be told from one before it
 
+// A router that answers nothing looks, from the hub, just as a wrong fixed address does: a router restarting, or out
+// of order, would have had a right address erased. So a start after that restart takes DHCP for as long as it runs and
+// keeps the setting: a wrong address still cannot keep the hub unreachable, and a router outage cannot lose a right one.
+static bool heldBack = false;
+bool fixedAddressHeldBack() { return heldBack; }
+
 static void tryNetwork(int i) {
   WiFi.disconnect(false);
   dropsAtTry = drops;
   IPAddress ip, mask, gateway, dns;
-  usingStatic = settings.staticFor.length() && settings.staticFor == settings.wifiSsid[i] && ip.fromString(settings.staticIp) &&
+  usingStatic = !heldBack && settings.staticFor.length() && settings.staticFor == settings.wifiSsid[i] && ip.fromString(settings.staticIp) &&
                 mask.fromString(settings.staticMask) && gateway.fromString(settings.staticGateway);
   // DHCP is asked for with the empty address, 0.0.0.0. Not INADDR_NONE: after the network headers that is lwIP's,
   // 255.255.255.255, which Wi-Fi took as a fixed address, so the hub joined a network without one and was never given
@@ -38,6 +44,8 @@ static void tryNetwork(int i) {
 }
 
 void wifiBegin() {
+  heldBack = lastRestartCause() == RESTART_BAD_FIXED_ADDRESS;
+  if (heldBack) Serial.println("The router did not answer the fixed address at the last start; DHCP until the next start.");
 #if SETUP_BUTTON_PIN >= 0
   pinMode(SETUP_BUTTON_PIN, INPUT_PULLUP);
 #else
@@ -60,12 +68,21 @@ void wifiBegin() {
   }
 }
 
-// The backup worked, so it becomes the main network and the old main becomes the backup.
-static void promoteBackup() {
+// The two saved networks the other way round: the main one becomes the backup. Asked for over the USB cable, as a
+// recovery: an older firmware made the backup the main network after a single outage. Restarts to take it.
+bool swapNetworks() {
+  if (!settings.wifiSsid[1].length()) return false;
   std::swap(settings.wifiSsid[0], settings.wifiSsid[1]);
   std::swap(settings.wifiPassword[0], settings.wifiPassword[1]);
-  bool ok = storeWifi();
-  Serial.printf("Joined the backup network; it is now the main network%s.\n", ok ? "" : " until the next restart (could not save)");
+  return storeWifi();
+}
+
+// Looks for the main network in the background; the backup stays joined meanwhile. A scan the Wi-Fi page started
+// earlier is dropped first, so its old list is not taken for this one.
+static bool scanAsked = false;
+static void scanForMain() {
+  WiFi.scanDelete();
+  scanAsked = WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING;
 }
 
 // WPA3 only, with protected management frames as WPA3 requires. Under WPA2, anyone who records a device joining could try
@@ -143,6 +160,14 @@ bool keepOnNetwork(bool connected, bool justLost) {
   p.haveBackup = settings.wifiSsid[1].length() > 0;
   p.setupOpen = setupOpen;
   p.setupStations = setupOpen ? WiFi.softAPgetStationNum() : 0;
+  if (scanAsked) {
+    int16_t n = WiFi.scanComplete();
+    p.scanDone = n != WIFI_SCAN_RUNNING;  // a scan that failed is done too, and saw nothing
+    for (int i = 0; i < n; i++) p.mainSeen = p.mainSeen || WiFi.SSID(i) == settings.wifiSsid[0];
+    if (p.scanDone) scanAsked = false;
+  } else {
+    p.scanDone = true;  // the plan asked for one that could not start: done, having seen nothing
+  }
   watchButton(p.now);
   // A blank hub's open setup network closes once its time is up and nobody is on it.
   std::string password;
@@ -155,12 +180,13 @@ bool keepOnNetwork(bool connected, bool justLost) {
     Serial.println("The setup network's 15 minutes are up; press the button to open it again.");
   }
   int act = plan.step(p);
-  if (act & CamWifiPlan::PROMOTE_BACKUP) promoteBackup();
   if (act & CamWifiPlan::CLOSE_SETUP) closeSetup();
   if (act & CamWifiPlan::OPEN_SETUP) openSetup();
   if (act & CamWifiPlan::TRY_MAIN) tryNetwork(0);
   if (act & CamWifiPlan::TRY_BACKUP) tryNetwork(1);
   if (act & CamWifiPlan::STOP_TRYING) WiFi.disconnect(false);  // tries move the radio, which would drop whoever is on the setup network
+  if (act & CamWifiPlan::SCAN) scanForMain();
+  if (act & CamWifiPlan::TRY_MAIN && plan.trying() == 0 && connected) Serial.println("The main network is back; leaving the backup for it.");
   return plan.guest();
 }
 
