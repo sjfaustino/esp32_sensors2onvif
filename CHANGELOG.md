@@ -7,6 +7,10 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **For production**, on the Overview: what only a person can check on the NVR, kept on the hub as they say. Its
+  first item is the NVR's video-loss alarm for the hub's channel, which notices a hub that is unplugged, broken or
+  taken. It never counts as a setup step left.
+
 - **Test everything** ends by asking whether the NVR recorded the test alert, the one thing the hub cannot see, and
   keeps a yes; the Overview's steps now ask for a recording found in the last month, not only a test alert sent. A
   no lists what to set on the NVR, as the NVR page now does too, with the hub's own address and port.

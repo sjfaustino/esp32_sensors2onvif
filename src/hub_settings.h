@@ -20,6 +20,7 @@ struct HubSettings {
   uint16_t rearmMinutes = 0;            // how long a disarm from Home Assistant lasts; 0 until armed again
   int64_t backupAt = 0;                 // when the last sealed backup was made; 0 for none
   int64_t recordedAt = 0;               // when a test alert's recording was last found on the NVR; 0 for never
+  bool videoLossSet = false;            // the NVR alarms when the hub's channel loses video, as someone said
   int backupPaired = 0;                 // how many nodes were paired then
   bool healthAlarm = false;
   // A fixed address belongs to one WiFi network, because the main and backup networks can use different address ranges.
@@ -58,6 +59,7 @@ bool storeArmed(CamArmMode mode, int64_t until);
 bool storeRearm(uint32_t minutes);
 bool storeBackupNoted(int64_t at, int paired);
 bool storeRecorded(int64_t at);
+bool storeVideoLoss(bool set);
 bool resetSettings();
 bool forgetKeys();  // the sensor token, ESP-NOW key, pairing key and snapshot secret; loadSettings makes new ones  // erases everything except what
                     // the sensors need to keep reporting

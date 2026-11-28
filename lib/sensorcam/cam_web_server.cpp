@@ -34,6 +34,7 @@ CamWeb::CamWeb(const CamWebParts& p)
       webPassword_(p.cfg.webPassword),
       backupAt_(p.cfg.backupAt),
       recordedAt_(p.cfg.recordedAt),
+      videoLossSet_(p.cfg.videoLossSet),
       backupPaired_(p.cfg.backupPaired),
       extraHosts_(p.cfg.extraHosts),
       onvifPassword_(p.cfg.onvifPassword),

@@ -4126,3 +4126,24 @@ msgstr "não foi possível guardar"
 
 msgid "the hub's clock is not set, so it cannot keep when"
 msgstr "o relógio da central não está acertado, por isso não pode guardar quando"
+
+msgid "Before the hub guards a home day to day: what only you can check, on the NVR. Not one of the steps above, so nothing counts as left until you choose."
+msgstr "Antes de a central guardar uma casa no dia a dia: o que só pode verificar no NVR. Não é um dos passos acima, por isso nada conta como em falta até decidir."
+
+msgid "For production"
+msgstr "Para produção"
+
+msgid "A hub that is unplugged, broken or taken cannot say so itself, but its video stops. On the NVR, turn on the video-loss alarm for the hub's channel, with a notice to your phone or the NVR's buzzer."
+msgstr "Uma central desligada, avariada ou levada não o pode dizer, mas o seu vídeo para. No NVR, ligue o alarme de perda de vídeo no canal da central, com um aviso para o telemóvel ou o sinal sonoro do NVR."
+
+msgid "It is set"
+msgstr "Está configurado"
+
+msgid "Not set any more"
+msgstr "Já não está configurado"
+
+msgid "The NVR alarms when the hub's channel loses video"
+msgstr "O NVR dá alarme quando o canal da central perde o vídeo"
+
+msgid "set must be 1 or 0"
+msgstr "set tem de ser 1 ou 0"

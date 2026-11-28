@@ -237,6 +237,11 @@ in it, which a node paired since asks for again. **Hide for now** puts them away
 **Ready to protect?** at the foot of the Overview, with a link to put each right and one to show them a step at a time
 again. Both go once all are ticked, and come back if one slips.
 
+Below it, **For production** lists what only you can check, on the NVR, before the hub guards a home day to day, and
+keeps what you say on the hub: that the NVR alarms when the hub's channel loses video. A hub that is unplugged, broken
+or taken cannot say so itself, but its video stops, and the NVR's video-loss alarm, with a notice to your phone or the
+NVR's buzzer, says so for it. It never counts as a setup step left, so it does not nag while the hub is set up.
+
 The pages follow the device's light or dark setting, and on a phone wide tables scroll sideways.
 
 <img src="images/phone-dark.png" alt="The Overview on a phone set to dark, with the next first step" width="300">

@@ -40,6 +40,21 @@ void CamWeb::postNvrRecorded(const ApiRequest& r) {
   }
 }
 
+// A hub that is unplugged, broken or taken cannot say so itself; the NVR sees its video stop. Whether the NVR is set
+// to alarm then is in the NVR's settings, out of the hub's sight, so it is what someone says: set=1, or set=0.
+void CamWeb::postNvrVideoLoss(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  std::string set = r.field("set");
+  if (set != "1" && set != "0") {
+    c.out = jsonFail(400, "set must be 1 or 0");
+  } else if (!store_->videoLossSave(set == "1")) {
+    c.out = jsonFail(507, "could not save it");
+  } else {
+    videoLossSet_ = set == "1";
+    c.out = jsonOk(JSON_OK);
+  }
+}
+
 void CamWeb::postNvr(const ApiRequest& r) {
   HttpConn& c = r.c;
   std::string ip = r.field("ip");

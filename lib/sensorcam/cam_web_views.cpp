@@ -157,6 +157,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
     j.num("testAgo_s", testKnown, (long long)(t - lastTest));
     bool recordedKnown = clockOk && recordedAt_ >= CAM_CLOCK_VALID_AFTER && recordedAt_ <= (int64_t)t;
     j.num("recordedAgo_s", recordedKnown, (long long)(t - recordedAt_));
+    j.flag("videoLoss", videoLossSet_);  // for production: not one of the steps above, so it never counts as one left
     // A sealed backup within the month, with every node paired since in it: a hub lost without one means pairing every
     // node again.
     bool backupKnown = clockOk && backupAt_ >= CAM_CLOCK_VALID_AFTER && backupAt_ <= (int64_t)t;

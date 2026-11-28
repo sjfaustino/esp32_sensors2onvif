@@ -193,6 +193,7 @@ class HubStore : public CamStore {
   bool rearmSave(uint32_t minutes) override { return storeRearm(minutes); }
   bool backupNoted(int64_t at, int paired) override { return storeBackupNoted(at, paired); }
   bool recordingConfirmed(int64_t at) override { return storeRecorded(at); }
+  bool videoLossSave(bool set) override { return storeVideoLoss(set); }
   bool mqttSave(const CamMqtt& m) override { return storeMqtt(m); }
   bool nvrSave(const std::string& ip) override { return storeNvr(ip); }
   bool ledsSave(const CamLedPins& p) override { return storeLeds(p); }
@@ -238,6 +239,7 @@ static CamConfig makeConfig() {
   c.rearmMinutes = settings.rearmMinutes;
   c.backupAt = settings.backupAt;
   c.recordedAt = settings.recordedAt;
+  c.videoLossSet = settings.videoLossSet;
   c.backupPaired = settings.backupPaired;
   c.firmwareVersion = FIRMWARE_VERSION;
 #ifdef HUB_BOARD

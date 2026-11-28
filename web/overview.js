@@ -145,6 +145,41 @@
   // seconds; the arm panel's details and the alerts since arming only when the summary shows a change, or every 30 s.
   let changeKey = "",
     fullAt = 0;
+  // For production: what only a person can check, kept on the hub as they say. Built once, then only its ticks change.
+  function showProduction(r) {
+    const set = !!r.videoLoss,
+      list = $("ovProd");
+    if (list.dataset.set == String(set)) return;
+    list.dataset.set = String(set);
+    const toggle = el("button", {
+      textContent: set ? tr("Not set any more") : tr("It is set"),
+      onclick: async () => {
+        toggle.disabled = true;
+        try {
+          await call("POST", "/api/nvr/video-loss", "set=" + (set ? "0" : "1"));
+          loadOverview(true);
+        } catch (e) {
+          notice(e.message, { err: true });
+          toggle.disabled = false;
+        }
+      },
+    });
+    list.replaceChildren(
+      el(
+        "li",
+        null,
+        el("span", { className: set ? "yes" : "no", textContent: set ? "✓ " : "✗ " }),
+        tr("The NVR alarms when the hub's channel loses video"),
+        el("p", {
+          className: "hint",
+          textContent: tr(
+            "A hub that is unplugged, broken or taken cannot say so itself, but its video stops. On the NVR, turn on the video-loss alarm for the hub's channel, with a notice to your phone or the NVR's buzzer.",
+          ),
+        }),
+        toggle,
+      ),
+    );
+  }
   async function loadOverview(force) {
     let o;
     try {
@@ -224,6 +259,7 @@
       showStatus(o);
       const items = readyItems(o);
       $("ovReadyBox").hidden = items.every((i) => i.ok);
+      showProduction(o.ready);
       showWizard(items);
       $("ovReady").replaceChildren(
         ...items.map((i) =>

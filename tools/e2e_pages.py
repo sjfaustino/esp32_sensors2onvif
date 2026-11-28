@@ -859,6 +859,23 @@ def test_a_test_alert_asks_whether_the_nvr_recorded_it(page):
           page.text_content('#nvrSetup'))
 
 
+def test_the_production_list_keeps_what_only_a_person_can_check(page):
+    """The NVR's video-loss alarm, which the hub cannot see: ticked on the Overview, kept on the hub, and never counted
+    as a step left, so it does not nag while the hub is still being set up."""
+    page.goto(URL + '#overview')
+    page.wait_for_selector('#ovProd li')
+    steps = page.text_content('#status')
+    check('the NVR video-loss alarm is listed for production, not ticked', '✗' in page.text_content('#ovProd'), page.text_content('#ovProd'))
+    page.click('#ovProd button:has-text("It is set")')
+    check('ticking it is kept on the hub', page_wait(page, lambda: get_json('/api/overview')['ready']['videoLoss'] is True))
+    check('and shows ticked', page_wait(page, lambda: '✓' in page.text_content('#ovProd')))
+    import re
+    left = lambda text: (re.search(r'(\d+) setup steps? left', text or '') or [None, '0'])[1]
+    check('it never counts as a step left', left(page.text_content('#status')) == left(steps), (steps, page.text_content('#status')))
+    page.click('#ovProd button:has-text("Not set any more")')
+    check('and can be taken back', page_wait(page, lambda: get_json('/api/overview')['ready']['videoLoss'] is False))
+
+
 def test_the_bar_says_when_the_hub_is_on_its_backup_network(page):
     """The NVR is usually on the main network: while the hub is on its backup, the bar on every page says so."""
     real = get_json('/api/overview')
@@ -1058,6 +1075,7 @@ def page_cases(nvr, storage):
         ('a_moving_picture_plays_when_shown', on_page(test_a_moving_picture_plays_when_shown)),
         ('the_bar_says_when_the_hub_is_on_its_backup_network', on_page(test_the_bar_says_when_the_hub_is_on_its_backup_network)),
         ('a_test_alert_asks_whether_the_nvr_recorded_it', on_page(test_a_test_alert_asks_whether_the_nvr_recorded_it)),
+        ('the_production_list_keeps_what_only_a_person_can_check', on_page(test_the_production_list_keeps_what_only_a_person_can_check)),
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
         ('the_wifi_page_frames_the_setup_page', on_page(test_the_wifi_page_frames_the_setup_page)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
