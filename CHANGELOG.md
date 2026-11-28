@@ -7,6 +7,12 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- A node running its built-in hardware, never chosen on the hub, is a sensor problem, **hardware not chosen**: a
+  radar on its default pin may be nothing like what is wired, and would report nothing, or wrongly. Approving a node
+  now offers to choose its sensor and pins at once, and the Hardware section shows each sensor's own needs as it is
+  chosen.
+- The Walk test page says what a node's light means: its blinks for the signal after each report, and while pairing.
+
 - **For production**, on the Overview: what only a person can check on the NVR, kept on the hub as they say. Its
   first item is the NVR's video-loss alarm for the hub's channel, which notices a hub that is unplugged, broken or
   taken. It never counts as a setup step left.

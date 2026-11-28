@@ -308,6 +308,18 @@
                     });
                     loadEsp();
                     load();
+                    // Until its hardware is chosen, a node runs a radar on its default pin, whatever is wired to it.
+                    if (
+                      await ask(
+                        tr(
+                          "Until you do, it runs its built-in settings, which may not be what is wired to it, and would then report nothing, or wrongly.",
+                        ),
+                        { title: tr("Now choose its sensor and pins"), ok: tr("Choose them now"), cancel: tr("Later") },
+                      )
+                    ) {
+                      window.openHardwareFor = n.mac;
+                      location.hash = "sensors";
+                    }
                   } catch (e) {
                     $("pairMsg").textContent = e.message;
                   }

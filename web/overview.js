@@ -82,6 +82,7 @@
     "low battery": tr("replace or charge it"),
     "weak signal": tr("move it or the hub closer"),
     "messages refused": tr("it may have the wrong key; pair it again"),
+    "hardware not chosen": tr("choose its sensor and pins under Hardware on the Sensors page"), // not words: the key, as the hub says it
   };
   // "Since armed away at 23:10: 2 alerts, Back door 02:14 and Gate 02:15; all reached the NVR", from the events kept.
   function sinceArmed(events, mode, nvrSet) {

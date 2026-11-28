@@ -441,12 +441,16 @@ def node_hardware(s, node):
     node.say(node.info(hw=hardware(0, 3, 2, 255, 255, 0)))
     check('the node says which hardware it runs', node.tree().get('hwRuns') == '0,3,2,255,255,0' and node.tree().get('chip') == 13, node.tree())
     check('with nothing set on the hub, the confirmation asks nothing of it', node.confirmed()[21] & 4 == 0)
+    # Its built-in hardware, never chosen on the hub, may be nothing like what is wired: a problem until it is chosen.
+    unchosen = lambda: [p for p in get_json('/api/overview')['problems'] if p['sensor'].startswith(node.folder) and p['problem'] == 'hardware not chosen']
+    check('a node running its built-in hardware, never chosen here, is a problem', unchosen(), get_json('/api/overview')['problems'])
     for bad, why in (('sensor=4&sensorPin=9&tamperPin=&batteryPin=&cell=0', b'cannot wake'), ('sensor=4&sensorPin=3&tamperPin=&batteryPin=1&cell=0', b'both'),
                      ('sensor=4&sensorPin=3&tamperPin=3&batteryPin=&cell=0', b'twice'), ('sensor=9&sensorPin=3&tamperPin=&batteryPin=&cell=0', b'no such')):
         code, reply = api('POST', f'/api/node-hardware?path={node.folder}', bad)
         check(f'hardware that cannot work on this chip is refused, saying why: {bad}', code == 400 and why in reply, (code, reply[:90]))
     check('saved hardware for the node', api('POST', f'/api/node-hardware?path={node.folder}', 'sensor=4&sensorPin=3&tamperPin=4&batteryPin=1&cell=1')[0] == 200)
     check('the page shows it, numbered one past what the node runs', node.tree().get('hwSet') == '1,4,3,4,1,1', node.tree())
+    check('and, chosen, it is no longer a problem', not unchosen(), get_json('/api/overview')['problems'])
     check('a tamper switch gets its input 2, so its alerts are taken', any(n['input'] == 2 for n in node.tree().get('sensors', [])), node.tree())
     check('the next confirmation says the hub has other hardware for it', node.confirmed()[21] & 4 == 4)
     asked = bytes([10])

@@ -41,7 +41,17 @@
 <div class="view" id="view-walk" hidden><h1>Walk test</h1>
 <section class="card"><p class="note">Open this on your phone and walk the property. Every sensor that sees you shows here, with how strong its signal is and how long the hub took to hear it, and each node's light blinks green, yellow or red for its signal. Sensors still waiting at the end may not cover where you walked. The walk test lasts 10 minutes; alerts still reach the NVR meanwhile.</p>
 <div class="acts"><button id="walkStart" class="primary">Start on every node</button><button id="walkStop">Stop</button></div>
-<div class="portMsg" id="walkMsg"></div></section><div id="walkPlan"></div><table id="walkList" class="list"></table></div>
+<div class="portMsg" id="walkMsg"></div></section><div id="walkPlan"></div><table id="walkList" class="list"></table>
+<section class="card"><h2>What a node's light says</h2><p class="note">The same counts on a board whose light has one colour.</p>
+<table class="info"><tr><th class="left">After each report</th><td></td></tr>
+<tr><td>3 green blinks</td><td>Strong signal: a good place</td></tr>
+<tr><td>2 yellow blinks</td><td>Fair signal: it works, with less to spare</td></tr>
+<tr><td>1 red blink</td><td>Weak signal: move the node, or the hub, closer</td></tr>
+<tr><td>Red for a second</td><td>The hub did not confirm it: out of range, or the hub is off</td></tr>
+<tr><th class="left">While pairing</th><td></td></tr>
+<tr><td>1 yellow blink, again and again</td><td>Looking for the hub: open pairing on the Nodes and pairing page</td></tr>
+<tr><td>2 yellow blinks</td><td>The hub has it: approve it there once the fingerprints match</td></tr>
+<tr><td>3 green blinks</td><td>Paired</td></tr></table></section></div>
 <div class="view" id="view-plan" hidden><h1>Floor plan</h1>
 <section class="card"><p class="note">A picture of the property with each sensor where it is: red while it fires, amber with a problem, grey until it is first heard; or coloured by how well the hub hears each one, to see where the signal is weak. Any picture will do, such as a photo of a drawing or a screenshot of a map; it is made small enough for the hub. The walk test shows it too.</p>
 <div class="acts"><button id="planUpload" class="primary">Choose a picture</button><button id="planDelete" class="del">Delete the plan</button></div>

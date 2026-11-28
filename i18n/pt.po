@@ -4147,3 +4147,85 @@ msgstr "O NVR dá alarme quando o canal da central perde o vídeo"
 
 msgid "set must be 1 or 0"
 msgstr "set tem de ser 1 ou 0"
+
+msgid "Choose them now"
+msgstr "Escolher agora"
+
+msgid "Feed it 4.5 V or more, from the battery or 5 V, not 3.3 V. Set its jumper to H, to repeat, and give it a minute after power-up to settle."
+msgstr "Alimente-o com 4,5 V ou mais, da bateria ou de 5 V, não de 3,3 V. Ponha o jumper em H, para repetir, e dê-lhe um minuto depois de ligar para estabilizar."
+
+msgid "It needs mains power: it draws too much for a battery."
+msgstr "Precisa de alimentação da rede: gasta demasiado para uma bateria."
+
+msgid "Its output must stay on while it detects, on a pin that can wake the chip."
+msgstr "A saída tem de ficar ligada enquanto deteta, num pino que possa acordar o chip."
+
+msgid "Keep it at least 10 cm from the board's antenna, facing away from it. It draws power all the time, so on a battery it needs a solar panel."
+msgstr "Mantenha-o a pelo menos 10 cm da antena da placa, virado para o lado oposto. Gasta energia o tempo todo, por isso com bateria precisa de um painel solar."
+
+msgid "Later"
+msgstr "Mais tarde"
+
+msgid "Never chosen: the node runs its built-in settings, which may not be what is wired to it. Choose its sensor and pins, and save."
+msgstr "Nunca escolhido: o nó usa as definições de origem, que podem não corresponder ao que tem ligado. Escolha o sensor e os pinos, e guarde."
+
+msgid "Now choose its sensor and pins"
+msgstr "Agora escolha o sensor e os pinos"
+
+msgid "Until you do, it runs its built-in settings, which may not be what is wired to it, and would then report nothing, or wrongly."
+msgstr "Até o fazer, usa as definições de origem, que podem não corresponder ao que tem ligado, e então não reportaria nada, ou reportaria mal."
+
+msgid "choose its sensor and pins under Hardware on the Sensors page"
+msgstr "escolha o sensor e os pinos em Hardware na página Sensores"
+
+msgid "hardware not chosen"
+msgstr "hardware por escolher"
+
+msgctxt "message"
+msgid "hardware not chosen"
+msgstr "hardware por escolher"
+
+msgid "1 red blink"
+msgstr "1 piscar vermelho"
+
+msgid "1 yellow blink, again and again"
+msgstr "1 piscar amarelo, repetido"
+
+msgid "2 yellow blinks"
+msgstr "2 piscares amarelos"
+
+msgid "3 green blinks"
+msgstr "3 piscares verdes"
+
+msgid "After each report"
+msgstr "Depois de cada relatório"
+
+msgid "Fair signal: it works, with less to spare"
+msgstr "Sinal razoável: funciona, com menos margem"
+
+msgid "Looking for the hub: open pairing on the Nodes and pairing page"
+msgstr "À procura da central: abra o emparelhamento na página Nós e emparelhamento"
+
+msgid "Red for a second"
+msgstr "Vermelho durante um segundo"
+
+msgid "Strong signal: a good place"
+msgstr "Sinal forte: um bom sítio"
+
+msgid "The hub did not confirm it: out of range, or the hub is off"
+msgstr "A central não o confirmou: fora de alcance, ou a central está desligada"
+
+msgid "The hub has it: approve it there once the fingerprints match"
+msgstr "A central já o vê: aprove-o lá quando as impressões digitais coincidirem"
+
+msgid "The same counts on a board whose light has one colour."
+msgstr "As mesmas contagens numa placa com luz de uma só cor."
+
+msgid "Weak signal: move the node, or the hub, closer"
+msgstr "Sinal fraco: aproxime o nó, ou a central"
+
+msgid "What a node's light says"
+msgstr "O que a luz de um nó diz"
+
+msgid "While pairing"
+msgstr "Durante o emparelhamento"

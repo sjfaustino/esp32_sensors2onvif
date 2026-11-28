@@ -249,7 +249,10 @@ The pages follow the device's light or dark setting, and on a phone wide tables 
 **Alarm > Walk test** is for walking the property with a phone. **Start on every node** turns on every node's walk
 test for 10 minutes; each sensor that sees you is ticked, with its signal and how long the hub took to hear it, while
 each node's light blinks its signal too. Sensors still waiting at the end may not cover where you walked. Alerts still
-reach the NVR meanwhile. With a floor plan, the walk test shows it too, each sensor lighting up as it fires.
+reach the NVR meanwhile. With a floor plan, the walk test shows it too, each sensor lighting up as it fires. Below,
+**What a node's light says** lists its blinks: after each report 3 green for a strong signal, 2 yellow for a fair one,
+1 red for a weak one, and red for a second when the hub did not confirm; while pairing, 1 yellow again and again while
+it looks for the hub, 2 yellow once the hub has it, and 3 green once paired. A light of one colour gives the same counts.
 
 ![The Walk test page](images/walk.png)
 
@@ -627,6 +630,11 @@ up without opening it: the node fetches the settings after its next report and r
 once it runs them. Only the pins the node's chip can use are offered, and the hub and the node both check them. A tamper
 switch is the node's input 2, and gets its folder when it is set. A node whose firmware is from before hardware
 settings runs what it was built with, and the section says so.
+Until its hardware is chosen here, a node runs its built-in settings, a radar on its default pin, which may be nothing
+like what is wired, and would then report nothing, or wrongly: the Overview lists it as **hardware not chosen**, and
+approving a node offers to choose them at once. Saving the same values as the node's own clears it, for a node built
+with its own settings. Each sensor shows its own needs as it is chosen: the HC-SR501's 4.5 V and its minute to settle,
+the LD2410's mains power, and the RCWL-0516's 10 cm from the antenna.
 
 **Walk test**, under each node's Node settings on the Sensors page, makes that node blink its LED after each alert the hub
 confirms, for 10 minutes, by its signal: 3 blinks strong, 2 fair, 1 weak. It needs the hub's clock set. The node learns
@@ -718,7 +726,7 @@ on LittleFS.
 
 ## Sensor input over ESP-NOW
 
-Nodes report to the hub over ESP-NOW. The [node project](https://github.com/sjfaustino/esp32_sensor_node) is one;
+Nodes report to the hub over ESP-NOW. The [node project](https://github.com/sjfaustino/esp32_sensors2onvif_node) is one;
 [docs/protocol.md](protocol.md) describes every message, for anyone building another. The hub takes reports only
 from a device and input that have a folder on LittleFS, and confirms each once it is saved, so a node keeps sending it
 until the hub has it. ESP-NOW has to use the Wi-Fi network's channel, which the router sets, and the nodes find it by

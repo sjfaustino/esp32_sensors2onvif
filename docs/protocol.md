@@ -1,7 +1,7 @@
 # The ESP-NOW messages
 
 Every message between the hub and its nodes, byte by byte, for whoever builds a node or another sensor. They are written
-once, in `lib/s2o_proto`, which the hub and the node firmware ([esp32_sensor_node](https://github.com/sjfaustino/esp32_sensor_node))
+once, in `lib/s2o_proto`, which the hub and the node firmware ([esp32_sensors2onvif_node](https://github.com/sjfaustino/esp32_sensors2onvif_node))
 both build from; the two projects' tests check that code against the values worked out from this page alone. What the
 hub then does with an alert, such as how long it lasts and when it counts as a past event, is in the
 [user guide](user-guide.md#sensor-input-over-esp-now).
@@ -10,7 +10,7 @@ hub then does with an alert, such as how long it lasts and when it counts as a p
 
 Each device sends this message unicast to the MAC address the serial console prints. It is little-endian and 17 bytes,
 plus 3 for each target, plus the 8-byte signature. The messages are written once, in `lib/s2o_proto`, which the hub
-and the node firmware (esp32_sensor_node) both build from.
+and the node firmware (esp32_sensors2onvif_node) both build from.
 
 | Bytes | Field |
 |---|---|

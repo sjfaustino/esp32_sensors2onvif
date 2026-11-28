@@ -126,7 +126,16 @@ std::string CamWeb::overviewJson(uint32_t now) {
     for (int id = 1; id <= alarm_.board().count(); id++) {
       const Health& h = table_.healthOf(id);
       if (!table_.slotOf(id).used) continue;
-      const char* problem = h.silent ? "silent" : h.lowBattery ? "low battery" : h.weak ? "weak signal" : h.refused ? "messages refused" : nullptr;
+      // A node runs its built-in hardware, number 0, until its hardware is chosen here: a radar on its default pin,
+      // which may be nothing like what is wired, and would then report nothing, or wrongly.
+      const CamSensorTable::Node& node = table_.nodeOf(id);
+      bool unchosen = node.info.hasHardware && node.info.hardware.number == 0 && !node.settings.hwSet;
+      const char* problem = h.silent       ? "silent"
+                            : h.lowBattery ? "low battery"
+                            : h.weak       ? "weak signal"
+                            : h.refused    ? "messages refused"
+                            : unchosen     ? "hardware not chosen"
+                                           : nullptr;
       if (problem) j.object().str("sensor", table_.slotName(id)).str("name", table_.slotOf(id).name).str("problem", problem).end();
     }
     j.end();

@@ -568,6 +568,10 @@ h2.sub {
 #walkList td {
   padding: 4px 8px 4px 0;
 }
+/* What a node's light says, below the list. */
+#walkList + .card {
+  margin-top: 20px;
+}
 
 /* The floor plan, with a spot for each sensor. */
 .plan {

@@ -25,7 +25,7 @@ flowchart LR
 - **A hub:** an ESP32 board with 16 MB of flash, powered by USB, ideally from the same UPS as the NVR. One with 4 MB works too, and
   an ESP32-S3 with 16 MB of flash and 8 MB of PSRAM (N16R8) has the most memory.
 - **An NVR** that takes ONVIF cameras, with a free channel.
-- **Sensors:** [sensor nodes](https://github.com/sjfaustino/esp32_sensor_node) on ESP32-C3, ESP32-C6 or classic ESP32
+- **Sensors:** [sensor nodes](https://github.com/sjfaustino/esp32_sensors2onvif_node) on ESP32-C3, ESP32-C6 or classic ESP32
   boards, with a radar or infrared sensor, on a battery or mains power; or any device that can make an HTTP request.
 - **Chrome or Edge** to flash the hub the first time, from the
   [releases](https://github.com/sjfaustino/esp32_sensors2onvif/releases). Later firmware goes on from the hub's own page.
@@ -49,7 +49,7 @@ flowchart LR
 - [How it works](docs/how-it-works.md): for whoever changes the code.
 - [Protocol](docs/protocol.md): the ESP-NOW messages between the hub and its nodes.
 - [Threat model](docs/threat-model.md): who might try to defeat the hub, and what it does and cannot do about each.
-- [Sensor nodes](https://github.com/sjfaustino/esp32_sensor_node): their hardware and firmware.
+- [Sensor nodes](https://github.com/sjfaustino/esp32_sensors2onvif_node): their hardware and firmware.
 - [Changelog](CHANGELOG.md), [security policy](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Building and testing
