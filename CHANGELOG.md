@@ -5,7 +5,18 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-11-28
+
 ### Added
+
+- Each node's card on the Sensors page says how it is doing, under its name: when it was last heard, or that it went
+  silent, its battery and its signal, in red when silent or low.
+- A node's update shows its speed and about how long it has left, such as "updating, 45%, 17.2 KB/s, about 30 s
+  left", or once it got no further for 15 seconds, "stalled for" how long, on the Nodes and pairing page and the
+  node's own page.
+- **Add a node** links to the nodes' new install page, https://sjfaustino.github.io/esp32_sensors2onvif_node/, which
+  flashes a node from Chrome or Edge and prints its label; its hardware step opens that node's Hardware on the Sensors
+  page.
 
 - A node running its built-in hardware, never chosen on the hub, is a sensor problem, **hardware not chosen**: a
   radar on its default pin may be nothing like what is wired, and would report nothing, or wrongly. Approving a node
@@ -38,8 +49,10 @@ before that, a new minor version may change settings or the messages.
 - `swap-networks`, typed on the board's USB serial port, swaps the main and backup networks and restarts the hub, for
   one that cannot be reached on the network it is on.
 
-- A release rebuilds the install page itself: one made by the release workflow starts no other workflow by its own
-  event, so v0.8.0's page was built by hand.
+- A release rebuilds the install page itself, once the release workflow has published it: a release published with
+  that workflow's own token starts no other workflow, so v0.8.0's page was built by hand.
+- A node that only asks what an update is, and finds it already runs it, is no longer shown as updating, at 0%, for two
+  minutes.
 
 ## [0.8.0] - 2026-11-28
 
