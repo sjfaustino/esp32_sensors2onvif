@@ -625,7 +625,10 @@ moving the node.
 hub's own included, and any that is not signed with the project's key, as the node project's releases are. Each node
 checks the signature again, and that the update is not an older release than its own, before it runs it. Each node of that chip that runs another version is told an update is ready with its next
 confirmation and fetches it over ESP-NOW (see [Firmware updates](protocol.md#firmware-updates)). A node saving its battery is not offered one,
-and a node whose update was undone is not offered that file again. The node's row shows the update's progress. Each
+and a node whose update was undone is not offered that file again. The node's row, and its own page, show the update's
+progress, its speed and about how long it has left, such as "updating, 45%, 17.2 KB/s, about 30 s left": 1 MB takes
+about a minute. One that got no further for 15 seconds says "stalled for" how long; a node gives up after 5 minutes,
+and the row then says "update ready" until it tries again after its next report. Each
 file says how many nodes of its chip run it, and can be tried on one node first: the others are offered it only once
 that node has run it for a day, by the hub's clock, and while that node is well: still on the hub, still running it,
 never having had it undone, and heard, not silent. A pilot the update broke holds it back however long it ran, so a bad

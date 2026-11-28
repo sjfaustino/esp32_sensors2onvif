@@ -4247,3 +4247,15 @@ msgstr "bateria {n}%"
 
 msgid "signal {signal}"
 msgstr "sinal {signal}"
+
+msgid "{n} s"
+msgstr "{n} s"
+
+msgid "{n} min"
+msgstr "{n} min"
+
+msgid "stalled for {time}"
+msgstr "sem avançar há {time}"
+
+msgid "{speed} KB/s, about {time} left"
+msgstr "{speed} KB/s, faltam cerca de {time}"

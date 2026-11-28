@@ -1,7 +1,7 @@
 // One node's own page, opened as #node:AA-BB-CC-DD-EE-01 from its address: its board and firmware, the hardware it
 // runs, its battery over time, its signal, restarts and update, each of its sensors with its week, and its latest events.
 (() => {
-  const { fill, heardAgo, signal, batteryLeft, sensorLink, chip, explain, checkStep } = window.hub;
+  const { fill, heardAgo, signal, batteryLeft, sensorLink, chip, explain, checkStep, updateText } = window.hub;
   const SENSORS = {
     1: tr("generic, active high"),
     2: tr("generic, active low"),
@@ -200,7 +200,7 @@
         [
           tr("Firmware"),
           (first.version || tr("Not known yet")) +
-            (first.update ? ", " + hubText(first.update) : "") +
+            (first.update ? ", " + updateText(first) : "") +
             (first.restarts == null
               ? ""
               : "; " + tr("{n} restarts, the last: {why}", { n: first.restarts, why: hubText(first.restart) })),

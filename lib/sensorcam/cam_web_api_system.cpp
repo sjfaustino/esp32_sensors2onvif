@@ -66,7 +66,15 @@ std::string CamWeb::espNowJson() {
                          : alarm_.updateReady(id)         ? "update ready"
                          : image && info.refused == image->number ? "update undone"
                                                                   : "";
-    j.str("update", update).end();
+    j.str("update", update);
+    // How fast it goes, and how long it has to go; or how long it has got no further, which shows a stall.
+    bool fetching = node.updating && node.updateSize && node.updateOffset > node.updateFrom;
+    uint32_t took = now - node.updateBegan, still = now - node.updateMovedAt;
+    uint32_t bps = fetching && took >= CAM_UPDATE_SPEED_AFTER_MS ? (uint32_t)((uint64_t)(node.updateOffset - node.updateFrom) * 1000 / took) : 0;
+    j.num("updateBps", bps > 0, bps)
+        .num("updateLeftS", bps > 0, bps ? (node.updateSize - node.updateOffset) / bps : 0)
+        .num("updateStalledS", node.updating && node.updateSize && still >= CAM_UPDATE_STALLED_MS, still / 1000)
+        .end();
   }
   j.end();
   time_t wall = chip_->wallTime();

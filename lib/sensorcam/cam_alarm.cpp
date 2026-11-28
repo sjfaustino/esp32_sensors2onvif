@@ -485,7 +485,19 @@ void CamAlarm::updateAsked(int id, uint32_t size) {
   node.updateSize = size;
 }
 
-void CamAlarm::updateReached(int id, uint32_t offset) { table_.nodeOf(id).updateOffset = offset; }
+// A node fetches from the start each time, so an offset of 0, or one before the last, is a fetch beginning again.
+void CamAlarm::updateReached(int id, uint32_t offset) {
+  Node& node = table_.nodeOf(id);
+  uint32_t now = millis_();
+  if (offset == 0 || offset < node.updateOffset) {
+    node.updateFrom = offset;
+    node.updateBegan = now;
+    node.updateMovedAt = now;
+  } else if (offset > node.updateOffset) {
+    node.updateMovedAt = now;
+  }
+  node.updateOffset = offset;
+}
 
 // Counted, and shown on the Nodes and pairing page: a node that keeps failing has a wrong key, or someone is trying keys.
 void CamAlarm::refuseSignature(int id) {

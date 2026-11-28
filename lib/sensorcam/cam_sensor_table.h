@@ -49,6 +49,8 @@ class CamSensorTable {
     bool sealed = false;                                      // its last report was sealed, so no one listening could read it
     bool runningOut = false;                                  // its battery is forecast to run out within a week, and that was logged
     uint32_t updateOffset = 0, updateSize = 0, updateAt = 0;  // how far a firmware update has got, and when it last asked
+    // Where and when the node began fetching, and when it last got further: for its speed, and to tell a stall.
+    uint32_t updateFrom = 0, updateBegan = 0, updateMovedAt = 0;
     bool updating = false;
     // The numbers the hub last gave it for its next report, the newest and the one before. A paired node's report that
     // carries neither may be one recorded earlier and played back: it still counts as an alert, but not as the node

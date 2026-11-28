@@ -1,6 +1,6 @@
 // The Nodes and pairing page: the nodes and their signal, pairing, and the nodes' firmware.
 (() => {
-  const { batteryLeft, fill, headRow, heardAgo, send, sensorLink, signal } = window.hub;
+  const { batteryLeft, fill, headRow, heardAgo, send, sensorLink, signal, updateText } = window.hub;
   let espTimer = 0;
   async function loadEsp() {
     try {
@@ -58,7 +58,7 @@
               n.refused ? n.refused + " (" + hubText(n.refusal) + ")" : "-",
               (n.paired ? tr("its own") : tr("shared")) + (n.sealed ? tr(", sealed") : ""),
               n.sensor || "-",
-              (n.version || "-") + (n.chip ? " (" + n.chip + ")" : "") + (n.update ? ", " + hubText(n.update) : ""),
+              (n.version || "-") + (n.chip ? " (" + n.chip + ")" : "") + (n.update ? ", " + updateText(n) : ""),
               n.restarts == null
                 ? "-"
                 : tr("{n}, last: {why}", { n: n.restarts, why: hubText(n.restart) }) +

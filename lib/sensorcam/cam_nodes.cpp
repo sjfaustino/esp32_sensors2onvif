@@ -157,16 +157,17 @@ void CamNodes::firmwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
   const CamNodeImage* f = images_.forChip(node.info.chip);
   if (!f) return;
   const CamNodeImage& image = *f;
-  alarm_.updateAsked(id, image.size);
   uint8_t out[CAM_FIRMWARE_PART_LEN_MAX];
+  // Only asking what the update is does not make a node updating: it may find it already runs that version, and it
+  // would then show as stalled.
   if (ask.offset == CAM_FIRMWARE_DESCRIBE || ask.image != image.number) {  // a node asking for another image learns of this one
     int n = camFirmwarePart(mac, image.number, image.size, CAM_FIRMWARE_DESCRIBE, (const uint8_t*)image.version.data(), (int)image.version.size(),
                             key, out);
     radio_->espNowSend(mac, out, n);
-    alarm_.updateReached(id, 0);
     return;
   }
   if (ask.offset >= image.size) return;
+  alarm_.updateAsked(id, image.size);
   alarm_.updateReached(id, ask.offset);
   uint8_t window[CAM_FIRMWARE_WINDOW * CAM_FIRMWARE_PART_MAX];
   uint32_t length = image.size - ask.offset < sizeof(window) ? image.size - ask.offset : (uint32_t)sizeof(window);

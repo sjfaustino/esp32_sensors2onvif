@@ -407,7 +407,10 @@ def node_firmware(s, node):
                 if int.from_bytes(p[9:13], 'little') == len(fetched):
                     fetched += p[13:-8]
         check('the node fetches it in signed parts, four at a time', fetched == image, (len(fetched), len(image)))
-        check('the Nodes and pairing page shows the update going', node.row().get('update', '').startswith('updating'), node.row())
+        row = node.row()
+        check('the Nodes and pairing page shows the update going', row.get('update', '').startswith('updating'), row)
+        check('not stalled, as it just got its last part, and its speed shown only once it has run a few seconds',
+              row.get('updateStalledS') is None and (row.get('updateBps') is None) == (row.get('updateLeftS') is None), row)
         check('asking for another image gets this one described', len(ask(number + 1, 0)) == 1)
         check('an unsigned ask gets nothing', node.said_all(bytes([8]) + number.to_bytes(4, 'little') + bytes(4) + bytes(8)) == [])
         # Tried on one node first: this one, the pilot, still gets it; a node not of that chip cannot be the pilot.

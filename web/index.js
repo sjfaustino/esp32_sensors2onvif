@@ -322,6 +322,24 @@
             ? tr("{n} h ago", { n: Math.floor(s / 3600) })
             : tr("{n} d ago", { n: Math.floor(s / 86400) });
   }
+  // A node's update as the hub says it, with its speed and time left while it goes, or how long it has got no further,
+  // so a stall shows: "updating, 45%, 17.2 KB/s, about 30 s left", or "updating, 77%, stalled for 2 min".
+  function updateText(n) {
+    if (!n.update) return "";
+    const span = (s) => (s < 60 ? tr("{n} s", { n: s }) : tr("{n} min", { n: Math.round(s / 60) }));
+    return (
+      hubText(n.update) +
+      (n.updateStalledS != null
+        ? ", " + tr("stalled for {time}", { time: span(n.updateStalledS) })
+        : n.updateBps != null
+          ? ", " +
+            tr("{speed} KB/s, about {time} left", {
+              speed: (n.updateBps / 1024).toFixed(1),
+              time: span(n.updateLeftS),
+            })
+          : "")
+    );
+  }
   function expand(f, on) {
     f.classList.toggle("open", on);
     f.setAttribute("aria-expanded", on);
@@ -359,6 +377,7 @@
   // For the pages' own scripts. Those loaded later add theirs: explain from events.js, loadOverview from overview.js.
   window.hub = {
     signal,
+    updateText,
     batteryLeft,
     heardAgo,
     ago,
