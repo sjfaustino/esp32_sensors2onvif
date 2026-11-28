@@ -138,7 +138,7 @@
   // one at a time, what to do there.
   function readyItems(o) {
     const r = o.ready,
-      test = r.testAgo_s;
+      recorded = r.recordedAgo_s;
     return [
       {
         ok: r.password,
@@ -186,11 +186,12 @@
         ),
       },
       {
-        ok: test != null && test < 30 * 86400,
+        // Its recording found, as only a person looking at the NVR can tell: a test alert sent proves only the hub's part.
+        ok: recorded != null && recorded < 30 * 86400,
         text:
-          test == null
+          recorded == null
             ? tr("A test alert sent, and its recording found on the NVR")
-            : tr("A test alert in the last month (the last was {ago})", { ago: heardAgo(test) }),
+            : tr("A recording found on the NVR in the last month (the last was {ago})", { ago: heardAgo(recorded) }),
         view: "overview",
         go: tr("Test everything"),
         help: tr(

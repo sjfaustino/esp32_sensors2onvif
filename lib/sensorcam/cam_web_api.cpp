@@ -85,6 +85,7 @@ const CamWeb::Route* CamWeb::routes(size_t& count) {
       {"POST", "/api/restore", &CamWeb::postRestore, LOGIN},
       {"GET", "/api/nvr", &CamWeb::getNvr, LOGIN},
       {"POST", "/api/nvr", &CamWeb::postNvr, LOGIN},
+      {"POST", "/api/nvr/recorded", &CamWeb::postNvrRecorded, LOGIN},
       {"GET", "/api/network", &CamWeb::getNetwork, LOGIN},
       {"POST", "/api/network", &CamWeb::postNetwork, LOGIN},
       {"POST", "/api/settings", &CamWeb::postSettings, LOGIN},

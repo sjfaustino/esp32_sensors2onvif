@@ -231,8 +231,8 @@ left open never goes on saying all is well about a hub that has gone.
 It leads to what it is about: the NVR page when the NVR is not listening, otherwise the Overview, where it shows the setup
 steps left. Until everything is done, the Overview starts with **Getting started**: the next step left,
 what to do and why, and a button that goes there. The steps are a hub password of your own rather than one built into
-the firmware, the clock set, the NVR's address set and the NVR listening, a sensor heard, a test alert in the last
-month, notifications or Home Assistant, a daily check, and a sealed backup from the last month with every paired node
+the firmware, the clock set, the NVR's address set and the NVR listening, a sensor heard, a test alert's recording
+found on the NVR in the last month, notifications or Home Assistant, a daily check, and a sealed backup from the last month with every paired node
 in it, which a node paired since asks for again. **Hide for now** puts them away; they stay listed under
 **Ready to protect?** at the foot of the Overview, with a link to put each right and one to show them a step at a time
 again. Both go once all are ticked, and come back if one slips.
@@ -266,7 +266,11 @@ readings over time, and its latest events, each explained, with a button for a t
 
 **Test everything**, on the Overview, sends a test alert from a sensor you choose and checks each step it takes: that
 the hub sent it, that the NVR was listening, that Notifications delivered its message, and that Home Assistant is
-connected. It ends by saying what recording to look for on the NVR, the one step the hub cannot check.
+connected. It ends by asking you to find the recording on the NVR, the one step the hub cannot check: **Yes, it
+recorded** keeps when, which the Overview's steps count; **No recording** lists what to set on the NVR. The NVR page
+lists the same, with the hub's own address and port: the hub added as an ONVIF camera, motion detection on for its
+channel, recording and logging on motion with a schedule that covers every hour, and recording on with room on the
+disk. Each is what any ONVIF NVR needs, whatever its menus call them.
 
 Under its arm controls the Overview says what happened since the hub was armed, or, once disarmed, while it was:
 "While armed, 23:10 to 07:02: 2 alerts, Back door 02:14, Gate 02:15; all reached the NVR". It reads the latest 64

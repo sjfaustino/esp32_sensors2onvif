@@ -33,6 +33,7 @@ CamWeb::CamWeb(const CamWebParts& p)
       millis_(p.millis),
       webPassword_(p.cfg.webPassword),
       backupAt_(p.cfg.backupAt),
+      recordedAt_(p.cfg.recordedAt),
       backupPaired_(p.cfg.backupPaired),
       extraHosts_(p.cfg.extraHosts),
       onvifPassword_(p.cfg.onvifPassword),

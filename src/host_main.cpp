@@ -302,7 +302,8 @@ class TestStore : public CamStore {
   bool webhookSave(const CamWebhook&) override { return true; }
   bool armedSave(CamArmMode, int64_t) override { return true; }
   bool rearmSave(uint32_t) override { return true; }
-  bool backupNoted(int64_t, int) override { return true; }  // kept by the web part while the PC build runs
+  bool backupNoted(int64_t, int) override { return true; }    // kept by the web part while the PC build runs
+  bool recordingConfirmed(int64_t) override { return true; }  // the same
   bool mqttSave(const CamMqtt&) override { return true; }
   bool nvrSave(const std::string&) override { return true; }
   bool ledsSave(const CamLedPins&) override { return true; }

@@ -197,6 +197,7 @@ class CamWeb {
   void postNodeSettings(const ApiRequest& r);
   void postNodeHardware(const ApiRequest& r);
   void postNvr(const ApiRequest& r);
+  void postNvrRecorded(const ApiRequest& r);
   void postReboot(const ApiRequest& r);
   void postReset(const ApiRequest& r);
   void postRestore(const ApiRequest& r);
@@ -267,6 +268,7 @@ class CamWeb {
   uint32_t drainMs_ = CAM_HTTP_DRAIN_MS;
   std::string webPassword_;  // the pages need the user admin and this, when set
   int64_t backupAt_ = 0;     // the last sealed backup, as CamConfig::backupAt, and the nodes paired then
+  int64_t recordedAt_ = 0;   // as CamConfig::recordedAt
   int backupPaired_ = 0;
   int pairedNodes() const;
   std::string extraHosts_;     // other names the pages answer to; changed on the HTTP page without a restart

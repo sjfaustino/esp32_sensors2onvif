@@ -837,6 +837,28 @@ def test_a_hub_that_stops_answering_is_not_shown_as_all_good(page):
     page.unroute('**/api/overview')
 
 
+def test_a_test_alert_asks_whether_the_nvr_recorded_it(page):
+    """The hub sees the NVR listen, not record: Test everything ends by asking whether the recording is there, and keeps
+    a yes, which the Overview's steps then count. The NVR page shows what to set on the NVR, with this hub's values."""
+    page.goto(URL + '#overview')
+    page.click('#testAll')
+    page.wait_for_selector('dialog.guide button:has-text("Start")')
+    page.click('dialog.guide button:has-text("Start")')
+    page.wait_for_selector('dialog.guide button:has-text("Yes, it recorded")', timeout=40000)  # after the delivery check
+    check('the test ends by asking whether the NVR recorded it',
+          'is there a recording at' in page.text_content('dialog.guide'), page.text_content('dialog.guide')[-300:])
+    page.click('dialog.guide button:has-text("Yes, it recorded")')
+    check('a yes is kept, and the step says so', page_wait(page, lambda: 'found at' in page.text_content('dialog.guide')))
+    ready = get_json('/api/overview')['ready']
+    check('and the hub keeps when', ready.get('recordedAgo_s') is not None and ready['recordedAgo_s'] < 60, ready)
+    page.click('dialog.guide button:has-text("Close")')
+    page.goto(URL + '#nvr')
+    port = str(get_json('/api/info')['onvifPort'])
+    check("the NVR page lists what to set on the NVR, with the hub's port",
+          page_wait(page, lambda: port in (page.text_content('#nvrSetup') or '') and 'motion' in page.text_content('#nvrSetup')),
+          page.text_content('#nvrSetup'))
+
+
 def test_the_bar_says_when_the_hub_is_on_its_backup_network(page):
     """The NVR is usually on the main network: while the hub is on its backup, the bar on every page says so."""
     real = get_json('/api/overview')
@@ -1035,6 +1057,7 @@ def page_cases(nvr, storage):
         ('sensor_pictures', on_page(test_sensor_pictures)),
         ('a_moving_picture_plays_when_shown', on_page(test_a_moving_picture_plays_when_shown)),
         ('the_bar_says_when_the_hub_is_on_its_backup_network', on_page(test_the_bar_says_when_the_hub_is_on_its_backup_network)),
+        ('a_test_alert_asks_whether_the_nvr_recorded_it', on_page(test_a_test_alert_asks_whether_the_nvr_recorded_it)),
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
         ('the_wifi_page_frames_the_setup_page', on_page(test_the_wifi_page_frames_the_setup_page)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),

@@ -32,6 +32,28 @@
     return el("div", { className: "copyRow" }, input, button);
   }
 
+  // ---- Setting up the NVR ----
+
+  // What the NVR needs, with this hub's own address and port: for any ONVIF NVR, whatever its menus call them. Shown on
+  // the NVR page, and in Test everything when no recording was found.
+  function nvrChecklist(info) {
+    return el(
+      "ol",
+      { className: "nvrSteps" },
+      el("li", {
+        textContent: tr(
+          "Add the hub to the NVR as an ONVIF camera on a free channel: address {ip}, port {port}, user admin, and the hub password.",
+          { ip: info.ip, port: info.onvifPort },
+        ),
+      }),
+      el("li", { textContent: tr("Turn on motion detection for that channel: each alert reaches the NVR as motion.") }),
+      el("li", {
+        textContent: tr("Set that channel to record on motion, and to log it, with a schedule that covers every hour."),
+      }),
+      el("li", { textContent: tr("Check that recording is on and the NVR's disk has room.") }),
+    );
+  }
+
   // ---- Test everything ----
 
   async function testEverything() {
@@ -86,7 +108,7 @@
       }
       const at = new Date();
       const nvr = step(tr("The NVR was told"));
-      await wait(7000); // the hub checks delivery 5 s after an alert starts
+      await wait(13000); // an alert not shown to the NVR within 12 s counts as missed (CAM_DELIVERY_PROOF_MS)
       const [events, o] = await Promise.all([call("GET", "/api/events"), call("GET", "/api/overview")]);
       const missed = events.some((e) => !before.has(eventKey(e)) && e.kind == 5 && e.sensor == key);
       if (!o.nvr.set) nvr(null, tr("no NVR address is set, so the hub cannot tell (Recording > NVR)"));
@@ -108,22 +130,54 @@
         o.mqtt == "not set up" ? null : o.mqtt == "connected", // not words: what the hub says
         o.mqtt == "connected" ? tr("connected, so it got the test") : hubText(o.mqtt),
       );
-      steps.append(
-        el("li", {
+      // The one step the hub cannot see: whether the NVR kept it. Asked, and the answer kept, so the Overview can
+      // say when a recording was last found.
+      const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const found = step(tr("A recording on the NVR"));
+      const ask = el(
+        "li",
+        { className: "askRecorded" },
+        el("p", {
           textContent: tr(
-            "Now check the NVR: it should have a recording from the hub's channel at {time}, with {name}'s picture.",
-            {
-              time: at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              name,
-            },
+            "Now open the NVR's playback for the hub's channel: is there a recording at {time}, with {name}'s picture?",
+            { time, name },
           ),
         }),
       );
+      const yes = el("button", { className: "primary", textContent: tr("Yes, it recorded") }),
+        no = el("button", { textContent: tr("No recording") });
+      ask.append(el("p", null, yes, " ", no));
+      steps.append(ask);
+      yes.onclick = async () => {
+        try {
+          await call("POST", "/api/nvr/recorded", "x=1");
+          found(true, tr("found at {time}", { time }));
+        } catch (e) {
+          found(true, e.message);
+        }
+        ask.remove();
+        hub.loadOverview();
+      };
+      no.onclick = async () => {
+        found(false, tr("not found"));
+        const info = await call("GET", "/api/info").catch(() => null);
+        ask.replaceChildren(
+          el("p", { textContent: tr("Check these on the NVR, then test again:") }),
+          info ? nvrChecklist(info) : "",
+        );
+      };
       start.disabled = false;
       hub.loadOverview();
     };
   }
   $("testAll").onclick = () => testEverything().catch((e) => notice(e.message, { err: true }));
+  // The NVR page's own copy of the checklist, and its way into the test.
+  (window.viewHooks = window.viewHooks || []).push(async (view) => {
+    if (view != "nvr") return;
+    const info = await call("GET", "/api/info").catch(() => null);
+    if (info) $("nvrSetup").replaceChildren(nvrChecklist(info));
+  });
+  $("nvrTest").onclick = () => testEverything().catch((e) => notice(e.message, { err: true }));
 
   // ---- Add a sensor ----
 

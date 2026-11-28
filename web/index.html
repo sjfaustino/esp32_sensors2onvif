@@ -120,7 +120,9 @@
 <p class="hint">With it, the hub checks that the NVR listens and records each alert, and plays again any alert it missed.</p>
 <div class="acts"><button id="saveNvr" class="primary">Save</button></div>
 <div class="portMsg" id="nvrMsg"></div></section>
-<section class="card"><h2>Status</h2><table class="info" id="nvrInfo"></table></section></div>
+<section class="card"><h2>Status</h2><table class="info" id="nvrInfo"></table></section>
+<section class="card"><h2>Setting up the NVR</h2><p class="note">The hub can see that the NVR listens, but not that it records. These are what any ONVIF NVR needs, whatever its menus call them.</p><div id="nvrSetup"></div>
+<div class="acts"><button id="nvrTest" class="primary">Test it</button></div></section></div>
 <div class="view" id="view-live" hidden><h1>Live video</h1><section class="card"><div class="portMsg" id="liveMsg"></div><img id="liveImg" alt="The picture the hub is sending" class="liveImg off"><div class="portMsg" id="liveFile"></div></section></div>
 <div class="view" id="view-events" hidden><h1>Events</h1>
 <div class="filters"><span>Show</span><select id="evSensor" aria-label="Which sensor"><option value="">every sensor and the hub</option></select><select id="evKind" aria-label="Which events"><option value="">every event</option><option value="alerts">alerts</option><option value="problems">problems</option><option value="hub">the hub's own</option></select><span class="grow"></span><a class="btn" href="/api/events.csv" download="hub-events.csv">Download the full history (CSV)</a></div>

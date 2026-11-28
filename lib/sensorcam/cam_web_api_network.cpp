@@ -26,6 +26,20 @@ void CamWeb::getNvr(const ApiRequest& r) {
   }));
 }
 
+// The one thing the hub cannot see: that the NVR keeps a recording of an alert. Someone found one, after a test.
+void CamWeb::postNvrRecorded(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  time_t now = chip_->wallTime();
+  if (now < CAM_CLOCK_VALID_AFTER) {
+    c.out = jsonFail(409, "the hub's clock is not set, so it cannot keep when");
+  } else if (!store_->recordingConfirmed((int64_t)now)) {
+    c.out = jsonFail(507, "could not save it");
+  } else {
+    recordedAt_ = now;
+    c.out = jsonOk(JSON_OK);
+  }
+}
+
 void CamWeb::postNvr(const ApiRequest& r) {
   HttpConn& c = r.c;
   std::string ip = r.field("ip");

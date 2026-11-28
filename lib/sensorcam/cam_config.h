@@ -219,6 +219,7 @@ class CamStore {
   virtual bool armedSave(CamArmMode mode, int64_t until) { return false; }
   virtual bool rearmSave(uint32_t minutes) { return false; }
   virtual bool backupNoted(int64_t at, int paired) { return false; }  // a sealed backup was made
+  virtual bool recordingConfirmed(int64_t at) { return false; }       // someone found a test alert's recording on the NVR
   virtual bool mqttSave(const CamMqtt& m) { return false; }
   virtual bool nvrSave(const std::string& ip) { return false; }
   virtual bool ledsSave(const CamLedPins& p) { return false; }
@@ -260,6 +261,7 @@ struct CamConfig {
   int64_t disarmedUntil = 0;     // see camTimedDisarmOver; 0 for a disarm without an end
   uint32_t rearmMinutes = 0;     // how long a disarm from Home Assistant lasts; 0 until armed again
   int64_t backupAt = 0;          // when the last sealed backup was made, by the hub's clock; 0 for none known
+  int64_t recordedAt = 0;        // when someone last found a test alert's recording on the NVR; 0 for never
   int backupPaired = 0;          // and how many nodes were paired then, so one paired since asks for a new backup
   std::string firmwareVersion;   // told to Home Assistant, and the pages, which check for a newer release
   std::string board;             // which build, as the release files are named: esp32_16mb, esp32dev or esp32s3

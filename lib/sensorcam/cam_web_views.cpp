@@ -155,6 +155,8 @@ std::string CamWeb::overviewJson(uint32_t now) {
     j.flag("notify", !webhook_.settings().url.empty() || !mqtt_.settings().host.empty())
         .flag("daily", !webhook_.settings().url.empty() && webhook_.settings().dailyMinute >= 0);
     j.num("testAgo_s", testKnown, (long long)(t - lastTest));
+    bool recordedKnown = clockOk && recordedAt_ >= CAM_CLOCK_VALID_AFTER && recordedAt_ <= (int64_t)t;
+    j.num("recordedAgo_s", recordedKnown, (long long)(t - recordedAt_));
     // A sealed backup within the month, with every node paired since in it: a hub lost without one means pairing every
     // node again.
     bool backupKnown = clockOk && backupAt_ >= CAM_CLOCK_VALID_AFTER && backupAt_ <= (int64_t)t;

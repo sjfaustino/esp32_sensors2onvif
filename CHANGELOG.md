@@ -7,12 +7,18 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **Test everything** ends by asking whether the NVR recorded the test alert, the one thing the hub cannot see, and
+  keeps a yes; the Overview's steps now ask for a recording found in the last month, not only a test alert sent. A
+  no lists what to set on the NVR, as the NVR page now does too, with the hub's own address and port.
+
 - The hub says when it is on its backup Wi-Fi network: each move is logged and sent as **on backup network** and
   **back on main network**, the bar at the top of every page says so meanwhile, and so does the daily check. The NVR
   is usually on the main network, so on the backup the hub's alerts may not reach it.
 
 ### Fixes
 
+- **Test everything** waits out the 12 seconds an alert has to be shown to the NVR before saying whether the NVR was
+  told; it waited 7, from before.
 - One outage of the main Wi-Fi network no longer moves the hub off it for good. Joining the backup made the backup the
   main network, so the hub stayed there after the main network was back, as the test hub did after its router stopped
   answering for a while. On the backup, the hub now looks for the main network every 2 minutes, in the background, and

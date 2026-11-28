@@ -105,6 +105,7 @@ void loadSettings() {
     s.disarmedUntil = s.armMode == CAM_DISARMED ? p.getLong64("armuntil", 0) : 0;
     s.rearmMinutes = p.getUShort("rearm", 0);
     s.backupAt = p.getLong64("bkat", 0);
+    s.recordedAt = p.getLong64("recat", 0);
     s.backupPaired = p.getInt("bkpr", 0);
     s.healthAlarm = p.getBool("hlth", false);
     s.nvrIp = p.getString("nvrip", "").c_str();
@@ -264,6 +265,10 @@ bool storeArmed(CamArmMode mode, int64_t until) {
     return p.putLong64("armuntil", until) == 8 && p.putUChar("armmode", mode) == 1 && p.putBool("armhome", mode == CAM_ARMED_HOME) == 1 &&
            p.putBool("armed", mode != CAM_DISARMED) == 1;
   });
+}
+
+bool storeRecorded(int64_t at) {
+  return withPrefs("net", [at](Preferences& p) { return p.putLong64("recat", at) == 8; });
 }
 
 bool storeBackupNoted(int64_t at, int paired) {

@@ -4078,3 +4078,51 @@ msgstr "{0}: uma leitura NTP teria atrasado o relógio {1}, por isso foi recusad
 msgctxt "message"
 msgid "{0}: an NTP reading would have put the clock forward by {1}, so it was refused. Someone may be faking the time; if the clock is wrong, save the Time page to take the next reading"
 msgstr "{0}: uma leitura NTP teria adiantado o relógio {1}, por isso foi recusada. Alguém pode estar a falsificar a hora; se o relógio estiver errado, guarde a página Hora para aceitar a leitura seguinte"
+
+msgid "Setting up the NVR"
+msgstr "Configurar o NVR"
+
+msgid "Test it"
+msgstr "Testar"
+
+msgid "The hub can see that the NVR listens, but not that it records. These are what any ONVIF NVR needs, whatever its menus call them."
+msgstr "A central vê que o NVR a ouve, mas não que grava. Isto é o que qualquer NVR ONVIF precisa, seja qual for o nome nos seus menus."
+
+msgid "A recording found on the NVR in the last month (the last was {ago})"
+msgstr "Uma gravação encontrada no NVR no último mês (a última foi {ago})"
+
+msgid "A recording on the NVR"
+msgstr "Uma gravação no NVR"
+
+msgid "Add the hub to the NVR as an ONVIF camera on a free channel: address {ip}, port {port}, user admin, and the hub password."
+msgstr "Adicione a central ao NVR como câmara ONVIF num canal livre: endereço {ip}, porta {port}, utilizador admin e a palavra-passe da central."
+
+msgid "Check that recording is on and the NVR's disk has room."
+msgstr "Confirme que a gravação está ligada e que o disco do NVR tem espaço."
+
+msgid "Check these on the NVR, then test again:"
+msgstr "Verifique isto no NVR e depois teste de novo:"
+
+msgid "No recording"
+msgstr "Sem gravação"
+
+msgid "Now open the NVR's playback for the hub's channel: is there a recording at {time}, with {name}'s picture?"
+msgstr "Agora abra a reprodução do NVR no canal da central: há uma gravação às {time}, com a imagem de {name}?"
+
+msgid "Set that channel to record on motion, and to log it, with a schedule that covers every hour."
+msgstr "Configure esse canal para gravar com movimento, e registá-lo, com um horário que cubra todas as horas."
+
+msgid "Turn on motion detection for that channel: each alert reaches the NVR as motion."
+msgstr "Ligue a deteção de movimento nesse canal: cada alerta chega ao NVR como movimento."
+
+msgid "Yes, it recorded"
+msgstr "Sim, gravou"
+
+msgid "found at {time}"
+msgstr "encontrada às {time}"
+
+msgid "could not save it"
+msgstr "não foi possível guardar"
+
+msgid "the hub's clock is not set, so it cannot keep when"
+msgstr "o relógio da central não está acertado, por isso não pode guardar quando"
