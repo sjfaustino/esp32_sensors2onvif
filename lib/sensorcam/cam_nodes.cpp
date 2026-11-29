@@ -7,6 +7,7 @@
 // that key, and accepts its reports only when signed with it.
 #include <stdlib.h>
 #include <string.h>
+#include <memory>
 #include <new>
 #include "cam_nodes.h"
 #include "cam_server_internal.h"
@@ -167,13 +168,21 @@ void CamNodes::firmwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
     return;
   }
   if (ask.offset >= image.size) return;
-  alarm_.updateAsked(id, image.size);
-  alarm_.updateReached(id, ask.offset);
-  uint8_t window[CAM_FIRMWARE_WINDOW * CAM_FIRMWARE_PART_MAX];
-  uint32_t length = image.size - ask.offset < sizeof(window) ? image.size - ask.offset : (uint32_t)sizeof(window);
+  // As big as the node takes, up to what ESP-NOW carries: a node that says nothing takes the small ones.
+  uint32_t part = ask.partMax < CAM_FIRMWARE_PART_MAX       ? CAM_FIRMWARE_PART_MAX
+                  : ask.partMax > CAM_FIRMWARE_PART_BIG_MAX ? CAM_FIRMWARE_PART_BIG_MAX
+                                                            : ask.partMax;
+  uint32_t length = image.size - ask.offset < CAM_FIRMWARE_WINDOW * part ? image.size - ask.offset : CAM_FIRMWARE_WINDOW * part;
+  // On the heap, as a window of big parts would take too much of the loop's stack, and read in one go, as each read opens
+  // the file. Without the memory nothing is sent, and the node asks again.
+  std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[length + CAM_FIRMWARE_PART_HEAD + part + CAM_SIGNATURE_LEN]);
+  if (!buf) return;
+  uint8_t *window = buf.get(), *message = buf.get() + length;
   if (!images_.read(image.chip, ask.offset, window, length)) return;
-  for (uint32_t at = 0; at < length; at += CAM_FIRMWARE_PART_MAX) {
-    int n = length - at < (uint32_t)CAM_FIRMWARE_PART_MAX ? (int)(length - at) : CAM_FIRMWARE_PART_MAX;
-    radio_->espNowSend(mac, out, camFirmwarePart(mac, image.number, image.size, ask.offset + at, window + at, n, key, out));
+  alarm_.updateAsked(id, image.size);
+  alarm_.updateReached(id, ask.offset, ask.offset + length);
+  for (uint32_t at = 0; at < length; at += part) {
+    int n = length - at < part ? (int)(length - at) : (int)part;
+    radio_->espNowSend(mac, message, camFirmwarePart(mac, image.number, image.size, ask.offset + at, window + at, n, key, message));
   }
 }

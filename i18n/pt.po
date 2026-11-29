@@ -4259,3 +4259,95 @@ msgstr "sem avançar há {time}"
 
 msgid "{speed} KB/s, about {time} left"
 msgstr "{speed} KB/s, faltam cerca de {time}"
+
+msgid "For a node that is broken, given away or moved to another hub. The hub deletes its folder, with its key, so its alerts no longer reach the NVR. Its past events stay in the history."
+msgstr "Para um nó avariado, oferecido ou passado para outro hub. O hub apaga a sua pasta, com a sua chave, e os seus alertas deixam de chegar ao NVR. Os eventos passados ficam no histórico."
+
+msgid "Forget it"
+msgstr "Esquecê-lo"
+
+msgid "Forget this node"
+msgstr "Esquecer este nó"
+
+msgid "Check that the firmware on the Nodes and pairing page is for this node's board."
+msgstr "Verifique se o firmware na página Nós e emparelhamento é para a placa deste nó."
+
+msgid "Forget {node}?"
+msgstr "Esquecer {node}?"
+
+msgid "Forgot {node}"
+msgstr "{node} esquecido"
+
+msgid "If it keeps stopping, move it closer to the hub while it updates."
+msgstr "Se continuar a parar, aproxime-o do hub enquanto se atualiza."
+
+msgid "Its alerts stop reaching the NVR at once, and its sensors, their names, pictures and settings are deleted. Its past events stay in the history. To use it again, hold BOOT while resetting it, so it forgets this hub, and pair it again."
+msgstr "Os seus alertas deixam de chegar ao NVR de imediato, e os seus sensores, com os nomes, imagens e definições, são apagados. Os eventos passados ficam no histórico. Para o voltar a usar, mantenha BOOT premido ao reiniciá-lo, para que esqueça este hub, e emparelhe-o de novo."
+
+msgid "Its alerts stop reaching the NVR, and its key goes, so the hub refuses its messages: to use it again, pair it again. Its sensors, their pictures and settings go too. Their past alerts stay in the event history."
+msgstr "Os seus alertas deixam de chegar ao NVR, e a sua chave é apagada, pelo que o hub recusa as suas mensagens: para o voltar a usar, emparelhe-o de novo. Os seus sensores, imagens e definições também são apagados. Os alertas passados ficam no histórico de eventos."
+
+msgid "None yet: add one"
+msgstr "Nenhum ainda: adicione um"
+
+msgid "The node fetched the update but went back to the firmware it had: the new one did not start, or could not reach the hub. It is not offered that update again."
+msgstr "O nó obteve a atualização mas voltou ao firmware que tinha: o novo não arrancou, ou não conseguiu chegar ao hub. Essa atualização não lhe é oferecida de novo."
+
+msgid "The node stopped fetching its firmware update before the end, as when its signal is weak or an input came on. It keeps the firmware it has, and tries again after a later report."
+msgstr "O nó deixou de obter a atualização de firmware antes do fim, como quando o sinal é fraco ou uma entrada foi ativada. Mantém o firmware que tem, e tenta de novo depois de um relatório seguinte."
+
+msgid "The node took the firmware update the hub offered, and runs it now."
+msgstr "O nó aceitou a atualização de firmware que o hub ofereceu, e corre-a agora."
+
+msgid "{n} battery low"
+msgstr "{n} com bateria fraca"
+
+msgid "{n} silent"
+msgstr "{n} em silêncio"
+
+msgid "{n} updating"
+msgstr "{n} a atualizar"
+
+msgid "{n} weak signal"
+msgstr "{n} com sinal fraco"
+
+msgid "{n} well"
+msgstr "{n} bem"
+
+msgid "node update stopped"
+msgstr "atualização do nó parada"
+
+msgid "node update undone"
+msgstr "atualização do nó desfeita"
+
+msgid "node updated"
+msgstr "nó atualizado"
+
+msgid "{n} node"
+msgid_plural "{n} nodes"
+msgstr[0] "{n} nó"
+msgstr[1] "{n} nós"
+
+msgctxt "message"
+msgid "node update stopped"
+msgstr "atualização do nó parada"
+
+msgctxt "message"
+msgid "node update undone"
+msgstr "atualização do nó desfeita"
+
+msgctxt "message"
+msgid "node updated"
+msgstr "nó atualizado"
+
+msgctxt "message"
+msgid "{0}: the node runs the firmware the hub offered it now"
+msgstr "{0}: o nó corre agora o firmware que o hub lhe ofereceu"
+
+msgctxt "message"
+msgid "{0}: the node stopped fetching its firmware update before the end. It tries again after a later report; see the Nodes and pairing page"
+msgstr "{0}: o nó deixou de obter a atualização de firmware antes do fim. Tenta de novo depois de um relatório seguinte; veja a página Nós e emparelhamento"
+
+msgctxt "message"
+msgid "{0}: the node's firmware update was undone, as the new firmware did not start or could not reach the hub. The node runs the firmware it had, and is not offered that update again"
+msgstr "{0}: a atualização de firmware do nó foi desfeita, porque o novo firmware não arrancou ou não conseguiu chegar ao hub. O nó corre o firmware que tinha, e essa atualização não lhe é oferecida de novo"

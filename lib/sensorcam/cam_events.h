@@ -38,6 +38,9 @@ enum CamEventKind : uint8_t {
   CAM_EVENT_TIME_REFUSED = 21,         // a hub event: an NTP reading too far from the clock; the detail is the step, as "+3600 s"
   CAM_EVENT_WAITING_CLEARED = 22,      // a hub event: the alerts waiting for the NVR were cleared on the page; the detail is how many
   CAM_EVENT_BACKUP_NETWORK = 23,       // a hub event: active, it joined its backup Wi-Fi network; else back on its main one; the detail names it
+  CAM_EVENT_NODE_UPDATED = 24,         // a node runs the firmware the hub offered it now
+  CAM_EVENT_NODE_UPDATE_STOPPED = 25,  // a node stopped fetching an update before the end; logged once for each firmware
+  CAM_EVENT_NODE_UPDATE_UNDONE = 26,   // a node went back to the firmware it had, as the update did not start or reach the hub
   CAM_EVENT_KIND_COUNT                 // not a kind: one more than the last, so code can go through them all
 };
 // The one name for each event, used by the history, the CSV file, the web page and the webhook.

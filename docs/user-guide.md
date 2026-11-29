@@ -212,8 +212,9 @@ when the disarm began or is not set within two minutes of the restart, it arms i
 armed away, amber for armed home, green for disarmed, with an icon and words that say the same, and the buttons to
 change it below. The mode's own button is filled in. A change is confirmed in a notice at the foot of the page, with
 **Undo** to go back to the mode before; a disarm asks first, in the page. Under it, **Right now** lists any alert
-running and any sensor that is silent, on a low battery, on a weak signal or having messages refused, and the last
-alert, and **Connections** whether the NVR is listening and how the notifications and Home Assistant are set up.
+running, the radio nodes at a glance, such as "3 nodes: 2 well, 1 silent", in red when one is silent and amber for a
+low battery or a weak signal, with a link to the Nodes and pairing page, any sensor that is silent, on a low battery,
+on a weak signal or having messages refused, and the last alert, and **Connections** whether the NVR is listening and how the notifications and Home Assistant are set up.
 
 The settings pages group their fields in cards, each with its help under the field and its **Save** at its foot. Once
 something in a card is changed, a bar at the foot of the page says the changes are not saved, with **Save** and
@@ -317,8 +318,8 @@ A saved token is never shown again; leave the field blank to keep it, or tick **
 internet, such as Telegram, Pushover or ntfy.sh itself, need https, which the hub does not have: reach them through
 a server on your network, such as Home Assistant or a self-hosted ntfy that forwards to ntfy.sh. Events are `alert`, `delayed alert`, `went silent`, `low battery`, `weak signal`,
 `node restarted by a fault`, `battery running out`, `possible jamming`, `firing often`, `alert not delivered`, `delayed alert not delivered`, `NVR not listening`,
-`NVR listening again`, `hub started`, `network lost`, `on backup network`, `back on main network`, `time refused`, `waiting alerts cleared`, `armed`,
-`disarmed` and `test`.
+`NVR listening again`, `hub started`, `network lost`, `on backup network`, `back on main network`, `time refused`, `waiting alerts cleared`,
+`node update stopped`, `node update undone`, `armed`, `disarmed` and `test`.
 The hub's own events have `"sensor":"hub"` and an empty name, and give the reason a hub started as `"detail"`. An alert not delivered is sent
 whenever alerts or node problems are; the hub's own events are sent with node problems.
 **Daily check at** sends one message a day at that local time, as event `daily check` from `"sensor":"hub"`: how many
@@ -422,7 +423,7 @@ actions:
 ```
 
 Problems: a sensor silent, on a low battery or a weak signal, a node restarted by a fault or its battery running out,
-nodes stopping together, a sensor firing often, an alert the NVR missed, or the NVR not listening.
+a node's update stopped or undone, nodes stopping together, a sensor firing often, an alert the NVR missed, or the NVR not listening.
 
 ```yaml
 alias: Alarm problem
@@ -437,7 +438,7 @@ conditions:
       {{ trigger.to_state.attributes.event_type in ['went silent', 'low battery', 'weak signal',
          'node restarted by a fault', 'battery running out', 'possible jamming', 'firing often',
          'alert not delivered', 'delayed alert not delivered', 'NVR not listening', 'time refused',
-         'waiting alerts cleared', 'on backup network'] }}
+         'waiting alerts cleared', 'on backup network', 'node update stopped', 'node update undone'] }}
 actions:
   - action: notify.mobile_app_phone
     data:
@@ -626,9 +627,13 @@ hub's own included, and any that is not signed with the project's key, as the no
 checks the signature again, and that the update is not an older release than its own, before it runs it. Each node of that chip that runs another version is told an update is ready with its next
 confirmation and fetches it over ESP-NOW (see [Firmware updates](protocol.md#firmware-updates)). A node saving its battery is not offered one,
 and a node whose update was undone is not offered that file again. The node's row, and its own page, show the update's
-progress, its speed and about how long it has left, such as "updating, 45%, 17.2 KB/s, about 30 s left": 1 MB takes
-about a minute. One that got no further for 15 seconds says "stalled for" how long; a node gives up after 5 minutes,
-and the row then says "update ready" until it tries again after its next report. Each
+progress, its speed and about how long it has left, such as "updating, 45%, 17.2 KB/s, about 30 s left". A node with
+firmware newer than v0.4.0 fetches parts of up to 1440 bytes, so its update goes several times faster than one before, which fetches
+200 bytes at a time and takes about a minute for 1 MB. One that got no further for 15 seconds says "stalled for" how long; a node gives up after 5 minutes,
+and the row then says "update ready" until it tries again after its next report. How each update ends is in the event
+history: **node updated** once the node runs it; **node update stopped** when it gave up before the end, once for each
+file however often it tries again; and **node update undone** when it went back to the firmware it had, as the new one
+did not start or could not reach the hub. The last two are sent with node problems. Each
 file says how many nodes of its chip run it, and can be tried on one node first: the others are offered it only once
 that node has run it for a day, by the hub's clock, and while that node is well: still on the hub, still running it,
 never having had it undone, and heard, not silent. A pilot the update broke holds it back however long it ran, so a bad
@@ -784,7 +789,10 @@ fingerprint once paired: compare it with the one on the Nodes and pairing page.
 
 The hub's key pair is made once and kept by a settings reset and in backups; the page shows its fingerprint. The node's
 key is in `pairing.txt` in its folder; a full backup leaves that file out and keeps the key in its sealed settings
-instead, so the key is never in a backup unsealed. Deleting the node's folder unpairs it. Nodes set
+instead, so the key is never in a backup unsealed. Deleting the node's folder unpairs it: **Forget this node**, at the
+foot of the node's own page, does that, for a node that is broken, given away or moved to another hub, after asking.
+Its alerts then no longer reach the NVR, and its past events stay in the history. The node still has the hub's key, so
+to use it again, hold BOOT while resetting it, so it forgets the hub, and pair it again. Nodes set
 up with the shared ESP-NOW key keep working as before. How pairing works on the air is in
 [docs/protocol.md](protocol.md#pairing-a-node).
 

@@ -42,6 +42,9 @@ const char* camEventName(uint8_t kind, bool active, bool delayed) {
     case CAM_EVENT_TIME_REFUSED: return "time refused";
     case CAM_EVENT_WAITING_CLEARED: return "waiting alerts cleared";
     case CAM_EVENT_BACKUP_NETWORK: return active ? "on backup network" : "back on main network";
+    case CAM_EVENT_NODE_UPDATED: return "node updated";
+    case CAM_EVENT_NODE_UPDATE_STOPPED: return "node update stopped";
+    case CAM_EVENT_NODE_UPDATE_UNDONE: return "node update undone";
     default: return !active ? "clear" : delayed ? "delayed alert" : "alert";
   }
 }
@@ -103,6 +106,17 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
       return camText("{0}: the node restarted by a fault, such as a brownout from a weak battery or a bad wire; see the Nodes and pairing page",
                      {who});
     case CAM_EVENT_BATTERY_RUNNING_OUT: return camText("{0}: the battery will run out within a week", {who});
+    case CAM_EVENT_NODE_UPDATED: return camText("{0}: the node runs the firmware the hub offered it now", {who});
+    case CAM_EVENT_NODE_UPDATE_STOPPED:
+      return camText(
+          "{0}: the node stopped fetching its firmware update before the end. It tries again after a later report; see the Nodes and pairing page",
+          {who});
+    case CAM_EVENT_NODE_UPDATE_UNDONE:
+      return camText(
+          "{0}: the node's firmware update was undone, as the new firmware did not start or could not reach the hub. The node runs the firmware it "
+          "had, "
+          "and is not offered that update again",
+          {who});
     case CAM_EVENT_JAMMING:
       return camText(
           "{0}: {1} nodes stopped reporting at the same time. Batteries fail one at a time, so something may be blocking the radio, such as a "

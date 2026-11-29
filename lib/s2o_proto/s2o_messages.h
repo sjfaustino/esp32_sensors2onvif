@@ -231,25 +231,34 @@ int s2oOpen(S2oKey key, const uint8_t nodeMac[6], const uint8_t* data, int len, 
 
 // ---- firmware updates ----
 
-// Ask, node to hub: 8, the update's number (0 when not known yet), the offset or S2O_DESCRIBE, signature. Part, hub to
-// node: 9, the number, the size, the offset, up to S2O_PART_MAX bytes of the file or, for a description, its version,
-// signature. The hub answers an ask with up to S2O_WINDOW parts.
+// Ask, node to hub: 8, the update's number (0 when not known yet), the offset or S2O_DESCRIBE, then from a node that can
+// take bigger parts the most it takes in one (u16), then the signature. Part, hub to node: 9, the number, the size, the
+// offset, up to S2O_PART_MAX bytes of the file, or as many as the ask said up to S2O_PART_BIG_MAX, or for a description
+// its version, then the signature. The hub answers an ask with up to S2O_WINDOW parts. ESP-NOW from IDF 5.4 on carries
+// up to 1470 bytes, so a part of S2O_PART_BIG_MAX fits; a node from before takes no more than 250. A hub from before
+// the bigger ask does not answer it, so a node asks the short way once it goes unanswered.
 const uint32_t S2O_DESCRIBE = 0xFFFFFFFFu;
 const int S2O_ASK_LEN = 9 + S2O_SIG_LEN;
+const int S2O_ASK_BIG_LEN = 11 + S2O_SIG_LEN;
 const int S2O_PART_HEAD = 13;
 const int S2O_PART_MAX = 200;
+const int S2O_PART_BIG_MAX = 1440;
 const int S2O_PART_LEN_MAX = S2O_PART_HEAD + S2O_PART_MAX + S2O_SIG_LEN;
+const int S2O_PART_LEN_BIG = S2O_PART_HEAD + S2O_PART_BIG_MAX + S2O_SIG_LEN;
 const int S2O_WINDOW = 4;
 void s2oAsk(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t offset, uint8_t out[S2O_ASK_LEN]);
-bool s2oReadAsk(const uint8_t* data, int len, uint32_t& image, uint32_t& offset);  // the signature is the caller's to check
-int s2oPart(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen,
-            uint8_t out[S2O_PART_LEN_MAX]);
+// The same, saying the most it takes in a part.
+void s2oAskBig(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t offset, uint16_t partMax, uint8_t out[S2O_ASK_BIG_LEN]);
+// Either form; partMax is S2O_PART_MAX for the short one. The signature is the caller's to check.
+bool s2oReadAsk(const uint8_t* data, int len, uint32_t& image, uint32_t& offset, uint16_t* partMax = nullptr);
+// Its length. out has room for S2O_PART_HEAD + partLen + S2O_SIG_LEN; partLen is cut to S2O_PART_BIG_MAX.
+int s2oPart(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen, uint8_t* out);
 struct S2oPart {
   uint32_t image = 0, size = 0, offset = 0;
   const uint8_t* data = nullptr;  // into the message
   int len = 0;
 };
-bool s2oReadPart(const uint8_t* data, int len, S2oPart& out);  // likewise
+bool s2oReadPart(const uint8_t* data, int len, S2oPart& out);  // likewise; up to S2O_PART_BIG_MAX bytes
 
 // The node's firmware holds this text followed by its version, which is how the hub learns the version of a file.
 #define S2O_NODE_IMAGE_MARK "sensors2onvif-node-version="

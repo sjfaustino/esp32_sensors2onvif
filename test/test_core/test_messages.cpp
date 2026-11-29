@@ -197,10 +197,25 @@ static void firmware_goes_in_signed_parts() {
   TEST_ASSERT_EQUAL(400, a.offset);
   TEST_ASSERT_EQUAL(CAM_PACKET_BAD_SIGNATURE, camCheckFirmwareAsk(mac, ask, sizeof(ask), "other", a));
   TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckFirmwareAsk(mac, ask, sizeof(ask) - 1, key, a));
-  uint8_t data[CAM_FIRMWARE_PART_MAX + 10], out[CAM_FIRMWARE_PART_LEN_MAX];
+  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_MAX, a.partMax);  // a node that says nothing takes the small parts
+  // A node that takes bigger parts says how big, in the longer form.
+  uint8_t big[S2O_ASK_BIG_LEN];
+  s2oAskBig({(const uint8_t*)key.data(), key.size()}, mac, 9, 400, 1440, big);
+  TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckFirmwareAsk(mac, big, sizeof(big), key, a));
+  TEST_ASSERT_EQUAL(400, a.offset);
+  TEST_ASSERT_EQUAL(1440, a.partMax);
+  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckFirmwareAsk(mac, big, sizeof(big) - 1, key, a));
+  static uint8_t data[CAM_FIRMWARE_PART_BIG_MAX + 10], out[S2O_PART_LEN_BIG];
   memset(data, 0xAB, sizeof(data));
-  int len = camFirmwarePart(mac, 9, 1000, 400, data, sizeof(data), key, out);
-  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_LEN_MAX, len);  // cut to the most a part holds
+  int len = camFirmwarePart(mac, 9, 1000, 400, data, CAM_FIRMWARE_PART_MAX, key, out);
+  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_LEN_MAX, len);
+  S2oPart got;
+  TEST_ASSERT_TRUE(s2oReadPart(out, len, got));
+  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_MAX, got.len);
+  TEST_ASSERT_EQUAL(S2O_PART_LEN_BIG, camFirmwarePart(mac, 9, 1000, 400, data, sizeof(data), key, out));  // cut to the most a part holds
+  TEST_ASSERT_TRUE(s2oReadPart(out, S2O_PART_LEN_BIG, got));
+  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_BIG_MAX, got.len);
+  len = camFirmwarePart(mac, 9, 1000, 400, data, CAM_FIRMWARE_PART_MAX, key, out);
   TEST_ASSERT_EQUAL_MEMORY("\x09\x09\x00\x00\x00\xE8\x03\x00\x00\x90\x01\x00\x00", out, CAM_FIRMWARE_PART_HEAD);
   TEST_ASSERT_TRUE(std::string((const char*)out + len - CAM_SIGNATURE_LEN, CAM_SIGNATURE_LEN) ==
                    camPacketSignature(mac, out, len - CAM_SIGNATURE_LEN, key));

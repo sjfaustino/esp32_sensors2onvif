@@ -139,6 +139,32 @@ std::string CamWeb::overviewJson(uint32_t now) {
       if (problem) j.object().str("sensor", table_.slotName(id)).str("name", table_.slotOf(id).name).str("problem", problem).end();
     }
     j.end();
+    // The radio nodes, paired or heard over ESP-NOW, at a glance: how many are well, and what the others have.
+    bool silent[CAM_MAX_SENSORS], low[CAM_MAX_SENSORS] = {false}, weak[CAM_MAX_SENSORS] = {false}, has[CAM_MAX_SENSORS] = {false};
+    for (bool& b : silent) b = true;
+    for (int id = 1; id <= alarm_.board().count(); id++) {
+      const CamSensorTable::Slot& s = table_.slotOf(id);
+      int n = s.node - 1;
+      if (!s.used || n < 0 || n >= CAM_MAX_SENSORS) continue;
+      const Health& h = table_.healthOf(id);
+      has[n] = true;
+      silent[n] = silent[n] && h.silent;
+      low[n] = low[n] || h.lowBattery;
+      weak[n] = weak[n] || h.weak;
+    }
+    int nodes = 0, fine = 0, silentN = 0, lowN = 0, weakN = 0, updating = 0;
+    for (int n = 0; n < CAM_MAX_SENSORS; n++) {
+      const CamSensorTable::Node& node = table_.nodeAt(n + 1);
+      if (!node.used || !has[n] || (!node.paired && node.info.version.empty())) continue;  // an HTTP sensor's folder
+      nodes++;
+      silentN += silent[n];
+      lowN += low[n];
+      weakN += weak[n];
+      updating += node.updating;
+      fine += !silent[n] && !low[n] && !weak[n];
+    }
+    j.object("nodes").num("count", nodes).num("fine", fine).num("silent", silentN).num("lowBattery", lowN).num("weak", weakN);
+    j.num("updating", updating).end();
     if (last) {
       bool clockOk = last->received >= CAM_CLOCK_VALID_AFTER;
       j.object("last").str("sensor", last->sensor).str("name", last->text).str("event", camEventName(last->kind, last->active, last->delayed));

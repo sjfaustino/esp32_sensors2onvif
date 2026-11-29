@@ -181,6 +181,22 @@
       ),
     );
   }
+  // The radio nodes at a glance, coloured by the worst of them, and a way to the Nodes and pairing page.
+  function nodesCell(n) {
+    if (!n) return "";
+    if (!n.count) return el("a", { href: "#espnow", textContent: tr("None yet: add one") });
+    const parts = [
+      [n.fine, tr("{n} well", { n: n.fine })],
+      [n.silent, tr("{n} silent", { n: n.silent })],
+      [n.lowBattery, tr("{n} battery low", { n: n.lowBattery })],
+      [n.weak, tr("{n} weak signal", { n: n.weak })],
+      [n.updating, tr("{n} updating", { n: n.updating })],
+    ]
+      .filter(([count]) => count)
+      .map(([, text]) => text);
+    const text = trCount(n.count, "{n} node", "{n} nodes") + ": " + parts.join(", ");
+    return el("a", { href: "#espnow" }, chip(text, n.silent ? "bad" : n.lowBattery || n.weak ? "warn" : "ok"));
+  }
   async function loadOverview(force) {
     let o;
     try {
@@ -215,6 +231,7 @@
           tr("Alerts"),
           listOf(o.active, (a) => [sensorLink(a.sensor, who(a)), a.past ? tr(" (a past event replaying)") : ""]),
         ],
+        [tr("Nodes"), nodesCell(o.nodes)],
         [
           tr("Sensor problems"),
           listOf(o.problems, (p) => [

@@ -405,16 +405,24 @@ void s2oAsk(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t offse
   s2oAddSignature(key, nodeMac, out, 9);
 }
 
-bool s2oReadAsk(const uint8_t* d, int len, uint32_t& image, uint32_t& offset) {
-  if (len != S2O_ASK_LEN || d[0] != S2O_FIRMWARE_ASK) return false;
+void s2oAskBig(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t offset, uint16_t partMax, uint8_t out[S2O_ASK_BIG_LEN]) {
+  out[0] = S2O_FIRMWARE_ASK;
+  put32(out + 1, image);
+  put32(out + 5, offset);
+  put16(out + 9, partMax);
+  s2oAddSignature(key, nodeMac, out, 11);
+}
+
+bool s2oReadAsk(const uint8_t* d, int len, uint32_t& image, uint32_t& offset, uint16_t* partMax) {
+  if ((len != S2O_ASK_LEN && len != S2O_ASK_BIG_LEN) || d[0] != S2O_FIRMWARE_ASK) return false;
   image = get32(d + 1);
   offset = get32(d + 5);
+  if (partMax) *partMax = len == S2O_ASK_BIG_LEN ? get16(d + 9) : (uint16_t)S2O_PART_MAX;
   return true;
 }
 
-int s2oPart(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen,
-            uint8_t out[S2O_PART_LEN_MAX]) {
-  if (partLen > S2O_PART_MAX) partLen = S2O_PART_MAX;
+int s2oPart(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen, uint8_t* out) {
+  if (partLen > S2O_PART_BIG_MAX) partLen = S2O_PART_BIG_MAX;
   out[0] = S2O_FIRMWARE_PART;
   put32(out + 1, image);
   put32(out + 5, size);
@@ -425,7 +433,7 @@ int s2oPart(S2oKey key, const uint8_t nodeMac[6], uint32_t image, uint32_t size,
 
 bool s2oReadPart(const uint8_t* d, int len, S2oPart& out) {
   int n = len - S2O_PART_HEAD - S2O_SIG_LEN;
-  if (n < 0 || n > S2O_PART_MAX || d[0] != S2O_FIRMWARE_PART) return false;
+  if (n < 0 || n > S2O_PART_BIG_MAX || d[0] != S2O_FIRMWARE_PART) return false;
   out.image = get32(d + 1);
   out.size = get32(d + 5);
   out.offset = get32(d + 9);

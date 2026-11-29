@@ -67,7 +67,15 @@ void CamAlarm::tick(uint32_t now) {
   }
   for (int k = 1; k <= CAM_MAX_SENSORS; k++) {  // a node that stopped asking has given up, or restarted with what it had
     Node& n = table_.nodeAt(k);
-    if (n.updating && now - n.updateAt > CAM_UPDATE_IDLE_MS) n.updating = false;
+    if (!n.updating || now - n.updateAt <= CAM_UPDATE_IDLE_MS) continue;
+    n.updating = false;
+    // Short of the end it gave up. With all of it, it restarted into it, and its info says how that went.
+    const CamNodeImage* f = images_.forChip(n.info.chip);
+    int id = table_.findNode(n.mac);
+    if (f && n.updateEnd < n.updateSize && n.stoppedFor != f->number && id) {
+      n.stoppedFor = f->number;
+      nodeEvent(id, CAM_EVENT_NODE_UPDATE_STOPPED, true);
+    }
   }
   // Reports that arrived since the last pass are saved together, and only then confirmed.
   if (confirmCount_) {
@@ -486,8 +494,9 @@ void CamAlarm::updateAsked(int id, uint32_t size) {
 }
 
 // A node fetches from the start each time, so an offset of 0, or one before the last, is a fetch beginning again.
-void CamAlarm::updateReached(int id, uint32_t offset) {
+void CamAlarm::updateReached(int id, uint32_t offset, uint32_t end) {
   Node& node = table_.nodeOf(id);
+  node.updateEnd = end;
   uint32_t now = millis_();
   if (offset == 0 || offset < node.updateOffset) {
     node.updateFrom = offset;
@@ -643,22 +652,31 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
   CamNodeInfo old = node.info;
   if (info.responseMs == CAM_RESPONSE_UNKNOWN) info.responseMs = old.responseMs;
   node.info = info;
-  // Now running the image it was fetching: the update is over.
-  if (node.updating && images_.forChip(info.chip) && images_.forChip(info.chip)->version == info.version) node.updating = false;
-  // The node a firmware is tried on first runs it now: its day starts.
   const CamNodeImage* f = images_.forChip(info.chip);
+  // Now running the image it was fetching, or back on its own after trying it: the update is over.
+  if (f && (info.version == f->version || info.refused == f->number)) node.updating = false;
+  // The node a firmware is tried on first runs it now: its day starts.
   time_t t = chip_->wallTime();
   if (f && f->pilot == camMacText(mac) && info.version == f->version && !f->pilotRan && t >= CAM_CLOCK_VALID_AFTER)
     images_.notePilotRan(info.chip, (uint32_t)t);
   if (info == old) return;
   camWriteNodeFile(storage_, camMacText(mac), CamNodeFile{node.settings, info});
   bool known = !old.version.empty();  // otherwise this is the first the hub hears, and its restarts are old news
-  if (known && info.restarts != old.restarts && camRestartIsFault(info.restart)) {
-    SensorReport r;
-    r.battery = table_.healthOf(id).battery;
-    logEvent(id, r, false, CAM_EVENT_NODE_FAULT);
-    outside_.notifyHook(id, CAM_EVENT_NODE_FAULT, false);
+  if (known && info.restarts != old.restarts && camRestartIsFault(info.restart)) nodeEvent(id, CAM_EVENT_NODE_FAULT, true);
+  // How an update the hub offered ended, so the history says what became of it. Only a failure is sent.
+  if (known && f && info.version == f->version && old.version != f->version) {
+    node.stoppedFor = 0;
+    nodeEvent(id, CAM_EVENT_NODE_UPDATED, false);
   }
+  if (known && f && info.refused == f->number && old.refused != f->number) nodeEvent(id, CAM_EVENT_NODE_UPDATE_UNDONE, true);
+}
+
+// A node's own event, logged on its first sensor with the battery it last said, and sent if send.
+void CamAlarm::nodeEvent(int id, CamEventKind kind, bool send) {
+  SensorReport r;
+  r.battery = table_.healthOf(id).battery;
+  logEvent(id, r, false, kind);
+  if (send) outside_.notifyHook(id, kind, false);
 }
 
 // See CamJamWatch. Only nodes that say how often they report, or are told to, that have reported since the hub started,

@@ -248,6 +248,57 @@ static void a_pilot_the_firmware_broke_holds_it_from_the_others() {
   TEST_ASSERT_EQUAL_STRING("undone", r.alarm.pilotTrouble(f));
 }
 
+// The end of an update the hub offered is logged, whichever way it went: a node that gave up partway once for each
+// firmware, as it tries again after each report; and only a failure is sent.
+static void how_a_node_update_ended_is_logged() {
+  CamConfig start;
+  start.espNowKey = "shared-key";
+  Rig r("cam_alarm_update_end", start);
+  r.sensor("AA-BB-CC-DD-EE-01/1");
+  r.start();
+  std::string image(3000, '\x11');
+  image[0] = '\xE9', image[12] = 13, image[13] = 0;
+  const char mark[] = S2O_NODE_IMAGE_MARK "4b5c6d7";
+  image.replace(1500, sizeof(mark), mark, sizeof(mark));
+  CamNodeImage saved;
+  TEST_ASSERT_TRUE(r.images.begin() && r.images.write(image.data(), image.size()));
+  TEST_ASSERT_EQUAL(CamNodeImages::SAVED, r.images.finish(true, saved));
+  auto say = [&](const char* version, uint32_t refused) {
+    S2oInfo i;
+    i.chip = 13;
+    i.refused = refused;
+    s2oSetText(i.version, version);
+    uint8_t body[S2O_INFO_MAX];
+    int n = s2oInfoBody(i, body);
+    const std::string& key = r.table.keyFor(&r.table.nodeOf(r.id()));
+    std::string sig = camPacketSignature(DOOR, body, n, key);
+    memcpy(body + n, sig.data(), sig.size());
+    r.alarm.espNowReport(DOOR, body, n + (int)sig.size(), -50);
+  };
+  auto fetch = [&](uint32_t upTo) {
+    r.alarm.updateAsked(r.id(), (uint32_t)image.size());
+    r.alarm.updateReached(r.id(), 0, upTo);
+    r.run(CAM_UPDATE_IDLE_MS + 1000);
+  };
+  say("3f2a1b0", 0);  // the first the hub hears of it
+  fetch(800);
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATE_STOPPED));
+  TEST_ASSERT_EQUAL(1, r.outside.sent(CAM_EVENT_NODE_UPDATE_STOPPED));
+  fetch(1600);  // tried again after a report, and stopped again: once is enough
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATE_STOPPED));
+  fetch((uint32_t)image.size());  // all of it: the node restarts into it, and says how that went
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATE_STOPPED));
+  say("4b5c6d7", 0);
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATED));
+  TEST_ASSERT_EQUAL(0, r.outside.sent(CAM_EVENT_NODE_UPDATED));
+  say("4b5c6d7", 0);  // said again: nothing new
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATED));
+  say("3f2a1b0", r.images.forChip(13)->number);  // went back, as the new one never reached the hub
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATE_UNDONE));
+  TEST_ASSERT_EQUAL(1, r.outside.sent(CAM_EVENT_NODE_UPDATE_UNDONE));
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATED));  // going back is not an update
+}
+
 static void a_late_report_plays_as_a_past_event_of_its_own() {
   Rig r("cam_alarm_late");
   r.sensor("AA-BB-CC-DD-EE-01/1");
@@ -713,6 +764,7 @@ void runAlarmTests() {
   RUN_TEST(an_alert_the_nvr_missed_is_logged_and_replayed_once_it_listens);
   RUN_TEST(an_alert_never_shown_to_a_listening_nvr_is_missed);
   RUN_TEST(a_pilot_the_firmware_broke_holds_it_from_the_others);
+  RUN_TEST(how_a_node_update_ended_is_logged);
   RUN_TEST(a_late_report_plays_as_a_past_event_of_its_own);
   RUN_TEST(a_live_alert_pauses_a_past_event_which_plays_in_full_afterwards);
   RUN_TEST(the_alarm_is_busy_while_an_alert_is_on);

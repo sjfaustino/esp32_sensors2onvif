@@ -92,6 +92,19 @@
         "While it is on the backup, check that the NVR still listens: alerts reach it only if it is on that network too.",
       ),
     ],
+    24: [tr("The node took the firmware update the hub offered, and runs it now."), ""],
+    25: [
+      tr(
+        "The node stopped fetching its firmware update before the end, as when its signal is weak or an input came on. It keeps the firmware it has, and tries again after a later report.",
+      ),
+      tr("If it keeps stopping, move it closer to the hub while it updates."),
+    ],
+    26: [
+      tr(
+        "The node fetched the update but went back to the firmware it had: the new one did not start, or could not reach the hub. It is not offered that update again.",
+      ),
+      tr("Check that the firmware on the Nodes and pairing page is for this node's board."),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)
@@ -202,7 +215,7 @@
   }
   // Filtered here, from the list the hub sends, so the hub builds nothing more for it.
   const ALERT_KINDS = [0, 3, 5, 10, 13, 15],
-    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23];
+    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26];
   // Each event's label in the colour of what it is: red an alert, amber a problem, green the NVR back, the arm modes in
   // their own colours, grey the rest.
   function kindChip(e, what) {
@@ -214,7 +227,7 @@
             : "none"
           : k == 15
             ? "bad"
-            : k == 7 || (k == 23 && !e.active)
+            : k == 7 || k == 24 || (k == 23 && !e.active)
               ? "ok"
               : k == 11
                 ? "away"

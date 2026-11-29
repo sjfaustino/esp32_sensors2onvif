@@ -213,11 +213,11 @@ int camOpenSealed(const uint8_t mac[6], const uint8_t* d, int len, const std::st
 }
 
 CamPacketCheck camCheckFirmwareAsk(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, CamFirmwareAsk& out) {
-  return s2oReadAsk(d, len, out.image, out.offset) ? checkSignature(mac, d, len, key) : CAM_PACKET_INVALID;
+  return s2oReadAsk(d, len, out.image, out.offset, &out.partMax) ? checkSignature(mac, d, len, key) : CAM_PACKET_INVALID;
 }
 
 int camFirmwarePart(const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen,
-                    const std::string& key, uint8_t out[CAM_FIRMWARE_PART_LEN_MAX]) {
+                    const std::string& key, uint8_t* out) {
   return s2oPart(keyOf(key), nodeMac, image, size, offset, part, partLen, out);
 }
 

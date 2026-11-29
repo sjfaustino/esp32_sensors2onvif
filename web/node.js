@@ -287,6 +287,28 @@
       }
     } catch (e) {}
   }
+  // Its folder goes, and with it its key, sensors, names, pictures and settings: the hub then refuses its messages.
+  $("ndForget").onclick = async () => {
+    const mac = shown,
+      name = $("ndTitle").textContent;
+    if (
+      !mac ||
+      !(await ask(
+        tr(
+          "Its alerts stop reaching the NVR at once, and its sensors, their names, pictures and settings are deleted. Its past events stay in the history. To use it again, hold BOOT while resetting it, so it forgets this hub, and pair it again.",
+        ),
+        { title: tr("Forget {node}?", { node: name }), ok: tr("Forget it"), danger: true },
+      ))
+    )
+      return;
+    try {
+      await call("DELETE", "/api/file?path=" + mac);
+      notice(tr("Forgot {node}", { node: name }));
+      location.hash = "espnow";
+    } catch (e) {
+      notice(e.message, { err: true });
+    }
+  };
   (window.viewHooks = window.viewHooks || []).push((view, arg) => {
     if (view != "node") {
       shown = "";

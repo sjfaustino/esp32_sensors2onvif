@@ -409,8 +409,22 @@ def node_firmware(s, node):
         check('the node fetches it in signed parts, four at a time', fetched == image, (len(fetched), len(image)))
         row = node.row()
         check('the Nodes and pairing page shows the update going', row.get('update', '').startswith('updating'), row)
+        nodes = get_json('/api/overview')['nodes']
+        check('the Overview counts it among the nodes, and as updating', nodes['count'] >= 1 and nodes['updating'] >= 1
+              and nodes['fine'] + nodes['silent'] <= nodes['count'], nodes)
         check('not stalled, as it just got its last part, and its speed shown only once it has run a few seconds',
               row.get('updateStalledS') is None and (row.get('updateBps') is None) == (row.get('updateLeftS') is None), row)
+        # A node on ESP-NOW from IDF 5.4 on takes parts of up to 1440 bytes, and says so in a longer ask.
+        def ask_big(offset, most):
+            data = bytes([8]) + number.to_bytes(4, 'little') + offset.to_bytes(4, 'little') + most.to_bytes(2, 'little')
+            return [p for p in node.said_all(data + node.sign(data)) if p[0] == 9 and p[-8:] == node.sign(p[:-8])]
+
+        big = ask_big(0, 1440)
+        sizes = [min(1440, len(image) - at) for at in range(0, min(len(image), 4 * 1440), 1440)]
+        check('a node that takes big parts gets them that big, four at a time', [len(p) - 21 for p in big] == sizes
+              and b''.join(p[13:-8] for p in big) == image[:sum(sizes)], [len(p) for p in big])
+        check('never bigger than ESP-NOW carries', [len(p) - 21 for p in ask_big(0, 60000)][:1] == [1440])
+        check('nor smaller than the small parts', [len(p) - 21 for p in ask_big(0, 50)][:1] == [200])
         check('asking for another image gets this one described', len(ask(number + 1, 0)) == 1)
         check('an unsigned ask gets nothing', node.said_all(bytes([8]) + number.to_bytes(4, 'little') + bytes(4) + bytes(8)) == [])
         # Tried on one node first: this one, the pilot, still gets it; a node not of that chip cannot be the pilot.
@@ -420,6 +434,8 @@ def node_firmware(s, node):
         check('the page shows which, and that it has not run it yet', firmware['pilot'] == node.folder and not firmware['pilotRuns'], firmware)
         node.say(node.info(version=b'4b5c6d7'))
         check('once the node runs it, the update is over', node.row().get('update') == '', node.row())
+        mine = lambda kind: [e for e in get_json('/api/events') if e['kind'] == kind and e['sensor'].startswith(node.folder)]
+        check('and the history says the node was updated', len(mine(24)) == 1 and mine(24)[0]['event'] == 'node updated', mine(24))
         firmware = get_json('/api/espnow')['nodeFirmware'][0]
         check("the pilot runs it, so the others' day starts", firmware['pilotRuns'] and 86000 < firmware.get('pilotLeft', 0) <= 86400, firmware)
         check('every node at once again', api('POST', '/api/node-firmware/pilot', 'chip=13&mac=')[0] == 200
@@ -428,6 +444,7 @@ def node_firmware(s, node):
         node.say(node.info(refused=number))
         check('a node that had the update undone is not offered it again', node.confirmed()[21] & 1 == 0)
         check('and the page says it was undone', node.row().get('update') == 'update undone', node.row())
+        check('and so does the history', len(mine(26)) == 1 and mine(26)[0]['event'] == 'node update undone', mine(26))
         node.say(node.info(saving=1))
         check('a node saving its battery is not offered an update', node.confirmed()[21] & 1 == 0)
         node.say(node.info(chip=0))

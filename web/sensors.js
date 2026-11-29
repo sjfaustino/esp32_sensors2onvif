@@ -875,7 +875,11 @@ function render(t, esp) {
               del(
                 s.mac,
                 tr("the node {name}", { name: names.length ? names.join(", ") : s.mac }),
-                tr("Its sensors, their pictures and settings go too. Their past alerts stay in the event history."),
+                s.paired
+                  ? tr(
+                      "Its alerts stop reaching the NVR, and its key goes, so the hub refuses its messages: to use it again, pair it again. Its sensors, their pictures and settings go too. Their past alerts stay in the event history.",
+                    )
+                  : tr("Its sensors, their pictures and settings go too. Their past alerts stay in the event history."),
               ),
           }),
         ),

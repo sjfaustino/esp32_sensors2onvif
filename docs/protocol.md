@@ -170,15 +170,18 @@ restarts into them; its next info says so. The hub's page checks them by the sam
 
 When a confirmation says an update is ready, a node can ask for it, signed like a report:
 
-| Ask, node to hub, 17 bytes | |
+| Ask, node to hub, 17 or 19 bytes | |
 |---|---|
 | 1 | `8` |
 | 4 | The update's number, `0` when it does not know it yet |
 | 4 | The offset it wants, or `0xFFFFFFFF` for a description |
+| 2 | Only from a node that takes bigger parts: the most it takes in one, such as `1440` |
 | 8 | The signature, as a report's |
 
 The hub answers at once with up to 4 parts from that offset, or with a description when asked for one or for an update it
-no longer has:
+no longer has. Each part is 200 bytes, or as big as the longer ask says, from 200 to 1440: ESP-NOW from ESP-IDF 5.4 on
+carries messages of up to 1470 bytes, and a node from before takes no more than 250. A hub from before the longer ask
+ignores it, so a node that gets no answer to it twice, having had nothing from the hub yet, asks the short way:
 
 | Part, hub to node | |
 |---|---|
@@ -186,7 +189,7 @@ no longer has:
 | 4 | The update's number, which changes with its file |
 | 4 | Its size in bytes |
 | 4 | The offset, or `0xFFFFFFFF` for a description |
-| up to 200 | That part of the file, or for a description its version |
+| up to 1440 | That part of the file, or for a description its version |
 | 8 | The signature, as a confirmation's |
 
 The node asks for the next offset until it has the whole file, and asks again for anything that did not arrive.

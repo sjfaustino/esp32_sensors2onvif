@@ -52,6 +52,9 @@ class CamSensorTable {
     // Where and when the node began fetching, and when it last got further: for its speed, and to tell a stall.
     uint32_t updateFrom = 0, updateBegan = 0, updateMovedAt = 0;
     bool updating = false;
+    uint32_t updateEnd = 0;   // the end of the last parts sent: the size once it has all of them
+    uint32_t stoppedFor = 0;  // the firmware it was last logged to stop fetching, so a retry that stops too is not logged again
+
     // The numbers the hub last gave it for its next report, the newest and the one before. A paired node's report that
     // carries neither may be one recorded earlier and played back: it still counts as an alert, but not as the node
     // being there, and the hub asks the node to prove it is.

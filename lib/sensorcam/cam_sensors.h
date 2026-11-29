@@ -60,16 +60,17 @@ const uint8_t CAM_FIRMWARE_ASK = S2O_FIRMWARE_ASK, CAM_FIRMWARE_PART = S2O_FIRMW
 const uint32_t CAM_FIRMWARE_DESCRIBE = S2O_DESCRIBE;
 const int CAM_FIRMWARE_ASK_LEN = S2O_ASK_LEN;
 const int CAM_FIRMWARE_PART_HEAD = S2O_PART_HEAD;
-const int CAM_FIRMWARE_PART_MAX = S2O_PART_MAX;
+const int CAM_FIRMWARE_PART_MAX = S2O_PART_MAX, CAM_FIRMWARE_PART_BIG_MAX = S2O_PART_BIG_MAX;
 const int CAM_FIRMWARE_PART_LEN_MAX = S2O_PART_LEN_MAX;
 const int CAM_FIRMWARE_WINDOW = S2O_WINDOW;
 struct CamFirmwareAsk {
   uint32_t image = 0, offset = 0;
+  uint16_t partMax = CAM_FIRMWARE_PART_MAX;  // the most the node takes in a part
 };
 CamPacketCheck camCheckFirmwareAsk(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamFirmwareAsk& out);
-// Its length.
+// Its length. out has room for CAM_FIRMWARE_PART_HEAD + partLen + CAM_SIGNATURE_LEN.
 int camFirmwarePart(const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen,
-                    const std::string& key, uint8_t out[CAM_FIRMWARE_PART_LEN_MAX]);
+                    const std::string& key, uint8_t* out);
 
 // A node firmware file put on the hub: an ESP32 app image, with its chip in the header and its version after the text
 // CAM_NODE_IMAGE_MARK, as the node's firmware has it. Its number is the FNV-1a hash of the whole file, never 0.

@@ -80,8 +80,8 @@ class CamAlarm {
   void refuseSignature(int id);  // a message from this sensor's node had the wrong signature
   // A walk test on the node, until that time in seconds since 1970, or 0 to stop it. False for a node without a folder.
   bool setWalkTest(const uint8_t mac[6], uint32_t until);
-  void updateAsked(int id, uint32_t size);      // sensor id's node asked for a part of a firmware image this size
-  void updateReached(int id, uint32_t offset);  // and has got this far
+  void updateAsked(int id, uint32_t size);                    // sensor id's node asked for a part of a firmware image this size
+  void updateReached(int id, uint32_t offset, uint32_t end);  // and has got this far, and was sent parts up to end
 
   // ---- settings the pages change while the hub runs ----
   bool healthAlarm() const { return healthAlarm_; }  // a silent node or low battery also raises an NVR alarm
@@ -133,6 +133,7 @@ class CamAlarm {
   CamEventKind heldAs(int id, const SensorReport& r, uint32_t now) const;
   void rearmWhenDue(uint32_t now);
   void nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len);
+  void nodeEvent(int id, CamEventKind kind, bool send);
   void sealedPacket(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi);
   CamForNode forNode(int id) const;  // what goes to a node with each confirmation
   void noteBattery(int id, uint8_t percent);
