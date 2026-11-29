@@ -44,7 +44,9 @@ def main():
     version = rows.get('Firmware version', '')
     if not args.any_version:
         head = subprocess.run(['git', 'rev-parse', '--short=7', 'HEAD'], capture_output=True, text=True).stdout.strip()
-        check(head and head in version, 'runs this commit', f'{version}, this checkout is {head}')
+        # A build of a tagged commit is named after the tag alone, as v0.10.2, with no commit in it.
+        tags = subprocess.run(['git', 'tag', '--points-at', 'HEAD'], capture_output=True, text=True).stdout.split()
+        check(head and (head in version or version in tags), 'runs this commit', f'{version}, this checkout is {head}')
     check(rows.get('Firmware check') == 'Good', 'its firmware check is Good', rows.get('Firmware check', ''))
     check(not overview.get('storageFailed'), 'its storage mounted')
     sensors = int(rows.get('Sensors', '0') or 0)
