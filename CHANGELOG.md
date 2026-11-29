@@ -14,7 +14,8 @@ before that, a new minor version may change settings or the messages.
 - **Forget this node**, on a node's own page, deletes its folder and key after asking, saying that its alerts stop and
   how to pair it again. **Delete node** on the Sensors page says the same for a paired node.
 - A node update goes in parts of up to 1440 bytes to a node that says it takes them, as ESP-NOW from ESP-IDF 5.4 on
-  carries, in place of 200: several times faster. A node that does not say so gets the parts it always had.
+  carries, in place of 200: about twice as fast, 42 KB/s against 20 on the test node, so 1 MB takes about 25 seconds.
+  A node that does not say so gets the parts it always had.
 
 ## [0.8.1] - 2026-11-28
 

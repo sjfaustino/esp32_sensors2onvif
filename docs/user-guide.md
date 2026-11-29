@@ -628,8 +628,8 @@ checks the signature again, and that the update is not an older release than its
 confirmation and fetches it over ESP-NOW (see [Firmware updates](protocol.md#firmware-updates)). A node saving its battery is not offered one,
 and a node whose update was undone is not offered that file again. The node's row, and its own page, show the update's
 progress, its speed and about how long it has left, such as "updating, 45%, 17.2 KB/s, about 30 s left". A node with
-firmware newer than v0.4.0 fetches parts of up to 1440 bytes, so its update goes several times faster than one before, which fetches
-200 bytes at a time and takes about a minute for 1 MB. One that got no further for 15 seconds says "stalled for" how long; a node gives up after 5 minutes,
+firmware newer than v0.4.0 fetches parts of up to 1440 bytes, at about 42 KB/s, so 1 MB takes about 25 seconds; one before
+fetches 200 bytes at a time, at about 20 KB/s, and takes about a minute. One that got no further for 15 seconds says "stalled for" how long; a node gives up after 5 minutes,
 and the row then says "update ready" until it tries again after its next report. How each update ends is in the event
 history: **node updated** once the node runs it; **node update stopped** when it gave up before the end, once for each
 file however often it tries again; and **node update undone** when it went back to the firmware it had, as the new one
