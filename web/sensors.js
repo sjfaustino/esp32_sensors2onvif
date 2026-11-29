@@ -131,6 +131,20 @@ async function del(path, what, more) {
   )
     act(() => call("DELETE", "/api/file?path=" + path), tr("Deleted {what}", { what }));
 }
+// As the node's own page does: its folder goes, and with it its key, sensors, names, pictures and settings.
+async function forget(s, name) {
+  if (
+    await ask(
+      s.paired
+        ? tr(
+            "Its alerts stop reaching the NVR at once, and its sensors, their names, pictures and settings are deleted. Its past events stay in the history. To use it again, hold BOOT while resetting it, so it forgets this hub, and pair it again.",
+          )
+        : tr("Its sensors, their pictures and settings go too. Their past alerts stay in the event history."),
+      { title: tr("Forget {node}?", { node: name }), ok: tr("Forget it"), danger: true },
+    )
+  )
+    act(() => call("DELETE", "/api/file?path=" + s.mac), tr("Forgot {node}", { node: name }));
+}
 // A choice of things to do, asked in the page: each choice is [words, what it does, true for a red button].
 function choose(title, text, choices) {
   const dlg = el(
@@ -870,17 +884,8 @@ function render(t, esp) {
           " ",
           el("button", {
             className: "del",
-            textContent: tr("Delete node"),
-            onclick: () =>
-              del(
-                s.mac,
-                tr("the node {name}", { name: names.length ? names.join(", ") : s.mac }),
-                s.paired
-                  ? tr(
-                      "Its alerts stop reaching the NVR, and its key goes, so the hub refuses its messages: to use it again, pair it again. Its sensors, their pictures and settings go too. Their past alerts stay in the event history.",
-                    )
-                  : tr("Its sensors, their pictures and settings go too. Their past alerts stay in the event history."),
-              ),
+            textContent: tr("Forget this node"),
+            onclick: () => forget(s, names.length ? names.join(", ") : s.mac),
           }),
         ),
       ),

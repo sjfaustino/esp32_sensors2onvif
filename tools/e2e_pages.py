@@ -682,6 +682,13 @@ def test_sensor_pictures(page):
     check('deleting a sensor asks first, with a red button', 'Delete the sensor' in words and 'danger' in red, (words, red))
     page.wait_for_timeout(300)
     check('and a cancelled delete keeps it', any(n['input'] == 1 for s in get_json('/api/tree')['nodes'] for n in s['sensors'] if s['mac'] == A))
+    # The node's button there is named and asks as on the node's own page.
+    page.click('button.del:has-text("Forget this node")')
+    page.wait_for_selector('dialog#ask[open]', timeout=5000)
+    words = answer(page, accept=False)
+    check("the Sensors page's Forget this node asks as the node's page does", 'Forget ' in words and 'Forget it' in words, words)
+    page.wait_for_timeout(300)
+    check('and a cancelled forget keeps the node', any(s['mac'] == A for s in get_json('/api/tree')['nodes']))
 
 
 def test_every_page_opens(browser):

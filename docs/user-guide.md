@@ -790,7 +790,7 @@ fingerprint once paired: compare it with the one on the Nodes and pairing page.
 The hub's key pair is made once and kept by a settings reset and in backups; the page shows its fingerprint. The node's
 key is in `pairing.txt` in its folder; a full backup leaves that file out and keeps the key in its sealed settings
 instead, so the key is never in a backup unsealed. Deleting the node's folder unpairs it: **Forget this node**, at the
-foot of the node's own page, does that, for a node that is broken, given away or moved to another hub, after asking.
+foot of the node's own page and under the node on the Sensors page, does that, for a node that is broken, given away or moved to another hub, after asking.
 Its alerts then no longer reach the NVR, and its past events stay in the history. The node still has the hub's key, so
 to use it again, hold BOOT while resetting it, so it forgets the hub, and pair it again. Nodes set
 up with the shared ESP-NOW key keep working as before. How pairing works on the air is in

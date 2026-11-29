@@ -1251,9 +1251,6 @@ msgstr "Apagar"
 msgid "Delete it"
 msgstr "Apagá-la"
 
-msgid "Delete node"
-msgstr "Apagar nó"
-
 msgid "Delete sensor"
 msgstr "Apagar sensor"
 
@@ -1562,9 +1559,6 @@ msgstr "n.º do sensor"
 
 msgid "such as Camera 3, garden"
 msgstr "como Câmara 3, jardim"
-
-msgid "the node {name}"
-msgstr "o nó {name}"
 
 msgid "the sensor {name}"
 msgstr "o sensor {name}"
@@ -4283,9 +4277,6 @@ msgstr "Se continuar a parar, aproxime-o do hub enquanto se atualiza."
 
 msgid "Its alerts stop reaching the NVR at once, and its sensors, their names, pictures and settings are deleted. Its past events stay in the history. To use it again, hold BOOT while resetting it, so it forgets this hub, and pair it again."
 msgstr "Os seus alertas deixam de chegar ao NVR de imediato, e os seus sensores, com os nomes, imagens e definições, são apagados. Os eventos passados ficam no histórico. Para o voltar a usar, mantenha BOOT premido ao reiniciá-lo, para que esqueça este hub, e emparelhe-o de novo."
-
-msgid "Its alerts stop reaching the NVR, and its key goes, so the hub refuses its messages: to use it again, pair it again. Its sensors, their pictures and settings go too. Their past alerts stay in the event history."
-msgstr "Os seus alertas deixam de chegar ao NVR, e a sua chave é apagada, pelo que o hub recusa as suas mensagens: para o voltar a usar, emparelhe-o de novo. Os seus sensores, imagens e definições também são apagados. Os alertas passados ficam no histórico de eventos."
 
 msgid "None yet: add one"
 msgstr "Nenhum ainda: adicione um"
