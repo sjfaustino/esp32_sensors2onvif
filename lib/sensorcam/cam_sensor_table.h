@@ -54,6 +54,31 @@ class CamSensorTable {
     bool updating = false;
     uint32_t updateEnd = 0;   // the end of the last parts sent: the size once it has all of them
     uint32_t stoppedFor = 0;  // the firmware it was last logged to stop fetching, so a retry that stops too is not logged again
+    // Being placed: until then, by millis, each confirmation asks it to report again in 2 s and show its signal; 0 for not.
+    uint32_t placeUntil = 0;
+    // Asked to blink, so someone can find it: until a report carries the number sent with the confirmation that asked,
+    // which shows it got that. When it last did, by millis.
+    bool findAsked = false;
+    bool findSent = false;
+    uint32_t findFresh = 0;
+    uint32_t foundAt = 0;
+    bool found = false;
+    // When its last restarts for a fault were heard of, by millis, newest first: how many in the last day.
+    static const int FAULTS_KEPT = 4;
+    uint32_t faultsAt[FAULTS_KEPT] = {0};
+    uint8_t faults = 0;
+    // How long its last alerts took to reach the hub, and how many sends each needed, newest first, from the info that
+    // follows each alert. Only in memory: a restart of the hub starts them again.
+    struct AlertTime {
+      uint32_t at = 0;  // millis
+      uint16_t ms = 0;
+      uint8_t sends = 0;  // 0 unknown: a node from before says only the time
+    };
+    static const int ALERT_TIMES_KEPT = 4;
+    AlertTime alertTimes[ALERT_TIMES_KEPT];
+    uint8_t alertTimeCount = 0;
+    bool alertTimeDue = false;  // an alert came, and the info after it says how long it took
+    uint32_t alertAt = 0;
 
     // The numbers the hub last gave it for its next report, the newest and the one before. A paired node's report that
     // carries neither may be one recorded earlier and played back: it still counts as an alert, but not as the node

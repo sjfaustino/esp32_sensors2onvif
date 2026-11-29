@@ -52,6 +52,7 @@ CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* d, int len,
   info.hardware = i.hardware;
   info.hasFresh = i.hasFresh;
   info.fresh = i.fresh;
+  info.sends = i.hasSends ? i.sends : 0;
   out = info;
   return checkSignature(mac, d, len, key);
 }

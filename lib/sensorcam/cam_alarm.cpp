@@ -444,6 +444,16 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
   // happens to reuse the last number is still heard.
   uint32_t now = millis_();
   bool resend = h.counterSeen && h.counter == r.counter && h.counterActive == r.active && now - h.counterAt < CAM_RESEND_WINDOW_MS;
+  // Asked to blink: a report with the number sent along with that shows the node got it, and blinked.
+  if (node->findAsked && node->findSent && r.fresh && r.fresh == node->findFresh) {
+    node->findAsked = false;
+    node->found = true;
+    node->foundAt = now;
+  }
+  if (!resend && r.active && present) {  // the info that follows says how long it took
+    node->alertTimeDue = true;
+    node->alertAt = now;
+  }
   if (!resend) {
     h.counterSeen = true;
     h.counter = r.counter;
@@ -464,6 +474,15 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     memcpy(slot, mac, 6);
     CamForNode extra = forNode(id);
     extra.prove = node->paired && !present;
+    if (extra.find) {  // a node on the shared key has no number to show it got it: asked once
+      node->findSent = true;
+      node->findFresh = extra.fresh;
+      if (!node->paired) {
+        node->findAsked = false;
+        node->found = true;
+        node->foundAt = now;
+      }
+    }
     // Without a number saved as reserved, the confirmation goes signed instead, which every node takes too: it shows
     // what the report said, but a number used twice would show far more.
     uint32_t number = 0;
@@ -484,6 +503,31 @@ bool CamAlarm::setWalkTest(const uint8_t mac[6], uint32_t until) {
   Node* node = table_.nodeByMac(mac);
   if (node) node->walkUntil = until;
   return node != nullptr;
+}
+
+bool CamAlarm::setPlacing(const uint8_t mac[6], bool on) {
+  Node* node = table_.nodeByMac(mac);
+  if (node) node->placeUntil = on ? (millis_() + CAM_PLACE_MS) | 1 : 0;  // never 0, which means not
+  return node != nullptr;
+}
+
+bool CamAlarm::setFinding(const uint8_t mac[6], bool on) {
+  Node* node = table_.nodeByMac(mac);
+  if (!node) return false;
+  node->findAsked = on;
+  node->findSent = false;
+  return true;
+}
+
+int CamAlarm::placingLeftS(const Node& node) const {
+  int32_t left = (int32_t)(node.placeUntil - millis_());
+  return node.placeUntil && left > 0 ? (left + 999) / 1000 : 0;
+}
+
+int CamAlarm::faultsToday(const Node& node) const {
+  int n = 0;
+  for (int i = 0; i < node.faults && i < Node::FAULTS_KEPT; i++) n += millis_() - node.faultsAt[i] < CAM_FAULTS_WITHIN_MS;
+  return n;
 }
 
 void CamAlarm::updateAsked(int id, uint32_t size) {
@@ -561,6 +605,9 @@ CamForNode CamAlarm::forNode(int id) const {
   // Hardware set on the page that the node does not run yet. Only to a node that says what it runs: one from before
   // hardware settings would not know to ask.
   e.hardware = node.settings.hwSet && node.info.hasHardware && !(node.info.hardware == node.settings.hw);
+  e.place = placingLeftS(node) > 0;
+  e.find = node.findAsked;
+  e.readsSends = true;
   e.fresh = node.fresh;
   return e;
 }
@@ -650,7 +697,18 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
   }
   info.sendsFresh = node.info.sendsFresh || (node.paired && info.hasFresh);
   CamNodeInfo old = node.info;
-  if (info.responseMs == CAM_RESPONSE_UNKNOWN) info.responseMs = old.responseMs;
+  if (info.responseMs == CAM_RESPONSE_UNKNOWN) {
+    info.responseMs = old.responseMs;
+    info.sends = old.sends;
+  }
+  // The first info after an alert says how long that alert took to reach the hub, and in how many sends.
+  uint32_t now = millis_();
+  if (node.alertTimeDue && now - node.alertAt < CAM_ALERT_TIME_DUE_MS && info.responseMs != CAM_RESPONSE_UNKNOWN) {
+    for (int i = Node::ALERT_TIMES_KEPT - 1; i > 0; i--) node.alertTimes[i] = node.alertTimes[i - 1];
+    node.alertTimes[0] = {now, info.responseMs, info.sends};
+    if (node.alertTimeCount < Node::ALERT_TIMES_KEPT) node.alertTimeCount++;
+  }
+  node.alertTimeDue = false;
   node.info = info;
   const CamNodeImage* f = images_.forChip(info.chip);
   // Now running the image it was fetching, or back on its own after trying it: the update is over.
@@ -662,7 +720,12 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
   if (info == old) return;
   camWriteNodeFile(storage_, camMacText(mac), CamNodeFile{node.settings, info});
   bool known = !old.version.empty();  // otherwise this is the first the hub hears, and its restarts are old news
-  if (known && info.restarts != old.restarts && camRestartIsFault(info.restart)) nodeEvent(id, CAM_EVENT_NODE_FAULT, true);
+  if (known && info.restarts != old.restarts && camRestartIsFault(info.restart)) {
+    for (int i = Node::FAULTS_KEPT - 1; i > 0; i--) node.faultsAt[i] = node.faultsAt[i - 1];
+    node.faultsAt[0] = now;
+    if (node.faults < Node::FAULTS_KEPT) node.faults++;
+    nodeEvent(id, CAM_EVENT_NODE_FAULT, true);
+  }
   // How an update the hub offered ended, so the history says what became of it. Only a failure is sent.
   if (known && f && info.version == f->version && old.version != f->version) {
     node.stoppedFor = 0;

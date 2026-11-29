@@ -213,7 +213,8 @@ armed away, amber for armed home, green for disarmed, with an icon and words tha
 change it below. The mode's own button is filled in. A change is confirmed in a notice at the foot of the page, with
 **Undo** to go back to the mode before; a disarm asks first, in the page. Under it, **Right now** lists any alert
 running, the radio nodes at a glance, such as "3 nodes: 2 well, 1 silent", in red when one is silent and amber for a
-low battery or a weak signal, with a link to the Nodes and pairing page, any sensor that is silent, on a low battery,
+low battery, a weak signal, a restart for a fault in the last day, or a battery that runs out within a month, with a
+link to the Nodes and pairing page, any sensor that is silent, on a low battery,
 on a weak signal or having messages refused, and the last alert, and **Connections** whether the NVR is listening and how the notifications and Home Assistant are set up.
 
 The settings pages group their fields in cards, each with its help under the field and its **Save** at its foot. Once
@@ -613,6 +614,20 @@ silent, in red, with its battery, in red once low, and its signal.
 Each node's address, on the Nodes and pairing page, and its name on the Sensors page, open the node's own page: its
 board and firmware, the hardware it runs, its battery over time, its signal and restarts, each of its sensors with when
 it fired over the last week, and its latest events.
+
+Its **Restarts** say how many and why the last, and how many were for a fault in the last day, with what that fault
+usually means: a brownout, the power dipping, is most often a battery nearly flat or failing, a loose wire, or a supply
+too weak for the radio, and comes well before the battery's reading looks low. Its **Alerts** say how long the last took
+to reach the hub, from the node waking, and how many sends it needed, with the slowest of the past week; an alert that
+needed sending again was close to being missed, and the page says to move the node or the hub. A node from v0.6.0 on
+says the sends; the hub keeps the times in memory, so a restart of the hub starts them again. Its **Battery** says when
+to replace it by, once it has under two months left.
+
+**Place it**, on the node's page, is for finding where to mount it: hold it there, and for 5 minutes it reports every 2
+seconds, and the page shows its signal in large type, as its light does with 3, 2 or 1 flashes for strong, fair or weak.
+It starts at the node's next report, or at once when its reset button is pressed; **Stop placing it** ends it sooner.
+**Find this node** makes its light blink red and green for 15 seconds at its next report, so someone can tell which node
+it is; the page says once it has. Both need the node's firmware from v0.6.0 on.
 
 **Its first hour**, on the node's page, is what to check before trusting a node: heard at a good signal (-75 dBm or
 better, and not weak on average), a test alert that reached the NVR, and a walk past each of its sensors. Each is

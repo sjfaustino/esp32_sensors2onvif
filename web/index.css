@@ -904,6 +904,17 @@ button.primary {
 .disarmed .armIcon {
   background: var(--off-solid);
 }
+.bigSignal {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 4px 0 12px;
+}
+.bigSignal small {
+  display: block;
+  color: var(--muted-text);
+  font-size: 14px;
+  font-weight: 400;
+}
 .armTitle {
   font-size: 28px;
   font-weight: 700;

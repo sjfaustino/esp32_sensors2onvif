@@ -94,6 +94,8 @@ const CamWeb::Route* CamWeb::routes(size_t& count) {
       {"POST", "/api/node-settings", &CamWeb::postNodeSettings, LOGIN},
       {"POST", "/api/node-hardware", &CamWeb::postNodeHardware, LOGIN},
       {"POST", "/api/walk-test", &CamWeb::postWalkTest, LOGIN},
+      {"POST", "/api/place-node", &CamWeb::postPlaceNode, LOGIN},
+      {"POST", "/api/find-node", &CamWeb::postFindNode, LOGIN},
       {"GET", "/api/webhook", &CamWeb::getWebhook, LOGIN},
       {"POST", "/api/webhook", &CamWeb::postWebhook, LOGIN},
       {"POST", "/api/webhook/test", &CamWeb::postWebhookTest, LOGIN},

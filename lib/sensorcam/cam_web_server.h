@@ -209,6 +209,8 @@ class CamWeb {
   void postWaitingClear(const ApiRequest& r);
   void postTime(const ApiRequest& r);
   void postWalkTest(const ApiRequest& r);
+  void postPlaceNode(const ApiRequest& r);
+  void postFindNode(const ApiRequest& r);
   void postWebhook(const ApiRequest& r);
   void postWebhookTest(const ApiRequest& r);
   void postWebhookWeekly(const ApiRequest& r);

@@ -163,6 +163,28 @@ void CamWeb::postWalkTest(const ApiRequest& r) {
   }
 }
 
+// Placing a node: for 5 minutes it reports every 2 s, so its page shows the signal where it is held. stop=1 ends it.
+void CamWeb::postPlaceNode(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  std::string path = queryParam(r.target, "path");
+  uint8_t mac[6];
+  if (camClassifyPath(path) != CAM_PATH_NODE || !camParseMac(path, mac) || !alarm_.setPlacing(mac, r.field("stop") != "1"))
+    c.out = jsonFail(404, "no such node");
+  else
+    c.out = jsonOk(JSON_OK);
+}
+
+// Finding a node: it blinks at its next report. stop=1 takes the ask back.
+void CamWeb::postFindNode(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  std::string path = queryParam(r.target, "path");
+  uint8_t mac[6];
+  if (camClassifyPath(path) != CAM_PATH_NODE || !camParseMac(path, mac) || !alarm_.setFinding(mac, r.field("stop") != "1"))
+    c.out = jsonFail(404, "no such node");
+  else
+    c.out = jsonOk(JSON_OK);
+}
+
 void CamWeb::getArm(const ApiRequest& r) {
   HttpConn& c = r.c;
   long long left = alarm_.disarmSecondsLeft(millis_());

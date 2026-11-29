@@ -5,6 +5,17 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+### Added
+
+- **Place it**, on a node's own page: for 5 minutes the node reports every 2 seconds, and the page shows its signal in
+  large type, as its light does, so it can be mounted where the hub hears it well. **Find this node** makes its light
+  blink at its next report. Both need the node's firmware from v0.6.0 on.
+- A node's page says how many of its restarts were for a fault in the last day, and what the fault usually means, such
+  as a brownout from a failing battery or a loose wire. The Overview counts such a node, and one whose battery runs out
+  within a month, which the node's page says to replace by a date.
+- A node's page says how many sends its last alert needed, from a node on v0.6.0 on, and the slowest alert of the past
+  week; an alert that needed sending again was close to being missed, and the page says to move the node or the hub.
+
 ## [0.9.0] - 2026-11-29
 
 ### Added

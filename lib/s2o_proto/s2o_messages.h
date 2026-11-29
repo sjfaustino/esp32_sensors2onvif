@@ -65,8 +65,10 @@ bool s2oReadReport(const uint8_t* body, int len, S2oReport& out);
 // 3, the report's input, active and counter, then what the hub has for the node: its time (seconds since 1970 UTC, 0
 // while not set), the report time set on the hub (u32 seconds, 0 for the node's own), the repeat time (u16 seconds, 0
 // likewise), the end of a walk test (u32, hub time, 0 for none), flags (1: an update is ready; 2: prove the node is
-// there, by reporting again with this fresh number; 4: the hub has other hardware settings for it, see below), and the
-// fresh number for its next report. Then the signature.
+// there, by reporting again with this fresh number; 4: the hub has other hardware settings for it, see below; 8: it is
+// being placed, so report again in S2O_PLACE_EVERY_S, showing the signal on its light; 16: blink, so someone can find
+// it; 32: the hub reads the info's last field, how many sends the last alert took), and the fresh number for its next
+// report. Then the signature. A node ignores flags it does not know.
 struct S2oForNode {
   uint32_t hubTime = 0;
   uint32_t everyS = 0;
@@ -75,8 +77,12 @@ struct S2oForNode {
   bool update = false;
   bool prove = false;
   bool hardware = false;
+  bool place = false;
+  bool find = false;
+  bool readsSends = false;
   uint32_t fresh = 0;
 };
+const uint32_t S2O_PLACE_EVERY_S = 2;
 const int S2O_CONFIRMATION_BODY = 26;
 const int S2O_CONFIRMATION_LEN = S2O_CONFIRMATION_BODY + S2O_SIG_LEN;
 void s2oConfirmationBody(const S2oReport& r, const S2oForNode& forNode, uint8_t out[S2O_CONFIRMATION_BODY]);
@@ -144,7 +150,8 @@ bool s2oHardwareValid(const S2oHardware& hw, uint16_t chip, const char** why);
 
 // 6, report time (u32), flags (1: saving its battery), why it last restarted, restarts (u16), how long the last alert
 // took in ms (u16), chip (u16), the update it refused (u32), then its sensor's kind and firmware version, each as a
-// length and printable text of up to S2O_TEXT_MAX. Then the signature. Not confirmed.
+// length and printable text of up to S2O_TEXT_MAX; optionally its hardware, the hub's number and how many times it sent
+// its last alert. Then the signature. Not confirmed.
 enum S2oRestart {
   S2O_RESTART_UNKNOWN,
   S2O_RESTART_POWER,
@@ -171,9 +178,14 @@ struct S2oInfo {
   // later. Only with the hardware; a node from before says neither.
   bool hasFresh = false;
   uint32_t fresh = 0;
+  // How many times it sent its last alert before the hub confirmed it, through every wake it took: 1 when the first
+  // arrived. Only after the number, and only to a hub that says it reads it (S2oForNode::readsSends): a hub from before
+  // refuses info longer than it knows. 0 for none yet.
+  bool hasSends = false;
+  uint8_t sends = 0;
 };
 const int S2O_INFO_HEAD = 17;
-const int S2O_INFO_MAX = S2O_INFO_HEAD + 2 * (1 + S2O_TEXT_MAX) + S2O_HARDWARE_FIELDS + 4 + S2O_SIG_LEN;
+const int S2O_INFO_MAX = S2O_INFO_HEAD + 2 * (1 + S2O_TEXT_MAX) + S2O_HARDWARE_FIELDS + 4 + 1 + S2O_SIG_LEN;
 // Copies text into a field, cut to S2O_TEXT_MAX, with anything not printable ASCII made '?', so the rest still arrives.
 void s2oSetText(char out[S2O_TEXT_MAX + 1], const char* text);
 int s2oInfoBody(const S2oInfo& info, uint8_t* out);

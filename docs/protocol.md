@@ -48,7 +48,7 @@ what the hub has for the node; a sensor that needs none of it can read just the 
 | 4 | How often the node should report with nothing to report, in seconds, as set on the hub; `0` for the node's own |
 | 2 | How often it should report while a sensor stays on, in seconds, as set on the hub; `0` for its own |
 | 4 | The end of a walk test started on the hub, on the hub's time; `0` for none |
-| 1 | Flags: `1` when a firmware update is ready for the node; `2` asking the node to prove it is there (see below); `4` when the hub has other hardware settings for it (see Hardware settings) |
+| 1 | Flags: `1` when a firmware update is ready for the node; `2` asking the node to prove it is there (see below); `4` when the hub has other hardware settings for it (see Hardware settings); `8` while it is being placed, so it reports again in 2 seconds and shows the signal on its light; `16` asking it to blink, so someone can find it; `32` when the hub reads how many sends an alert took, in the node info. A node ignores flags it does not know |
 | 4 | The fresh number for the node's next report |
 | 8 | The first 8 bytes of HMAC-SHA1, keyed with the ESP-NOW key, over the **sensor's own** 6-byte MAC address followed by the 26 bytes above |
 
@@ -82,7 +82,17 @@ report, gets no confirmation, and is sent once per node, not per input:
 | 1 + n | The same for its firmware version |
 | 9 | Optional: the hardware settings it runs, as in Hardware settings below. A node from before them leaves these out |
 | 4 | Optional, only after the hardware settings: the number from the hub's last confirmation, as a report carries it |
+| 1 | Optional, only after that number, and only to a hub whose confirmations carry flag `32`: how many times the node sent its last alert before the hub confirmed it, through every wake that took, `1` when the first arrived |
 | 8 | The signature, as a report's |
+
+A hub from before flag `32` refuses node info longer than it knows, so a node adds the sends only once a confirmation
+carries that flag. It sends its info at once after each alert, so the hub has that alert's time and sends; the hub takes
+them from the first info after an alert, so the same figures said again later count once.
+
+A node asked to blink (flag `16`) does so after what it had to send. Its next report carries the number from that
+confirmation, which tells the hub it got it, and the hub asks no more; a confirmation that was lost is asked again. A
+node on the shared key has no such number, and is asked once. A node being placed (flag `8`) sends a report each wake
+and sleeps 2 seconds, while confirmations carry the flag, and for 10 minutes at most however long they do.
 
 Texts are printable ASCII. The Nodes and pairing page shows them, and the hub keeps them in the node's `node.txt`, each after `said.`, all
 but the alert time, which changes with every alert. A restart counted for a crash, the watchdog or a brownout is logged.

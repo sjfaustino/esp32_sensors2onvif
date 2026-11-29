@@ -80,6 +80,12 @@ class CamAlarm {
   void refuseSignature(int id);  // a message from this sensor's node had the wrong signature
   // A walk test on the node, until that time in seconds since 1970, or 0 to stop it. False for a node without a folder.
   bool setWalkTest(const uint8_t mac[6], uint32_t until);
+  // Placing the node, for CAM_PLACE_MS, or no longer: it reports every 2 s, showing its signal. False likewise.
+  bool setPlacing(const uint8_t mac[6], bool on);
+  // Asks the node to blink at its next report, so someone can find it, or no longer. False likewise.
+  bool setFinding(const uint8_t mac[6], bool on);
+  int placingLeftS(const CamSensorTable::Node& node) const;   // seconds of placing left, 0 when not
+  int faultsToday(const CamSensorTable::Node& node) const;    // its restarts for a fault in the last day, of the last few
   void updateAsked(int id, uint32_t size);                    // sensor id's node asked for a part of a firmware image this size
   void updateReached(int id, uint32_t offset, uint32_t end);  // and has got this far, and was sent parts up to end
 

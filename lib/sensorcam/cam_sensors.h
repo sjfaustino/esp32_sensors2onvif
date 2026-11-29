@@ -174,6 +174,7 @@ struct CamNodeInfo {
   bool hasFresh = false;  // the hub's number, in this message only; not kept
   uint32_t fresh = 0;
   bool sendsFresh = false;  // kept: once a node has sent the number, info without it is a recording
+  uint8_t sends = 0;        // how many sends its last alert took, 0 unknown; not kept, as it changes with every alert
   // Everything node.txt keeps of it.
   bool operator==(const CamNodeInfo& o) const {
     return everyS == o.everyS && saving == o.saving && restart == o.restart && restarts == o.restarts && chip == o.chip && refused == o.refused &&

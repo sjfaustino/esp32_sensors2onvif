@@ -195,7 +195,7 @@ def pairing(s):
         hub_time = int.from_bytes(confirmation[7:11], 'little')
         check("the confirmation carries the hub's time, for the node's clock", abs(hub_time - time.time()) < 5, hub_time)
         check('and nothing set for the node yet', confirmation[11:21] == bytes(10), confirmation.hex())
-        check("a paired node's first report, without the hub's number, is asked to prove the node is there", confirmation[21] == 2
+        check("a paired node's first report, without the hub's number, is asked to prove the node is there", confirmation[21] == 2 | 32
               and int.from_bytes(confirmation[22:26], 'little') != 0, confirmation.hex())
         control('end-alerts')
         control(f'radio-raw {mac} {report(2, 8, SHARED_KEY).hex()}')
@@ -354,6 +354,71 @@ def node_restarts(s, node):
     check('and logged', logged() == 1, event_list()[:3])
     node.say(node.info(restart=6, restarts=1))
     check('the same restart is logged once', logged() == 1)
+    check("its row counts it among the day's restarts for a fault", node.row().get('faultsToday') == 1, node.row())
+    check('and the Overview counts the node as restarting', get_json('/api/overview')['nodes'].get('restarting', 0) >= 1,
+          get_json('/api/overview')['nodes'])
+    node.say(node.info(restart=6, restarts=2))
+    check('another counts again', node.row().get('faultsToday') == 2, node.row())
+
+
+@case(pc=True)
+@with_node
+def node_placing(s, node):
+    """Placing a node: its confirmations ask it to report again in 2 s, for 5 minutes or until stopped, and its row
+    shows how long is left. Every confirmation says the hub reads how many sends an alert took."""
+    body = node.confirmed()
+    check('every confirmation says the hub reads the sends', body[21] & 32 == 32 and body[21] & 8 == 0, body.hex())
+    check('placing a node that does not exist is refused', api('POST', '/api/place-node?path=02-00-00-00-00-77', 'go=1')[0] == 404)
+    check('a node can be placed', api('POST', f'/api/place-node?path={node.folder}', 'go=1')[0] == 200)
+    check('its next confirmation asks it to report again shortly', node.confirmed()[21] & 8 == 8)
+    check('and its row says for how long', 290 <= node.row().get('placingS', 0) <= 300, node.row())
+    api('POST', f'/api/place-node?path={node.folder}', 'stop=1')
+    check('stopped, it is asked no more', node.confirmed()[21] & 8 == 0 and node.row().get('placingS') is None, node.row())
+
+
+@case(pc=True)
+@with_node
+def node_finding(s, node):
+    """Finding a node: the confirmation of its next report asks it to blink, until a report carries the number that
+    came with that confirmation, which shows the node got it."""
+    node.confirmed()
+    check('finding a node that does not exist is refused', api('POST', '/api/find-node?path=02-00-00-00-00-77', 'go=1')[0] == 404)
+    check('a node can be asked to blink', api('POST', f'/api/find-node?path={node.folder}', 'go=1')[0] == 200)
+    check('its row says it is asked', node.row().get('finding') is True and node.row().get('foundAgo') is None, node.row())
+    control('end-alerts')
+    lost = node.confirmation_of(node.say(node.report(1)))  # its number never reaches the node, as if this was lost
+    check('the confirmation asks it to blink', lost[21] & 16 == 16, lost.hex())
+    check('a report without the number from that confirmation is asked again', node.confirmed()[21] & 16 == 16)
+    check('one with it shows the node blinked: asked no more', node.confirmed()[21] & 16 == 0)
+    row = node.row()
+    check('and its row says when', row.get('finding') is False and 0 <= row.get('foundAgo', -1) <= 5, row)
+    api('POST', f'/api/find-node?path={node.folder}', 'go=1')
+    api('POST', f'/api/find-node?path={node.folder}', 'stop=1')
+    check('an ask taken back is not sent', node.confirmed()[21] & 16 == 0 and node.row().get('finding') is False)
+
+
+@case(pc=True)
+@with_node
+def node_alert_times(s, node):
+    """How long each alert took to reach the hub, and in how many sends, from the info that follows it: the slowest of
+    the past week is kept, and info with no alert before it adds nothing."""
+    node.confirmed()  # for the hub's number, which the info must carry
+    hw = hardware(0, 1, 2, 255, 255, 0)
+
+    def info_after(ms, sends):
+        return node.info(response=ms, hw=hw + node.fresh.to_bytes(4, 'little') + bytes([sends]))
+    node.confirmed()  # an alert
+    node.say(info_after(2400, 3))
+    row = node.row()
+    check('after an alert, its time and sends are shown', (row.get('responseMs'), row.get('sends')) == (2400, 3), row)
+    check('and kept as the slowest of the week, resent', (row.get('slowestMs'), row.get('slowestSends'), row.get('alertsResent')) == (2400, 3, 1), row)
+    node.say(info_after(5000, 9))  # no alert since
+    row = node.row()
+    check('info with no alert before it adds no alert time', (row.get('slowestMs'), row.get('alertsResent')) == (2400, 1), row)
+    node.confirmed()
+    node.say(info_after(300, 1))
+    row = node.row()
+    check('a quicker one after it leaves the slowest as it was', (row.get('responseMs'), row.get('slowestMs'), row.get('alertsResent')) == (300, 2400, 1), row)
 
 
 def node_firmware_image():

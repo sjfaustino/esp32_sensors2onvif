@@ -384,6 +384,19 @@ def test_settings_pages(page):
     check("a node's name on the Sensors page opens its own page", page.evaluate('location.hash') == '#node:' + node
           and node in page.text_content('#ndFacts'), page.evaluate('location.hash'))
     check('which shows each of its sensors', page.locator('#ndSensors section').count() >= 1)
+    # Placed, the page shows the signal in large type, or that it waits for the node; stopped, it is gone.
+    page.click('#ndPlace')
+    check('Place it starts placing the node', wait_text(page, 'ndPlace', 'Stop placing it', 10) and page.is_visible('#ndPlaced'),
+          page.text_content('#ndPlace'))
+    check('and the page says what it waits for, and how long is left', ' s left.' in page.text_content('#ndPlaced'), page.text_content('#ndPlaced'))
+    page.click('#ndPlace')
+    check('Stop placing it stops it', wait_text(page, 'ndPlace', 'Place it', 10) and not page.is_visible('#ndPlaced'))
+    page.click('#ndFind')
+    check('Find this node asks it to blink at its next report', wait_text(page, 'ndFound', 'blinks at its next report', 10),
+          page.text_content('#ndFound'))
+    page.click('#ndFind')
+    check('and the ask can be taken back', wait_text(page, 'ndFind', 'Find this node', 10) and page.text_content('#ndFound') == '',
+          page.text_content('#ndFound'))
     page.click('#ndForget')
     page.wait_for_selector('#ask')
     check('Forget this node asks first, saying its alerts stop', 'stop reaching the NVR' in page.text_content('#ask'), page.text_content('#ask'))

@@ -21,7 +21,7 @@
 // Sized for the sensors that exist, and empty when the hub is too short of memory to build it.
 std::string CamWeb::espNowJson() {
   int known = table_.sensorCount();
-  size_t room = (size_t)known * 760 + CamSensorTable::MAX_UNKNOWN * 120 + 8 * 120 + 256;  // the longest possible entries
+  size_t room = (size_t)known * 900 + CamSensorTable::MAX_UNKNOWN * 120 + 8 * 120 + 256;  // the longest possible entries
   if (!roomFor(room)) return std::string();
   std::string out;
   out.reserve(room);
@@ -61,6 +61,20 @@ std::string CamWeb::espNowJson() {
     j.num("responseMs", info.responseMs != CAM_RESPONSE_UNKNOWN, info.responseMs)
         .str("chip", info.chip != CAM_CHIP_UNKNOWN ? camChipName(info.chip) : std::string());
     j.num("daysLeft", node.daysLeft >= 0, node.daysLeft).flag("sealed", node.sealed);
+    j.num("faultsToday", alarm_.faultsToday(node)).num("sends", info.sends != 0, info.sends);
+    // Its slowest alert of the past week, of the last few, with the sends it needed.
+    const Node::AlertTime* slow = nullptr;
+    int resent = 0;
+    for (int i = 0; i < node.alertTimeCount; i++) {
+      const Node::AlertTime& a = node.alertTimes[i];
+      if (now - a.at >= CAM_ALERT_TIMES_MS) break;
+      if (!slow || a.ms > slow->ms) slow = &a;
+      resent += a.sends > 1;
+    }
+    j.num("slowestMs", slow != nullptr, slow ? slow->ms : 0).num("slowestSends", slow && slow->sends, slow ? slow->sends : 0);
+    j.num("slowestAgo", slow != nullptr, slow ? (now - slow->at) / 1000 : 0).num("alertsResent", resent);
+    int placing = alarm_.placingLeftS(node);
+    j.num("placingS", placing > 0, placing).flag("finding", node.findAsked).num("foundAgo", node.found, (now - node.foundAt) / 1000);
     const CamNodeImage* image = nodes_.images().forChip(info.chip);
     std::string update = node.updating && node.updateSize ? "updating, " + std::to_string((uint64_t)node.updateOffset * 100 / node.updateSize) + "%"
                          : alarm_.updateReady(id)         ? "update ready"

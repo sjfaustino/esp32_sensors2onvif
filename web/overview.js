@@ -190,12 +190,18 @@
       [n.silent, tr("{n} silent", { n: n.silent })],
       [n.lowBattery, tr("{n} battery low", { n: n.lowBattery })],
       [n.weak, tr("{n} weak signal", { n: n.weak })],
+      [n.restarting, tr("{n} restarting by a fault", { n: n.restarting })],
+      [n.runningOut, tr("{n} battery running out this month", { n: n.runningOut })],
       [n.updating, tr("{n} updating", { n: n.updating })],
     ]
       .filter(([count]) => count)
       .map(([, text]) => text);
     const text = trCount(n.count, "{n} node", "{n} nodes") + ": " + parts.join(", ");
-    return el("a", { href: "#espnow" }, chip(text, n.silent ? "bad" : n.lowBattery || n.weak ? "warn" : "ok"));
+    return el(
+      "a",
+      { href: "#espnow" },
+      chip(text, n.silent ? "bad" : n.lowBattery || n.weak || n.restarting || n.runningOut ? "warn" : "ok"),
+    );
   }
   async function loadOverview(force) {
     let o;

@@ -52,11 +52,15 @@ const uint32_t CAM_MQTT_SIGNAL_MS = 60000;  // chosen: a sensor's signal strengt
 const uint32_t CAM_MQTT_HEALTH_MS = 60000;  // chosen: how often the hub's own health is published
 
 // ---- pairing nodes ----
-const uint32_t CAM_PAIR_WINDOW_MS = 120000;            // chosen: how long new nodes may say hello after the button is pressed
-const uint32_t CAM_PAIR_FORGET_MS = 10UL * 60 * 1000;  // chosen: a node waiting for approval that stops saying hello is dropped
-const uint32_t CAM_UPDATE_IDLE_MS = 120000;            // chosen: a node that has not asked for a firmware part this long is no longer updating
-const uint32_t CAM_UPDATE_STALLED_MS = 15000;          // chosen: an update that got no further this long is shown as stalled; 1 MB takes a minute
-const uint32_t CAM_UPDATE_SPEED_AFTER_MS = 3000;       // chosen: an update's speed is shown once it has run this long, so it is not a guess
+const uint32_t CAM_PAIR_WINDOW_MS = 120000;                // chosen: how long new nodes may say hello after the button is pressed
+const uint32_t CAM_PAIR_FORGET_MS = 10UL * 60 * 1000;      // chosen: a node waiting for approval that stops saying hello is dropped
+const uint32_t CAM_UPDATE_IDLE_MS = 120000;                // chosen: a node that has not asked for a firmware part this long is no longer updating
+const uint32_t CAM_UPDATE_STALLED_MS = 15000;              // chosen: an update that got no further this long is shown as stalled; 1 MB takes a minute
+const uint32_t CAM_UPDATE_SPEED_AFTER_MS = 3000;           // chosen: an update's speed is shown once it has run this long, so it is not a guess
+const uint32_t CAM_PLACE_MS = 5UL * 60 * 1000;             // chosen: how long a node being placed reports every 2 s, unless stopped sooner
+const uint32_t CAM_FAULTS_WITHIN_MS = 24UL * 3600 * 1000;  // chosen: a node's restarts for a fault are counted over the last day
+const uint32_t CAM_ALERT_TIMES_MS = 7UL * 24 * 3600 * 1000;  // chosen: a node's slowest alert is the slowest of the past week
+const uint32_t CAM_ALERT_TIME_DUE_MS = 120000;               // chosen: info this soon after an alert says how long that alert took
 
 // ---- the hub itself ----
 const uint32_t CAM_ALIVE_EVERY_MS = 10UL * 60 * 1000;  // chosen: how often the time is saved, so a restart can say how long it was off

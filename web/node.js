@@ -11,6 +11,17 @@
   };
   const CELLS = { 0: trc("battery", "none"), 1: tr("lithium-ion"), 2: "LiFePO4" };
   const DETECTED = [0, 3, 10, 13]; // its alerts, whether sent to the NVR or only logged: each shows it saw someone
+  // What a restart for each fault usually means, and what to do.
+  const FAULTS = {
+    brownout: tr(
+      "The power dipped: usually a battery nearly flat or failing, a loose wire, or a supply too weak for the radio.",
+    ),
+    crash: tr("Its firmware crashed. If it happens again, update it, or flash it again."),
+    watchdog: tr("It stopped responding and restarted itself. If it happens again, update it, or flash it again."),
+  };
+  const seconds = (ms) => (ms / 1000).toFixed(1);
+  const sendsText = (n) => (n == 1 ? tr("sent once") : tr("sent {n} times", { n }));
+  let fast = false; // refreshed every second while it is placed
   let shown = "",
     drawn = "",
     slowAt = 0,
@@ -197,13 +208,33 @@
       fill("ndFacts", [
         [tr("Address"), mac],
         [tr("Board"), first.chip || tr("Not known yet")],
+        [tr("Firmware"), (first.version || tr("Not known yet")) + (first.update ? ", " + updateText(first) : "")],
         [
-          tr("Firmware"),
-          (first.version || tr("Not known yet")) +
-            (first.update ? ", " + updateText(first) : "") +
-            (first.restarts == null
-              ? ""
-              : "; " + tr("{n} restarts, the last: {why}", { n: first.restarts, why: hubText(first.restart) })),
+          tr("Restarts"),
+          first.restarts == null
+            ? tr("Not known yet")
+            : tr("{n} restarts, the last: {why}", { n: first.restarts, why: hubText(first.restart) }) +
+              (first.faultsToday ? ". " + tr("{n} for a fault in the last day", { n: first.faultsToday }) : "") +
+              (first.restartFault && FAULTS[first.restart] ? ". " + FAULTS[first.restart] : ""),
+        ],
+        [
+          tr("Alerts"),
+          first.responseMs == null
+            ? tr("None measured yet")
+            : tr("The last reached the hub in {s} s", { s: seconds(first.responseMs) }) +
+              (first.sends ? ", " + sendsText(first.sends) : "") +
+              (first.slowestMs != null && first.slowestMs > first.responseMs
+                ? "; " +
+                  tr("the slowest this week in {s} s", { s: seconds(first.slowestMs) }) +
+                  (first.slowestSends ? ", " + sendsText(first.slowestSends) : "")
+                : "") +
+              (first.alertsResent
+                ? ". " +
+                  tr(
+                    "{n} of its latest alerts needed sending again, close to being missed: move it, or the hub, until its signal is good or strong.",
+                    { n: first.alertsResent },
+                  )
+                : ""),
         ],
         [
           tr("Hardware"),
@@ -228,13 +259,20 @@
           tr("Battery"),
           (first.battery == null ? tr("Not known") : first.battery + "%" + (first.low ? tr(" (low)") : "")) +
             (first.saving ? tr(", saving it") : "") +
-            (first.daysLeft == null ? "" : ", " + batteryLeft(first.daysLeft)),
+            (first.daysLeft == null ? "" : ", " + batteryLeft(first.daysLeft)) +
+            (first.daysLeft != null && first.daysLeft < 60
+              ? ", " +
+                tr("so buy one to replace it by {date}", {
+                  date: new Date(Date.now() + first.daysLeft * 86400000).toLocaleDateString(),
+                })
+              : ""),
         ],
         [
           tr("Reports"),
           first.every ? tr("every {n} minutes", { n: Math.round(first.every / 60) }) : tr("Not known yet"),
         ],
       ]);
+      showPlaceAndFind(mac, first);
       await showFirstHour(mac, node, rows);
       const STATES = {
         active: tr("firing now"),
@@ -287,6 +325,53 @@
       }
     } catch (e) {}
   }
+  // Placed, the signal of its reports in large type, refreshed every second, as someone moves it about; and whether it
+  // was asked to blink, and when it did.
+  function showPlaceAndFind(mac, n) {
+    const placing = n.placingS != null;
+    $("ndPlace").textContent = placing ? tr("Stop placing it") : tr("Place it");
+    $("ndPlaced").hidden = !placing;
+    if (placing) {
+      const waiting = n.ago == null || n.ago > 5;
+      $("ndPlaced").replaceChildren(
+        waiting ? tr("Waiting for it") : signal(n.rssi),
+        el("small", {
+          textContent:
+            (waiting
+              ? tr("Press its reset button, and it starts at once.")
+              : tr("Heard {ago}.", { ago: heardAgo(n.ago).toLowerCase() })) +
+            " " +
+            tr("{n} s left.", { n: n.placingS }),
+        }),
+      );
+    }
+    if (placing != fast) {
+      fast = placing;
+      hub.repeat(() => load(mac, false), placing ? 1000 : 5000);
+    }
+    $("ndFind").textContent = n.finding ? tr("Do not blink") : tr("Find this node");
+    $("ndFound").textContent = n.finding
+      ? n.every
+        ? tr("Asked: it blinks at its next report, within {n} minutes.", { n: Math.round(n.every / 60) })
+        : tr("Asked: it blinks at its next report.")
+      : n.foundAgo != null
+        ? tr("It blinked {ago}.", { ago: heardAgo(n.foundAgo).toLowerCase() })
+        : "";
+  }
+  $("ndPlace").onclick = async () => {
+    const stop = $("ndPlace").textContent == tr("Stop placing it");
+    await call("POST", "/api/place-node?path=" + shown, stop ? "stop=1" : "go=1").catch((e) =>
+      notice(e.message, { err: true }),
+    );
+    load(shown, false);
+  };
+  $("ndFind").onclick = async () => {
+    const stop = $("ndFind").textContent == tr("Do not blink");
+    await call("POST", "/api/find-node?path=" + shown, stop ? "stop=1" : "go=1").catch((e) =>
+      notice(e.message, { err: true }),
+    );
+    load(shown, false);
+  };
   // Its folder goes, and with it its key, sensors, names, pictures and settings: the hub then refuses its messages.
   $("ndForget").onclick = async () => {
     const mac = shown,
@@ -319,6 +404,7 @@
     checked = null;
     again = "";
     lastEvents = [];
+    fast = false;
     load(arg, true);
     hub.repeat(() => load(arg, false), 5000);
   });

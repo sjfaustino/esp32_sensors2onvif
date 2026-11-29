@@ -4342,3 +4342,84 @@ msgstr "{0}: o nó deixou de obter a atualização de firmware antes do fim. Ten
 msgctxt "message"
 msgid "{0}: the node's firmware update was undone, as the new firmware did not start or could not reach the hub. The node runs the firmware it had, and is not offered that update again"
 msgstr "{0}: a atualização de firmware do nó foi desfeita, porque o novo firmware não arrancou ou não conseguiu chegar ao hub. O nó corre o firmware que tinha, e essa atualização não lhe é oferecida de novo"
+
+msgid "Find it: its light blinks red and green for 15 seconds at its next report."
+msgstr "Encontrá-lo: a luz pisca a vermelho e verde durante 15 segundos no próximo relatório."
+
+msgid "Find this node"
+msgstr "Encontrar este nó"
+
+msgid "Hold it where you mean to mount it, and place it: for 5 minutes it reports every 2 seconds, and its light flashes 3, 2 or 1 times for a strong, fair or weak signal, as shown here. Press its reset button to start at once; otherwise it starts at its next report."
+msgstr "Segure-o onde o pretende montar e posicione-o: durante 5 minutos comunica a cada 2 segundos, e a luz pisca 3, 2 ou 1 vezes para um sinal forte, razoável ou fraco, como aqui se mostra. Prima o botão de reinício para começar de imediato; caso contrário, começa no próximo relatório."
+
+msgid "Place and find it"
+msgstr "Posicioná-lo e encontrá-lo"
+
+msgid "Place it"
+msgstr "Posicioná-lo"
+
+msgid "Asked: it blinks at its next report, within {n} minutes."
+msgstr "Pedido: pisca no próximo relatório, dentro de {n} minutos."
+
+msgid "Asked: it blinks at its next report."
+msgstr "Pedido: pisca no próximo relatório."
+
+msgid "Do not blink"
+msgstr "Não piscar"
+
+msgid "Heard {ago}."
+msgstr "Ouvido {ago}."
+
+msgid "It blinked {ago}."
+msgstr "Piscou {ago}."
+
+msgid "It stopped responding and restarted itself. If it happens again, update it, or flash it again."
+msgstr "Deixou de responder e reiniciou-se. Se voltar a acontecer, atualize-o ou grave-o de novo."
+
+msgid "Its firmware crashed. If it happens again, update it, or flash it again."
+msgstr "O firmware falhou. Se voltar a acontecer, atualize-o ou grave-o de novo."
+
+msgid "None measured yet"
+msgstr "Nenhum medido ainda"
+
+msgid "Press its reset button, and it starts at once."
+msgstr "Prima o botão de reinício e começa de imediato."
+
+msgid "Stop placing it"
+msgstr "Parar de o posicionar"
+
+msgid "The last reached the hub in {s} s"
+msgstr "O último chegou ao hub em {s} s"
+
+msgid "The power dipped: usually a battery nearly flat or failing, a loose wire, or a supply too weak for the radio."
+msgstr "A alimentação baixou: normalmente uma bateria quase vazia ou a falhar, um fio solto, ou uma fonte demasiado fraca para o rádio."
+
+msgid "Waiting for it"
+msgstr "À espera dele"
+
+msgid "sent once"
+msgstr "enviado uma vez"
+
+msgid "sent {n} times"
+msgstr "enviado {n} vezes"
+
+msgid "so buy one to replace it by {date}"
+msgstr "por isso compre outra para a substituir até {date}"
+
+msgid "the slowest this week in {s} s"
+msgstr "o mais lento esta semana em {s} s"
+
+msgid "{n} battery running out this month"
+msgstr "{n} com bateria a acabar este mês"
+
+msgid "{n} for a fault in the last day"
+msgstr "{n} por falha no último dia"
+
+msgid "{n} of its latest alerts needed sending again, close to being missed: move it, or the hub, until its signal is good or strong."
+msgstr "{n} dos últimos alertas tiveram de ser reenviados, perto de se perderem: mude-o, ou o hub, de lugar até o sinal ser bom ou forte."
+
+msgid "{n} restarting by a fault"
+msgstr "{n} a reiniciar por falha"
+
+msgid "{n} s left."
+msgstr "Faltam {n} s."
