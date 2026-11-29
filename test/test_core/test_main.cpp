@@ -12,6 +12,7 @@ void runStorageTests();
 void runTextTests();
 void runAlarmTests();
 void runRestartTests();
+void runConfirmTests();
 void runBoardTests();
 
 int main() {
@@ -24,6 +25,7 @@ int main() {
   runTextTests();
   runAlarmTests();
   runRestartTests();
+  runConfirmTests();
   runBoardTests();
   return UNITY_END();
 }

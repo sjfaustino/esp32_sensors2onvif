@@ -1,5 +1,6 @@
 // CamAlarm: sensor reports, node health, what is saved before confirming, and the NVR delivery check.
 #include "cam_alarm.h"
+#include "cam_confirm_rules.h"
 #include "cam_node_files.h"
 #include "cam_number.h"
 #include <ctype.h>
@@ -496,19 +497,14 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     uint8_t* slot = confirmations_[confirmCount_++];
     memcpy(slot, mac, 6);
     CamForNode extra = forNode(id);
-    extra.prove = node->paired && !present;
-    // A resend shows the confirmation before did not get through. Lost, most likely; or the longer one, to a node back
-    // on firmware from before 0.6.0, as when its update was undone, which cannot open it, while the hub still takes it
-    // for the newer firmware it last said it ran. Answered longer for good, that node would resend every report and never
-    // be heard again. Every node opens the shorter, and the info it sends once confirmed says what it takes.
-    if (resend) extra.more = extra.testAlert = false;
-    // Likewise a node answered in Long Range, as its last info said it sends so: back on firmware from before, it hears
-    // only the usual mode. Its resends are answered in turn in the usual mode and in Long Range, so either kind of node
-    // hears every other one, and the first in the usual mode.
-    confirmUsual_[confirmCount_ - 1] = resend && node->info.longRange && (h.resends & 1);
-    // A test from the node rides only on the confirmation of a report that is not an alert, so the only alert that can
-    // carry its number after it is the test.
-    extra.testAlert = extra.testAlert && !r.active;
+    CamConfirmFacts facts;
+    facts.paired = node->paired;
+    facts.present = present;
+    facts.resend = resend;
+    facts.resends = h.resends;
+    facts.active = r.active;
+    facts.inLongRange = node->info.longRange;
+    confirmUsual_[confirmCount_ - 1] = camConfirmRules(facts, extra).usualMode;  // cam_confirm_rules.h says why
     if (extra.testAlert) {
       node->testSent = true;
       node->testFresh = extra.fresh;

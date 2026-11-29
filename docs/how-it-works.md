@@ -100,6 +100,8 @@ runs the same loop in one process, which is what the end-to-end tests drive. The
   uploads. Every API route is one line of the table in `CamWeb::routes()` (`cam_web_api.cpp`): its method, path,
   handler and who may call it, the login or, while it is open, the setup network. The login is checked there, once,
   before any handler runs, and the end-to-end test asks the PC build for the table and tries every route without it.
+- `camConfirmRules` (`cam_confirm_rules.h`): how a node's report is confirmed, in which form and which mode, so a node
+  back on older firmware, as when its update was undone, can still open and hear its confirmation.
 - `CamRestartRules` (`cam_restart_rules.h`): when the hub restarts itself (off Wi-Fi, short of memory, its memory
   cut into pieces too small to use for half an hour once no alert is on, stalled, a silent router, a wrong fixed address, the schedule) and whether a new firmware is kept. `src/main.cpp` tells it what
   the board sees once a pass and carries out what it decides, so the rules are unit tested apart from the board. The
