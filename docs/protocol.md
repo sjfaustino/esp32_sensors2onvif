@@ -89,8 +89,9 @@ A hub from before flag `32` refuses node info longer than it knows, so a node ad
 carries that flag. It sends its info at once after each alert, so the hub has that alert's time and sends; the hub takes
 them from the first info after an alert, so the same figures said again later count once.
 
-A node asked to blink (flag `16`) does so after what it had to send. Its next report carries the number from that
-confirmation, which tells the hub it got it, and the hub asks no more; a confirmation that was lost is asked again. A
+A node asked to blink (flag `16`) does so after its reports, then sends its info, which carries the number from that
+confirmation and tells the hub it got it, as a later report with it would; the hub then asks no more, and a
+confirmation that was lost is asked again. A
 node on the shared key has no such number, and is asked once. A node being placed (flag `8`) sends a report each wake
 and sleeps 2 seconds, while confirmations carry the flag, and for 10 minutes at most however long they do.
 

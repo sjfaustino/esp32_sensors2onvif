@@ -696,6 +696,12 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
     if (info.hasFresh ? !current : node.info.sendsFresh) return;
   }
   info.sendsFresh = node.info.sendsFresh || (node.paired && info.hasFresh);
+  // Asked to blink: the node sends its info straight after, with the number from the confirmation that asked.
+  if (node.findAsked && node.findSent && info.hasFresh && info.fresh && info.fresh == node.findFresh) {
+    node.findAsked = false;
+    node.found = true;
+    node.foundAt = millis_();
+  }
   CamNodeInfo old = node.info;
   if (info.responseMs == CAM_RESPONSE_UNKNOWN) {
     info.responseMs = old.responseMs;

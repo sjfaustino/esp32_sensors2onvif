@@ -393,6 +393,10 @@ def node_finding(s, node):
     row = node.row()
     check('and its row says when', row.get('finding') is False and 0 <= row.get('foundAgo', -1) <= 5, row)
     api('POST', f'/api/find-node?path={node.folder}', 'go=1')
+    node.confirmed()  # asks it to blink; the info it sends after blinking carries that confirmation's number
+    node.say(node.info(hw=hardware(0, 1, 2, 255, 255, 0) + node.fresh.to_bytes(4, 'little')))
+    check('the info after blinking shows it blinked, before its next report', node.row().get('finding') is False, node.row())
+    api('POST', f'/api/find-node?path={node.folder}', 'go=1')
     api('POST', f'/api/find-node?path={node.folder}', 'stop=1')
     check('an ask taken back is not sent', node.confirmed()[21] & 16 == 0 and node.row().get('finding') is False)
 
