@@ -625,8 +625,13 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
   if (filePut && kind == CAM_PATH_INVALID) return refuse(400, "invalid path");
   bool borrowsFrame = kind == CAM_PATH_FILE || kind == CAM_PATH_CLEAR || kind == CAM_PATH_PREVIEW;
   // Only pictures may be large, and they arrive in a buffer reserved at boot, so nothing here asks for a picture-sized block.
-  // A node's battery log, which a full backup puts back, is up to 8 KB; it comes seldom, so that much heap is spared.
-  bool batteryLog = filePut && target.size() > 12 && target.compare(target.size() - 12, 12, "/battery.txt") == 0;
+  // A node's battery and signal logs, which a full backup puts back, are up to 8 KB; they come seldom, so that much heap is
+  // spared.
+  auto endsWith = [&](const char* tail) {
+    size_t n = strlen(tail);
+    return target.size() > n && target.compare(target.size() - n, n, tail) == 0;
+  };
+  bool batteryLog = filePut && (endsWith("/battery.txt") || endsWith("/signal.txt"));
   size_t most = target == "/api/restore" ? 16384 : batteryLog ? 8192 : 2048;
   if (isApi && !borrowsFrame && contentLength > most) return refuse(413, "request is too large");
   if (borrowsFrame && !c.toFrameBuffer) {

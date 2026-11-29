@@ -78,6 +78,7 @@ void CamWeb::postNodeSettings(const ApiRequest& r) {
     std::string value = r.field(key);
     if (!value.empty()) text += std::string(key) + "=" + value + "\n";
   }
+  if (r.field("longRange") == "1") text += "lr=1\n";
   CamNodeSettings s;
   if (camClassifyPath(path) != CAM_PATH_NODE || !storage_.exists(path)) {
     c.out = jsonFail(404, "no such node");

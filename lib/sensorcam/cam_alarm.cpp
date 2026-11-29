@@ -497,6 +497,44 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
   }
   // After the confirmation is queued, as this may need memory, and an alert must not wait on it.
   if (!resend && present && r.battery != CAM_BATTERY_UNKNOWN) noteBattery(id, r.battery);
+  if (present && rssi != 0) noteSignalHour(id, rssi);
+}
+
+// Its signal over each hour, and at the first report of a later hour, the hour before goes to signal.txt in its folder.
+// Needs the clock. Anything that runs out of memory here only loses that hour.
+void CamAlarm::noteSignalHour(int id, int8_t rssi) {
+  time_t t = chip_->wallTime();
+  if (t < CAM_CLOCK_VALID_AFTER) return;
+  Node& node = table_.nodeOf(id);
+  int64_t hour = (int64_t)t / CAM_SIGNAL_HOUR_S * CAM_SIGNAL_HOUR_S;
+  if (hour != node.signalHour && node.signalCount) {
+    try {
+      std::string path = camMacText(node.mac) + "/signal.txt", text;
+      std::vector<CamSignalPoint> points;
+      if (!storage_.readFile(path, text, 8192) || !camParseSignalLog(text, points)) points.clear();
+      CamSignalPoint p;
+      p.t = node.signalHour;
+      p.average = (int8_t)(node.signalSum / node.signalCount);
+      p.weakest = node.signalWeakest;
+      camAddSignalPoint(points, p);
+      text = camSignalLogText(points);
+      storage_.writeFile(path, text.data(), text.size());
+    } catch (const std::bad_alloc&) {
+      failures_.note();
+    }
+    node.signalCount = 0;
+  }
+  if (hour != node.signalHour) {
+    node.signalHour = hour;
+    node.signalSum = 0;
+    node.signalCount = 0;
+    node.signalWeakest = 0;
+  }
+  if (node.signalCount < 0xFFFF) {
+    node.signalSum += rssi;
+    node.signalCount++;
+    if (!node.signalWeakest || rssi < node.signalWeakest) node.signalWeakest = rssi;
+  }
 }
 
 bool CamAlarm::setWalkTest(const uint8_t mac[6], uint32_t until) {
@@ -607,7 +645,8 @@ CamForNode CamAlarm::forNode(int id) const {
   e.hardware = node.settings.hwSet && node.info.hasHardware && !(node.info.hardware == node.settings.hw);
   e.place = placingLeftS(node) > 0;
   e.find = node.findAsked;
-  e.readsSends = true;
+  e.readsExtras = true;
+  e.longRange = node.settings.longRange;
   e.fresh = node.fresh;
   return e;
 }
@@ -707,6 +746,7 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
     info.responseMs = old.responseMs;
     info.sends = old.sends;
   }
+  if (!info.hasExtras) info.lost = old.lost;  // said only to a hub that reads it, and kept
   // The first info after an alert says how long that alert took to reach the hub, and in how many sends.
   uint32_t now = millis_();
   if (node.alertTimeDue && now - node.alertAt < CAM_ALERT_TIME_DUE_MS && info.responseMs != CAM_RESPONSE_UNKNOWN) {
@@ -724,6 +764,7 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
   if (f && f->pilot == camMacText(mac) && info.version == f->version && !f->pilotRan && t >= CAM_CLOCK_VALID_AFTER)
     images_.notePilotRan(info.chip, (uint32_t)t);
   if (info == old) return;
+  if (info.longRange != old.longRange) radio_->espNowLongRange(mac, info.longRange);  // it now sends so, and hears so
   camWriteNodeFile(storage_, camMacText(mac), CamNodeFile{node.settings, info});
   bool known = !old.version.empty();  // otherwise this is the first the hub hears, and its restarts are old news
   if (known && info.restarts != old.restarts && camRestartIsFault(info.restart)) {
@@ -732,6 +773,8 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
     if (node.faults < Node::FAULTS_KEPT) node.faults++;
     nodeEvent(id, CAM_EVENT_NODE_FAULT, true);
   }
+  // Alerts the node held when it lost power never reached the hub: what it saw went unrecorded, so it is sent.
+  if (known && info.lost > old.lost) nodeEvent(id, CAM_EVENT_NODE_ALERTS_LOST, true);
   // How an update the hub offered ended, so the history says what became of it. Only a failure is sent.
   if (known && f && info.version == f->version && old.version != f->version) {
     node.stoppedFor = 0;
@@ -833,6 +876,13 @@ void CamAlarm::rescan() {
     if (c.fresh[i]) outside_.sensorReset(i + 1);
   }
   outside_.sensorsRescanned(c.listChanged);  // a sensor or a name changed, so Home Assistant is told again
+  // Long Range: the radio hears it while any node is set to use it, and answers in it each node that says it sends it.
+  for (int n = 1; n <= CAM_MAX_SENSORS; n++) {
+    const Node& node = table_.nodeAt(n);
+    if (!node.used) continue;
+    if (node.settings.longRange) radio_->allowLongRange();
+    radio_->espNowLongRange(node.mac, node.info.longRange);
+  }
 }
 
 // The next number for a sealed message, which seals one message for good: used twice under a node's key, it would show

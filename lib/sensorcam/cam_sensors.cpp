@@ -52,7 +52,10 @@ CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* d, int len,
   info.hardware = i.hardware;
   info.hasFresh = i.hasFresh;
   info.fresh = i.fresh;
-  info.sends = i.hasSends ? i.sends : 0;
+  info.sends = i.hasExtras ? i.sends : 0;
+  info.hasExtras = i.hasExtras;
+  info.lost = i.lost;
+  info.longRange = i.longRange;
   out = info;
   return checkSignature(mac, d, len, key);
 }
@@ -83,6 +86,10 @@ bool camParseNodeInfo(const std::string& text, CamNodeInfo& out) {
       info.hasHardware = true;
     else if (key == "fresh" && value == "1")
       info.sendsFresh = true;
+    else if (key == "lost" && number && n <= 0xFFFF)
+      info.lost = (uint16_t)n;
+    else if (key == "lr" && value == "1")
+      info.longRange = true;
     else
       return false;
     return true;
@@ -95,7 +102,7 @@ std::string camNodeInfoText(const CamNodeInfo& i) {
   return "every=" + std::to_string(i.everyS) + "\nsaving=" + (i.saving ? "1" : "0") + "\nrestart=" + std::to_string(i.restart) +
          "\nrestarts=" + std::to_string(i.restarts) + "\nchip=" + std::to_string(i.chip) + "\nrefused=" + std::to_string(i.refused) +
          "\nsensor=" + i.sensor + "\nversion=" + i.version + "\n" + (i.hasHardware ? "hw=" + camHardwareText(i.hardware) + "\n" : "") +
-         (i.sendsFresh ? "fresh=1\n" : "");
+         (i.sendsFresh ? "fresh=1\n" : "") + (i.lost ? "lost=" + std::to_string(i.lost) + "\n" : "") + (i.longRange ? "lr=1\n" : "");
 }
 
 std::string camHardwareText(const S2oHardware& hw) {
@@ -339,6 +346,8 @@ bool camParseNodeSettings(const std::string& text, CamNodeSettings& out) {
       s.everyS = n;
     else if (key == "repeat" && n >= 1 && n <= CAM_MAX_REPEAT_S)
       s.repeatS = n;
+    else if (key == "lr" && n == 1)
+      s.longRange = true;
     else
       return false;
     return true;
@@ -350,7 +359,7 @@ bool camParseNodeSettings(const std::string& text, CamNodeSettings& out) {
 std::string camNodeSettingsText(const CamNodeSettings& s) {
   auto line = [](const char* key, uint32_t v) { return v ? std::string(key) + "=" + std::to_string(v) + "\n" : std::string(); };
   return line("late", s.lateS) + line("silent", s.silentS) + line("every", s.everyS) + line("repeat", s.repeatS) +
-         (s.hwSet ? "hw=" + camHardwareText(s.hw) + "\n" : std::string());
+         (s.hwSet ? "hw=" + camHardwareText(s.hw) + "\n" : std::string()) + (s.longRange ? "lr=1\n" : "");
 }
 
 bool camQuiet(const CamSensorSettings& s, int minute) {
@@ -395,6 +404,44 @@ bool camAddBatteryPoint(std::vector<CamBatteryPoint>& points, int64_t t, uint8_t
   points.push_back(p);
   if ((int)points.size() > CAM_BATTERY_POINTS) points.erase(points.begin(), points.end() - CAM_BATTERY_POINTS);
   return true;
+}
+
+bool camParseSignalLog(const std::string& text, std::vector<CamSignalPoint>& out) {
+  std::vector<CamSignalPoint> points;
+  for (size_t at = 0; at < text.size();) {
+    size_t end = text.find('\n', at);
+    if (end == std::string::npos) end = text.size();
+    std::string line = text.substr(at, end - at);
+    at = end + 1;
+    if (line.empty()) continue;
+    char* rest = nullptr;
+    CamSignalPoint p;
+    p.t = strtoll(line.c_str(), &rest, 10);
+    long average = rest && *rest == ' ' ? strtol(rest + 1, &rest, 10) : 1;
+    long weakest = rest && *rest == ' ' ? strtol(rest + 1, &rest, 10) : 1;
+    if (!rest || *rest || p.t <= 0 || average > 0 || average < -127 || weakest > 0 || weakest < -127) return false;
+    p.average = (int8_t)average;
+    p.weakest = (int8_t)weakest;
+    points.push_back(p);
+  }
+  out = points;
+  return true;
+}
+
+std::string camSignalLogText(const std::vector<CamSignalPoint>& points) {
+  std::string out;
+  for (const CamSignalPoint& p : points)
+    out += std::to_string((long long)p.t) + " " + std::to_string(p.average) + " " + std::to_string(p.weakest) + "\n";
+  return out;
+}
+
+void camAddSignalPoint(std::vector<CamSignalPoint>& points, const CamSignalPoint& p) {
+  if (!points.empty() && p.t <= points.back().t) points.clear();
+  points.push_back(p);
+  size_t old = 0;
+  while (old < points.size() && points[old].t <= p.t - 7 * 24 * CAM_SIGNAL_HOUR_S) old++;
+  if ((int)(points.size() - old) > CAM_SIGNAL_POINTS) old = points.size() - CAM_SIGNAL_POINTS;
+  points.erase(points.begin(), points.begin() + (long)old);
 }
 
 int camBatteryDaysLeft(const std::vector<CamBatteryPoint>& points) {

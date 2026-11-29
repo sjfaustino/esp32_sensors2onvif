@@ -61,7 +61,8 @@ std::string CamWeb::espNowJson() {
     j.num("responseMs", info.responseMs != CAM_RESPONSE_UNKNOWN, info.responseMs)
         .str("chip", info.chip != CAM_CHIP_UNKNOWN ? camChipName(info.chip) : std::string());
     j.num("daysLeft", node.daysLeft >= 0, node.daysLeft).flag("sealed", node.sealed);
-    j.num("faultsToday", alarm_.faultsToday(node)).num("sends", info.sends != 0, info.sends);
+    j.num("faultsToday", alarm_.faultsToday(node)).num("sends", info.sends != 0, info.sends).num("lost", info.lost);
+    j.flag("longRange", node.settings.longRange).flag("inLongRange", info.longRange);
     // Its slowest alert of the past week, of the last few, with the sends it needed.
     const Node::AlertTime* slow = nullptr;
     int resent = 0;

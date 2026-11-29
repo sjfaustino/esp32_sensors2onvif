@@ -77,7 +77,8 @@ class CamAlarm {
   // Why a firmware tried on a pilot node is held from the others, whatever its day says: "gone", "undone", "not-running",
   // "silent" or "not-heard" (since the hub started); nullptr when nothing holds it.
   const char* pilotTrouble(const CamNodeImage& f) const;
-  void refuseSignature(int id);  // a message from this sensor's node had the wrong signature
+  void refuseSignature(int id);              // a message from this sensor's node had the wrong signature
+  void noteSignalHour(int id, int8_t rssi);  // a report's signal, for the node's hour in signal.txt
   // A walk test on the node, until that time in seconds since 1970, or 0 to stop it. False for a node without a folder.
   bool setWalkTest(const uint8_t mac[6], uint32_t until);
   // Placing the node, for CAM_PLACE_MS, or no longer: it reports every 2 s, showing its signal. False likewise.

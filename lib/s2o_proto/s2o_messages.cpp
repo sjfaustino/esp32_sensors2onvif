@@ -92,7 +92,8 @@ void s2oConfirmationBody(const S2oReport& r, const S2oForNode& e, uint8_t d[S2O_
   put32(d + 11, e.everyS);
   put16(d + 15, e.repeatS);
   put32(d + 17, e.walkUntil);
-  d[21] = (uint8_t)((e.update ? 1 : 0) | (e.prove ? 2 : 0) | (e.hardware ? 4 : 0) | (e.place ? 8 : 0) | (e.find ? 16 : 0) | (e.readsSends ? 32 : 0));
+  d[21] = (uint8_t)((e.update ? 1 : 0) | (e.prove ? 2 : 0) | (e.hardware ? 4 : 0) | (e.place ? 8 : 0) | (e.find ? 16 : 0) | (e.readsExtras ? 32 : 0) |
+                    (e.longRange ? 64 : 0));
   put32(d + 22, e.fresh);
 }
 
@@ -108,7 +109,8 @@ bool s2oReadConfirmation(const uint8_t* d, int len, const S2oReport& r, S2oForNo
   e.hardware = (d[21] & 4) != 0;
   e.place = (d[21] & 8) != 0;
   e.find = (d[21] & 16) != 0;
-  e.readsSends = (d[21] & 32) != 0;
+  e.readsExtras = (d[21] & 32) != 0;
+  e.longRange = (d[21] & 64) != 0;
   e.fresh = get32(d + 22);
   return true;
 }
@@ -210,7 +212,7 @@ static int putText(uint8_t* out, const char* text) {
 int s2oInfoBody(const S2oInfo& info, uint8_t* out) {
   out[0] = S2O_INFO;
   put32(out + 1, info.everyS);
-  out[5] = info.saving ? 1 : 0;
+  out[5] = (uint8_t)((info.saving ? 1 : 0) | (info.longRange ? 2 : 0));
   out[6] = info.restart;
   put16(out + 7, info.restarts);
   put16(out + 9, info.responseMs);
@@ -223,16 +225,21 @@ int s2oInfoBody(const S2oInfo& info, uint8_t* out) {
   if (info.hasHardware && info.hasFresh) {
     put32(out + len, info.fresh);
     len += 4;
-    if (info.hasSends) out[len++] = info.sends;
+    if (info.hasExtras) {
+      out[len++] = info.sends;
+      put16(out + len, info.lost);
+      len += 2;
+    }
   }
   return len;
 }
 
 bool s2oReadInfo(const uint8_t* d, int len, S2oInfo& out) {
-  if (len < S2O_INFO_HEAD + 2 || d[0] != S2O_INFO || d[5] > 1 || d[6] >= S2O_RESTART_KINDS) return false;
+  if (len < S2O_INFO_HEAD + 2 || d[0] != S2O_INFO || d[5] > 3 || d[6] >= S2O_RESTART_KINDS) return false;
   S2oInfo info;
   info.everyS = get32(d + 1);
-  info.saving = d[5] == 1;
+  info.saving = (d[5] & 1) != 0;
+  info.longRange = (d[5] & 2) != 0;
   info.restart = d[6];
   info.restarts = get16(d + 7);
   info.responseMs = get16(d + 9);
@@ -249,20 +256,23 @@ bool s2oReadInfo(const uint8_t* d, int len, S2oInfo& out) {
     text[d[at]] = 0;
     at += 1 + d[at];
   }
-  // A node that says its hardware, and perhaps the hub's number after it, and then its sends; one from before says
-  // nothing more.
-  if (at + S2O_HARDWARE_FIELDS == len || at + S2O_HARDWARE_FIELDS + 4 == len || at + S2O_HARDWARE_FIELDS + 5 == len) {
+  // A node that says its hardware, perhaps the hub's number after it, and then its extras, after which anything more is
+  // from later firmware and ignored; one from before says nothing more.
+  int rest = len - at - S2O_HARDWARE_FIELDS;
+  if (rest == 0 || rest == 4 || rest >= 4 + S2O_INFO_EXTRAS) {
     if (!getHardware(d + at, info.hardware)) return false;
     info.hasHardware = true;
     at += S2O_HARDWARE_FIELDS;
-    if (at + 4 <= len) {
+    if (rest >= 4) {
       info.hasFresh = true;
       info.fresh = get32(d + at);
       at += 4;
     }
-    if (at + 1 == len) {
-      info.hasSends = true;
-      info.sends = d[at++];
+    if (rest >= 4 + S2O_INFO_EXTRAS) {
+      info.hasExtras = true;
+      info.sends = d[at];
+      info.lost = get16(d + at + 1);
+      at = len;
     }
   }
   if (at != len) return false;

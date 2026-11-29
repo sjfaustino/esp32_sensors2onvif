@@ -171,6 +171,70 @@
     box.replaceChildren(svg);
   }
 
+  // Its signal from signal.txt, an hour at a time over the last week: the average, and the weakest below it, against
+  // the lines the node's light shows as strong and weak.
+  async function drawSignal(node, box) {
+    let points = [];
+    try {
+      const r = await fetch("/api/file?path=" + node + "/signal.txt");
+      if (r.ok)
+        points = (await r.text())
+          .split("\n")
+          .map((l) => l.split(" ").map(Number))
+          .filter((p) => p.length == 3 && p[0] > 0 && p[1] < 0);
+    } catch (e) {}
+    if (points.length < 2) {
+      box.replaceChildren(
+        el("p", { className: "note", textContent: tr("Not enough hours yet: the hub keeps each hour's signal.") }),
+      );
+      return;
+    }
+    const W = 320,
+      H = 90,
+      LOW = -100,
+      HIGH = -40,
+      t0 = points[0][0],
+      t1 = points[points.length - 1][0],
+      x = (t) => 40 + ((t - t0) / Math.max(1, t1 - t0)) * (W - 50),
+      y = (d) => 10 + ((HIGH - Math.max(LOW, Math.min(HIGH, d))) / (HIGH - LOW)) * (H - 25);
+    const ns = "http://www.w3.org/2000/svg",
+      svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("class", "chart");
+    const add = (tag, attrs, text) => {
+      const e = document.createElementNS(ns, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text) e.textContent = text;
+      svg.append(e);
+    };
+    for (const d of [-67, -80]) {
+      add("line", { x1: 40, x2: W - 10, y1: y(d), y2: y(d), class: "grid" });
+      add("text", { x: 2, y: y(d) + 4 }, d + " dBm");
+    }
+    // A gap of more than two hours is a break in the line: the node was silent, or the hub off.
+    let runs = [[]];
+    points.forEach((p, i) => {
+      if (i && p[0] - points[i - 1][0] > 7200) runs.push([]);
+      runs[runs.length - 1].push(p);
+    });
+    for (const run of runs) {
+      add("polyline", { points: run.map((p) => x(p[0]) + "," + y(p[2])).join(" "), class: "line faint" });
+      add("polyline", { points: run.map((p) => x(p[0]) + "," + y(p[1])).join(" "), class: "line" });
+    }
+    const day = (t) => new Date(t * 1000).toLocaleDateString([], { day: "numeric", month: "short" });
+    add("text", { x: 40, y: H - 2 }, day(t0));
+    add("text", { x: W - 10, y: H - 2, "text-anchor": "end" }, day(t1));
+    box.replaceChildren(
+      svg,
+      el("p", {
+        className: "note",
+        textContent: tr(
+          "Each hour's average, and its weakest, fainter, below. Above -67 dBm is strong; below -80 is weak, and alerts may be missed.",
+        ),
+      }),
+    );
+  }
+
   async function refresh(key, full) {
     try {
       const [esp, events] = await Promise.all([call("GET", "/api/espnow"), call("GET", "/api/events")]);
@@ -241,7 +305,7 @@
     }
   };
 
-  window.sensorCharts = { drawWeek, drawBattery }; // a node's page draws them too; window.hub comes later, from index.js
+  window.sensorCharts = { drawWeek, drawBattery, drawSignal }; // a node's page draws them too; window.hub comes later, from index.js
   (window.viewHooks = window.viewHooks || []).push((view, arg) => {
     clearInterval(timer);
     if (view != "sensor") return;

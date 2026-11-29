@@ -105,6 +105,12 @@
       ),
       tr("Check that the firmware on the Nodes and pairing page is for this node's board."),
     ],
+    27: [
+      tr(
+        "The node lost power while it held alerts the hub had not confirmed, so something it saw never reached the hub, nor the NVR.",
+      ),
+      tr("Check its battery and wiring: a weak battery or a loose wire is the usual cause."),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)
@@ -215,7 +221,7 @@
   }
   // Filtered here, from the list the hub sends, so the hub builds nothing more for it.
   const ALERT_KINDS = [0, 3, 5, 10, 13, 15],
-    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26];
+    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27];
   // Each event's label in the colour of what it is: red an alert, amber a problem, green the NVR back, the arm modes in
   // their own colours, grey the rest.
   function kindChip(e, what) {

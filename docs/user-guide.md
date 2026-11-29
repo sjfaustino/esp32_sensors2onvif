@@ -320,7 +320,7 @@ internet, such as Telegram, Pushover or ntfy.sh itself, need https, which the hu
 a server on your network, such as Home Assistant or a self-hosted ntfy that forwards to ntfy.sh. Events are `alert`, `delayed alert`, `went silent`, `low battery`, `weak signal`,
 `node restarted by a fault`, `battery running out`, `possible jamming`, `firing often`, `alert not delivered`, `delayed alert not delivered`, `NVR not listening`,
 `NVR listening again`, `hub started`, `network lost`, `on backup network`, `back on main network`, `time refused`, `waiting alerts cleared`,
-`node update stopped`, `node update undone`, `armed`, `disarmed` and `test`.
+`node update stopped`, `node update undone`, `node lost alerts`, `armed`, `disarmed` and `test`.
 The hub's own events have `"sensor":"hub"` and an empty name, and give the reason a hub started as `"detail"`. An alert not delivered is sent
 whenever alerts or node problems are; the hub's own events are sent with node problems.
 **Daily check at** sends one message a day at that local time, as event `daily check` from `"sensor":"hub"`: how many
@@ -439,7 +439,8 @@ conditions:
       {{ trigger.to_state.attributes.event_type in ['went silent', 'low battery', 'weak signal',
          'node restarted by a fault', 'battery running out', 'possible jamming', 'firing often',
          'alert not delivered', 'delayed alert not delivered', 'NVR not listening', 'time refused',
-         'waiting alerts cleared', 'on backup network', 'node update stopped', 'node update undone'] }}
+         'waiting alerts cleared', 'on backup network', 'node update stopped', 'node update undone',
+         'node lost alerts'] }}
 actions:
   - action: notify.mobile_app_phone
     data:
@@ -621,7 +622,12 @@ too weak for the radio, and comes well before the battery's reading looks low. I
 to reach the hub, from the node waking, and how many sends it needed, with the slowest of the past week; an alert that
 needed sending again was close to being missed, and the page says to move the node or the hub. A node from v0.6.0 on
 says the sends; the hub keeps the times in memory, so a restart of the hub starts them again. Its **Battery** says when
-to replace it by, once it has under two months left.
+to replace it by, once it has under two months left. Its **Lost alerts** count the alerts it held, not yet confirmed by
+the hub, when it lost power, since it was set up: what it saw then never reached the hub or the NVR. The hub logs and
+sends **node lost alerts** each time that goes up; a weak battery or a loose wire is the usual cause. **Signal over the
+week** draws each hour's average signal and its weakest, from `signal.txt` in the node's folder: a signal that drops at
+some hours, as when a car is parked in the way, shows there. Its **Radio** says whether it sends in the usual mode or
+Long Range.
 
 **Place it**, on the node's page, is for finding where to mount it: hold it there, and for 5 minutes it reports every 2
 seconds, and the page shows its signal in large type, as its light does with 3, 2 or 1 flashes for strong, fair or weak.
@@ -666,6 +672,13 @@ approving a node offers to choose them at once. Saving the same values as the no
 with its own settings. Each sensor shows its own needs as it is chosen: the HC-SR501's 4.5 V and its minute to settle,
 the LD2410's mains power, and the RCWL-0516's 10 cm from the antenna.
 
+**Long Range**, under a node's Node settings on the Sensors page, is for a node too far for the usual mode, such as at
+a gate or a shed: the node then sends, and is answered, in ESP-NOW's Long Range mode, which reaches further at a quarter
+of the speed, so an update takes about four times as long. It changes at the node's next report, and the node falls
+back to the usual mode for a message the hub does not answer. Turning it on for the first node drops the hub's Wi-Fi for
+a moment, as its radio changes modes; it then stays able to hear Long Range until it restarts with no node set to it.
+Walk the place with **Place it** in each mode to see what it gains there. Needs the node's firmware from v0.6.0 on.
+
 **Walk test**, under each node's Node settings on the Sensors page, makes that node blink its LED after each alert the hub
 confirms, for 10 minutes, by its signal: 3 blinks strong, 2 fair, 1 weak. It needs the hub's clock set. The node learns
 of it with the confirmation of its next alert, so the first blink comes with the first alert.
@@ -702,6 +715,7 @@ AA-BB-CC-DD-EE-01/                 one folder per sensor node, named after its M
 AA-BB-CC-DD-EE-01/node.txt         the node's past-event, silent, report and repeat times and hardware, set on the Sensors
                                    page, and what it last said of itself, each line after "said."
 AA-BB-CC-DD-EE-01/battery.txt      its battery readings, for the forecast
+AA-BB-CC-DD-EE-01/signal.txt       its signal, each hour's average and weakest, over the last week
 AA-BB-CC-DD-EE-01/checked.txt      when its first hour's checks all passed, kept for the node's page
 AA-BB-CC-DD-EE-01/1/               one subfolder per sensor on that node
 AA-BB-CC-DD-EE-01/1/active.h264    one file per state

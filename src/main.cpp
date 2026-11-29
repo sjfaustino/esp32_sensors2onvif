@@ -176,6 +176,8 @@ class HubRadio : public CamRadio {
   int wifiChannel() override { return (int)WiFi.channel(); }
   bool hasEspNow() override { return true; }
   void espNowSend(const uint8_t mac[6], const uint8_t* data, int len) override { sendToNode(mac, data, len); }
+  void allowLongRange() override { ::allowLongRange(); }
+  void espNowLongRange(const uint8_t mac[6], bool on) override { nodeLongRange(mac, on); }
   bool hasRadioTest() override { return true; }
   bool radioTest(bool start, CamJson& j) override { return ::radioTest(start, j); }
 };

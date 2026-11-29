@@ -126,6 +126,7 @@ struct CamNodeSettings {
   uint32_t repeatS = 0;  // the same
   bool hwSet = false;    // hardware settings made on the hub
   S2oHardware hw;
+  bool longRange = false;  // the node sends in ESP-NOW's Long Range mode, and is answered in it, for a node too far for the usual
 };
 const uint32_t CAM_MAX_LATE_S = 86400;
 const uint32_t CAM_MIN_EVERY_S = 60, CAM_MAX_EVERY_S = 86400;
@@ -175,11 +176,14 @@ struct CamNodeInfo {
   uint32_t fresh = 0;
   bool sendsFresh = false;  // kept: once a node has sent the number, info without it is a recording
   uint8_t sends = 0;        // how many sends its last alert took, 0 unknown; not kept, as it changes with every alert
+  bool hasExtras = false;   // it said its extras, which a hub from before refused: sends and lost; not kept
+  uint16_t lost = 0;        // alerts it held unconfirmed when it lost power, since it was set up; kept
+  bool longRange = false;   // it sends in ESP-NOW's Long Range mode, as asked; kept
   // Everything node.txt keeps of it.
   bool operator==(const CamNodeInfo& o) const {
     return everyS == o.everyS && saving == o.saving && restart == o.restart && restarts == o.restarts && chip == o.chip && refused == o.refused &&
            sensor == o.sensor && version == o.version && hasHardware == o.hasHardware && (!hasHardware || hardware == o.hardware) &&
-           sendsFresh == o.sendsFresh;
+           sendsFresh == o.sendsFresh && lost == o.lost && longRange == o.longRange;
   }
 };
 CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamNodeInfo& out);
@@ -242,6 +246,21 @@ bool camAddBatteryPoint(std::vector<CamBatteryPoint>& points, int64_t t, uint8_t
 // Days until the battery is empty, from a straight line through the readings of the last 30 days: -1 while that cannot
 // be told, as with fewer than 4 readings, or over less than 3 days, or a battery that has not fallen by 3 points.
 int camBatteryDaysLeft(const std::vector<CamBatteryPoint>& points);
+
+// A node's signal, an hour at a time, kept as signal.txt in its folder as "SECONDS AVERAGE WEAKEST" lines: the hour's
+// start since 1970 UTC, then its reports' average and weakest signal in dBm. A week of them, so a signal that drops at
+// some hours, as when a car is parked in the way, shows.
+struct CamSignalPoint {
+  int64_t t = 0;
+  int8_t average = 0, weakest = 0;
+};
+const int CAM_SIGNAL_POINTS = 7 * 24;
+const int64_t CAM_SIGNAL_HOUR_S = 3600;
+bool camParseSignalLog(const std::string& text, std::vector<CamSignalPoint>& out);
+std::string camSignalLogText(const std::vector<CamSignalPoint>& points);
+// Adds an hour, and lets go of hours more than a week before it, or beyond CAM_SIGNAL_POINTS. One at the same time or
+// earlier than the last, as after the clock was set back, starts the log again.
+void camAddSignalPoint(std::vector<CamSignalPoint>& points, const CamSignalPoint& p);
 
 // Direction of the nearest target, which is the one shown in the picture.
 uint8_t reportDirection(const SensorReport& r);

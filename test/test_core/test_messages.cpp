@@ -325,43 +325,52 @@ static void parsers_survive_any_input() {
 }
 
 // A node's hardware: in its info and in the hub's answer, the confirmation's flag for it, and the pins each chip allows.
-// Placing a node, finding it, and the hub saying it reads how many sends an alert took: flags 8, 16 and 32, each read
-// back alone; and the sends after the hub's number in the info, which a reader from before would refuse, read back.
-static void placing_finding_and_sends_travel() {
+// Placing a node, finding it, the hub saying it reads the info's extras, and Long Range: flags 8, 16, 32 and 64, each
+// read back alone. The extras after the hub's number in the info, which a reader from before would refuse, read back,
+// with anything after them from later firmware ignored; and the info's Long Range flag.
+static void placing_finding_extras_and_long_range_travel() {
   S2oReport r;
   r.counter = 7;
-  bool S2oForNode::* flags[] = {&S2oForNode::place, &S2oForNode::find, &S2oForNode::readsSends};
-  const uint8_t bits[] = {8, 16, 32};
-  for (int i = 0; i < 3; i++) {
+  bool S2oForNode::* flags[] = {&S2oForNode::place, &S2oForNode::find, &S2oForNode::readsExtras, &S2oForNode::longRange};
+  const uint8_t bits[] = {8, 16, 32, 64};
+  for (int i = 0; i < 4; i++) {
     S2oForNode e, got;
     e.*flags[i] = true;
     uint8_t conf[S2O_CONFIRMATION_BODY];
     s2oConfirmationBody(r, e, conf);
     TEST_ASSERT_EQUAL_UINT8(bits[i], conf[21]);
     TEST_ASSERT_TRUE(s2oReadConfirmation(conf, sizeof(conf), r, got));
-    TEST_ASSERT_TRUE(got.place == (i == 0) && got.find == (i == 1) && got.readsSends == (i == 2));
+    for (int j = 0; j < 4; j++) TEST_ASSERT_TRUE(got.*flags[j] == (i == j));
     TEST_ASSERT_FALSE(got.update || got.prove || got.hardware);
   }
   S2oInfo info;
   s2oSetText(info.version, "v0.6.0");
   info.hasHardware = info.hasFresh = true;
   info.fresh = 0x01020304u;
-  uint8_t body[S2O_INFO_MAX];
+  uint8_t body[S2O_INFO_MAX + 4];
   int before = s2oInfoBody(info, body);
-  info.hasSends = true;
+  info.hasExtras = true;
   info.sends = 3;
+  info.lost = 0x0102;
   int with = s2oInfoBody(info, body);
-  TEST_ASSERT_EQUAL(before + 1, with);
-  TEST_ASSERT_EQUAL_UINT8(3, body[with - 1]);
+  TEST_ASSERT_EQUAL(before + S2O_INFO_EXTRAS, with);
+  TEST_ASSERT_EQUAL_MEMORY("\x03\x02\x01", body + before, 3);
   TEST_ASSERT_TRUE(with <= S2O_INFO_MAX - S2O_SIG_LEN);
   S2oInfo read;
   TEST_ASSERT_TRUE(s2oReadInfo(body, with, read));
-  TEST_ASSERT_TRUE(read.hasSends && read.sends == 3 && read.hasFresh && read.fresh == 0x01020304u);
+  TEST_ASSERT_TRUE(read.hasExtras && read.sends == 3 && read.lost == 0x0102 && read.hasFresh && read.fresh == 0x01020304u);
   TEST_ASSERT_TRUE(s2oReadInfo(body, before, read));
-  TEST_ASSERT_FALSE(read.hasSends);
-  TEST_ASSERT_FALSE(s2oReadInfo(body, with + 1, read));  // nothing more is known after it
-  info.hasFresh = false;                                 // only after the number
+  TEST_ASSERT_FALSE(read.hasExtras);
+  TEST_ASSERT_FALSE(s2oReadInfo(body, with - 1, read));  // extras cut short
+  body[with] = 0x55;                                     // a later field: ignored
+  TEST_ASSERT_TRUE(s2oReadInfo(body, with + 1, read));
+  TEST_ASSERT_TRUE(read.hasExtras && read.lost == 0x0102);
+  info.hasFresh = false;  // only after the number
   TEST_ASSERT_EQUAL(before - 4, s2oInfoBody(info, body));
+  info.longRange = info.saving = true;
+  s2oInfoBody(info, body);
+  TEST_ASSERT_EQUAL_UINT8(3, body[5]);
+  TEST_ASSERT_TRUE(s2oReadInfo(body, before - 4, read) && read.longRange && read.saving);
 }
 
 static void a_nodes_hardware_travels_and_is_checked() {
@@ -484,7 +493,7 @@ void runMessagesTests() {
   RUN_TEST(a_nodes_hardware_travels_and_is_checked);
   RUN_TEST(parsers_survive_any_input);
   RUN_TEST(confirmation_is_signed_for_that_sensor);
-  RUN_TEST(placing_finding_and_sends_travel);
+  RUN_TEST(placing_finding_extras_and_long_range_travel);
   RUN_TEST(sealed_messages_hide_what_they_say);
   RUN_TEST(firmware_goes_in_signed_parts);
   RUN_TEST(parses_report_with_no_targets);

@@ -253,6 +253,25 @@
               : tr("Yes")
             : tr("No: it uses the shared ESP-NOW key"),
         ],
+        [
+          tr("Lost alerts"),
+          first.lost
+            ? tr(
+                "{n} since it was set up: it lost power holding alerts the hub never got. A weak battery or a loose wire is the usual cause.",
+                { n: first.lost },
+              )
+            : tr("None"),
+        ],
+        [
+          tr("Radio"),
+          first.inLongRange
+            ? first.longRange
+              ? tr("Long Range, as set under its Node settings")
+              : tr("Long Range, until its next report, when it goes back to the usual mode")
+            : first.longRange
+              ? tr("Set to Long Range: it changes at its next report")
+              : tr("The usual mode"),
+        ],
         [tr("Last heard"), heardAgo(first.ago)],
         [tr("Signal"), signal(first.rssi) + (first.weak ? tr(", weak on average") : "")],
         [
@@ -320,6 +339,7 @@
       if (full && drawn != mac) {
         drawn = mac;
         window.sensorCharts.drawBattery(mac, $("ndBattery"));
+        window.sensorCharts.drawSignal(mac, $("ndSignal"));
         for (const s of node.sensors) // one at a time: the hub sends one history download at a time
           await window.sensorCharts.drawWeek(mac + "/" + s.input, $("ndWeek" + s.input), () => shown == mac);
       }

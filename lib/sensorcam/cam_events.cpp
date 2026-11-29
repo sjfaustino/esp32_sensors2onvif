@@ -45,6 +45,7 @@ const char* camEventName(uint8_t kind, bool active, bool delayed) {
     case CAM_EVENT_NODE_UPDATED: return "node updated";
     case CAM_EVENT_NODE_UPDATE_STOPPED: return "node update stopped";
     case CAM_EVENT_NODE_UPDATE_UNDONE: return "node update undone";
+    case CAM_EVENT_NODE_ALERTS_LOST: return "node lost alerts";
     default: return !active ? "clear" : delayed ? "delayed alert" : "alert";
   }
 }
@@ -116,6 +117,11 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
           "{0}: the node's firmware update was undone, as the new firmware did not start or could not reach the hub. The node runs the firmware it "
           "had, "
           "and is not offered that update again",
+          {who});
+    case CAM_EVENT_NODE_ALERTS_LOST:
+      return camText(
+          "{0}: the node lost power holding alerts the hub never got, so something it saw was not recorded. A weak battery or a loose wire is "
+          "the usual cause; see the node's page",
           {who});
     case CAM_EVENT_JAMMING:
       return camText(

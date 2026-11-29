@@ -643,6 +643,7 @@ function nodePanel(s) {
     className: "mid",
   });
   const repeat = el("input", { type: "number", min: 1, max: 60, value: s.repeat || "", className: "tiny" });
+  const longRange = el("input", { type: "checkbox", checked: !!s.longRange });
   const seconds = (input) => (input.value ? String(Math.round(input.value * 60)) : "");
   const walk = el("span", {
     textContent: s.walkLeft ? " " + tr("Running, {n} min left.", { n: Math.ceil(s.walkLeft / 60) }) : "",
@@ -651,7 +652,8 @@ function nodePanel(s) {
     "details",
     null,
     el("summary", {
-      textContent: tr("Node settings") + (s.late || s.silent || s.reportEvery || s.repeat ? tr(" (changed)") : ""),
+      textContent:
+        tr("Node settings") + (s.late || s.silent || s.reportEvery || s.repeat || s.longRange ? tr(" (changed)") : ""),
     }),
     el(
       "p",
@@ -684,6 +686,15 @@ function nodePanel(s) {
         { every, repeat },
       ),
     ),
+    el(
+      "label",
+      { className: "check" },
+      longRange,
+      " " +
+        tr(
+          "Long Range: the node sends, and is answered, in ESP-NOW's Long Range mode, which reaches further at a quarter of the speed, for a node too far for the usual one. It changes at its next report, and falls back to the usual mode for a message the hub does not answer. Turning it on for the first node drops the hub's Wi-Fi for a moment.",
+        ),
+    ),
     el("button", {
       textContent: tr("Save node settings"),
       onclick: () =>
@@ -699,7 +710,9 @@ function nodePanel(s) {
                 "&every=" +
                 seconds(every) +
                 "&repeat=" +
-                repeat.value,
+                repeat.value +
+                "&longRange=" +
+                (longRange.checked ? "1" : "0"),
             ),
           tr("Saved the node settings"),
         ),

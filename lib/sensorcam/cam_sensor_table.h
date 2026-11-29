@@ -79,6 +79,11 @@ class CamSensorTable {
     uint8_t alertTimeCount = 0;
     bool alertTimeDue = false;  // an alert came, and the info after it says how long it took
     uint32_t alertAt = 0;
+    // Its signal this hour, by the hub's clock, which goes to signal.txt once a report comes in a later hour.
+    int64_t signalHour = 0;
+    int32_t signalSum = 0;
+    uint16_t signalCount = 0;
+    int8_t signalWeakest = 0;
 
     // The numbers the hub last gave it for its next report, the newest and the one before. A paired node's report that
     // carries neither may be one recorded earlier and played back: it still counts as an alert, but not as the node

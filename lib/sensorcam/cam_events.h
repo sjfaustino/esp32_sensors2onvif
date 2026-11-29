@@ -41,6 +41,7 @@ enum CamEventKind : uint8_t {
   CAM_EVENT_NODE_UPDATED = 24,         // a node runs the firmware the hub offered it now
   CAM_EVENT_NODE_UPDATE_STOPPED = 25,  // a node stopped fetching an update before the end; logged once for each firmware
   CAM_EVENT_NODE_UPDATE_UNDONE = 26,   // a node went back to the firmware it had, as the update did not start or reach the hub
+  CAM_EVENT_NODE_ALERTS_LOST = 27,     // a node lost power holding alerts the hub never got; its page says how many
   CAM_EVENT_KIND_COUNT                 // not a kind: one more than the last, so code can go through them all
 };
 // The one name for each event, used by the history, the CSV file, the web page and the webhook.

@@ -410,7 +410,7 @@ def node_alert_times(s, node):
     hw = hardware(0, 1, 2, 255, 255, 0)
 
     def info_after(ms, sends):
-        return node.info(response=ms, hw=hw + node.fresh.to_bytes(4, 'little') + bytes([sends]))
+        return node.info(response=ms, hw=hw + node.fresh.to_bytes(4, 'little') + bytes([sends, 0, 0]))  # the extras: sends, lost
     node.confirmed()  # an alert
     node.say(info_after(2400, 3))
     row = node.row()
@@ -423,6 +423,46 @@ def node_alert_times(s, node):
     node.say(info_after(300, 1))
     row = node.row()
     check('a quicker one after it leaves the slowest as it was', (row.get('responseMs'), row.get('slowestMs'), row.get('alertsResent')) == (300, 2400, 1), row)
+
+
+@case(pc=True)
+@with_node
+def node_lost_alerts_and_long_range(s, node):
+    """Alerts a node lost when its power went, from its info's extras, shown and sent once each time they go up; and Long
+    Range, set under its Node settings, which the hub's radio then hears, and in which it answers the node once the node
+    says it sends so."""
+    node.confirmed()
+    hw = hardware(0, 1, 2, 255, 255, 0)
+
+    def info(lost, long_range=False):
+        extras = bytes([1]) + lost.to_bytes(2, 'little')
+        return node.info(saving=2 if long_range else 0, hw=hw + node.fresh.to_bytes(4, 'little') + extras)
+
+    def logged():
+        return sum(e['event'] == 'node lost alerts' and e['sensor'] == f'{node.folder}/1' for e in event_list())
+    node.say(info(0))
+    check('a node that lost nothing says so', node.row().get('lost') == 0 and logged() == 0, node.row())
+    node.say(info(2))
+    check('alerts it lost are shown', node.row().get('lost') == 2, node.row())
+    check('and logged', logged() == 1, event_list()[:2])
+    node.say(info(2))
+    check('the same count again is not logged again', logged() == 1)
+    node.say(node.info(hw=hw + node.fresh.to_bytes(4, 'little')))  # without the extras
+    check('info without the extras keeps the count', node.row().get('lost') == 2, node.row())
+    check('its signal log may be read, once there is one', api('GET', f'/api/file?path={node.folder}/signal.txt')[0] == 404)
+
+    check('a node is set to Long Range under its Node settings', api('POST', f'/api/node-settings?path={node.folder}', 'longRange=1')[0] == 200)
+    check('which the Sensors page shows', node.tree().get('longRange') is True, node.tree())
+    check("the hub's radio then hears Long Range", control('long-range').startswith('allowed'), control('long-range'))
+    check('and the confirmation asks the node to send in it', node.confirmed()[21] & 64 == 64)
+    check('the node is not answered in it before it says it sends so', node.folder not in control('long-range'))
+    node.say(info(2, long_range=True))
+    check('once it says so, it is answered in Long Range', node.folder in control('long-range'), control('long-range'))
+    check('and its row says so', node.row().get('inLongRange') is True, node.row())
+    api('POST', f'/api/node-settings?path={node.folder}', 'longRange=0')
+    check('turned off, the confirmation no longer asks for it', node.confirmed()[21] & 64 == 0 and node.tree().get('longRange') is False)
+    node.say(info(2))
+    check('and once the node says it is back, it is answered as before', node.folder not in control('long-range'), control('long-range'))
 
 
 def node_firmware_image():

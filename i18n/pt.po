@@ -4423,3 +4423,53 @@ msgstr "{n} a reiniciar por falha"
 
 msgid "{n} s left."
 msgstr "Faltam {n} s."
+
+msgid "Signal over the week"
+msgstr "Sinal ao longo da semana"
+
+msgid "Check its battery and wiring: a weak battery or a loose wire is the usual cause."
+msgstr "Verifique a bateria e a ligação: uma bateria fraca ou um fio solto são a causa habitual."
+
+msgid "Each hour's average, and its weakest, fainter, below. Above -67 dBm is strong; below -80 is weak, and alerts may be missed."
+msgstr "A média de cada hora e, mais clara, por baixo, a mais fraca. Acima de -67 dBm é forte; abaixo de -80 é fraco, e podem perder-se alertas."
+
+msgid "Long Range, as set under its Node settings"
+msgstr "Longo alcance, como definido nas Definições do nó"
+
+msgid "Long Range, until its next report, when it goes back to the usual mode"
+msgstr "Longo alcance, até ao próximo relatório, em que volta ao modo habitual"
+
+msgid "Long Range: the node sends, and is answered, in ESP-NOW's Long Range mode, which reaches further at a quarter of the speed, for a node too far for the usual one. It changes at its next report, and falls back to the usual mode for a message the hub does not answer. Turning it on for the first node drops the hub's Wi-Fi for a moment."
+msgstr "Longo alcance: o nó envia, e recebe resposta, no modo Long Range do ESP-NOW, que chega mais longe a um quarto da velocidade, para um nó demasiado longe para o modo habitual. Muda no próximo relatório, e volta ao modo habitual para uma mensagem a que o hub não responda. Ligá-lo para o primeiro nó corta o Wi-Fi do hub por um momento."
+
+msgid "Lost alerts"
+msgstr "Alertas perdidos"
+
+msgid "Not enough hours yet: the hub keeps each hour's signal."
+msgstr "Ainda não há horas suficientes: o hub guarda o sinal de cada hora."
+
+msgid "Radio"
+msgstr "Rádio"
+
+msgid "Set to Long Range: it changes at its next report"
+msgstr "Definido para longo alcance: muda no próximo relatório"
+
+msgid "The node lost power while it held alerts the hub had not confirmed, so something it saw never reached the hub, nor the NVR."
+msgstr "O nó perdeu a alimentação quando tinha alertas que o hub ainda não confirmara, por isso algo que viu nunca chegou ao hub, nem ao NVR."
+
+msgid "The usual mode"
+msgstr "O modo habitual"
+
+msgid "{n} since it was set up: it lost power holding alerts the hub never got. A weak battery or a loose wire is the usual cause."
+msgstr "{n} desde que foi configurado: perdeu a alimentação com alertas que o hub nunca recebeu. Uma bateria fraca ou um fio solto são a causa habitual."
+
+msgid "node lost alerts"
+msgstr "nó perdeu alertas"
+
+msgctxt "message"
+msgid "node lost alerts"
+msgstr "nó perdeu alertas"
+
+msgctxt "message"
+msgid "{0}: the node lost power holding alerts the hub never got, so something it saw was not recorded. A weak battery or a loose wire is the usual cause; see the node's page"
+msgstr "{0}: o nó perdeu a alimentação com alertas que o hub nunca recebeu, por isso algo que viu não foi gravado. Uma bateria fraca ou um fio solto são a causa habitual; veja a página do nó"

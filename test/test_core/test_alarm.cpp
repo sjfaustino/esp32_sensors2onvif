@@ -58,11 +58,24 @@ std::string emptyFolder(const char* name) {
 }
 
 // An alarm with its own folder, made for the test and emptied first. Sensors are added before start(), as folders.
+// Records what the alarm asks of the radio for Long Range.
+struct Radio : CamRadio {
+  bool allowed = false;
+  std::string longRange;  // the nodes answered in it, each as its folder and a space
+  void allowLongRange() override { allowed = true; }
+  void espNowLongRange(const uint8_t mac[6], bool on) override {
+    std::string m = camMacText(mac) + " ";
+    size_t at = longRange.find(m);
+    if (on && at == std::string::npos) longRange += m;
+    if (!on && at != std::string::npos) longRange.erase(at, m.size());
+  }
+};
+
 struct Rig {
   uint32_t now = 1000;
   CamConfig cfg;
   Chip chip;
-  CamRadio radio;
+  Radio radio;
   Store store;
   Outside outside;
   CamStorage storage;
@@ -297,6 +310,67 @@ static void how_a_node_update_ended_is_logged() {
   TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATE_UNDONE));
   TEST_ASSERT_EQUAL(1, r.outside.sent(CAM_EVENT_NODE_UPDATE_UNDONE));
   TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATED));  // going back is not an update
+}
+
+// A node's signal, an hour at a time, goes to signal.txt once a report comes in a later hour; alerts it lost when power
+// went are logged and sent once each time the count goes up; and Long Range, set on the hub, lets the radio hear it, and
+// answers the node in it once it says it sends so.
+static void signal_hours_lost_alerts_and_long_range() {
+  CamConfig start;
+  start.espNowKey = "shared-key";
+  Rig r("cam_alarm_signal", start);
+  r.sensor("AA-BB-CC-DD-EE-01/1");
+  r.start();
+  const std::string& key = r.cfg.espNowKey;
+  S2oKey k = {(const uint8_t*)key.data(), key.size()};
+  uint32_t counter = 0;
+  auto report = [&](int8_t rssi) {
+    S2oReport rep;
+    rep.counter = ++counter;
+    uint8_t body[S2O_REPORT_MAX];
+    int n = s2oAddSignature(k, DOOR, body, s2oReportBody(rep, body));
+    r.alarm.espNowReport(DOOR, body, n, rssi);
+  };
+  auto say = [&](uint16_t lost, bool longRange) {
+    S2oInfo i;
+    i.chip = 13;
+    s2oSetText(i.version, "v0.6.0");
+    i.hasHardware = i.hasFresh = i.hasExtras = true;
+    i.lost = lost;
+    i.longRange = longRange;
+    uint8_t body[S2O_INFO_MAX];
+    int n = s2oAddSignature(k, DOOR, body, s2oInfoBody(i, body));
+    r.alarm.espNowReport(DOOR, body, n, -50);
+  };
+  const time_t hour = (r.chip.wall / 3600 + 1) * 3600;
+  r.chip.wall = hour + 10;
+  report(-60);
+  report(-70);
+  std::string text;
+  TEST_ASSERT_FALSE(r.storage.readFile("AA-BB-CC-DD-EE-01/signal.txt", text, 8192));  // the hour is not over
+  r.chip.wall = hour + 3600 + 5;
+  report(-50);
+  TEST_ASSERT_TRUE(r.storage.readFile("AA-BB-CC-DD-EE-01/signal.txt", text, 8192));
+  TEST_ASSERT_EQUAL_STRING((std::to_string((long long)hour) + " -65 -70\n").c_str(), text.c_str());
+
+  say(0, false);  // the first the hub hears of it
+  say(2, false);
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_ALERTS_LOST));
+  TEST_ASSERT_EQUAL(1, r.outside.sent(CAM_EVENT_NODE_ALERTS_LOST));
+  say(2, false);  // the same count again
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_ALERTS_LOST));
+  say(3, false);
+  TEST_ASSERT_EQUAL(2, r.logged(CAM_EVENT_NODE_ALERTS_LOST));
+
+  TEST_ASSERT_FALSE(r.radio.allowed);
+  r.storage.writeFile("AA-BB-CC-DD-EE-01/node.txt", "lr=1\n", 5);
+  r.alarm.rescan();
+  TEST_ASSERT_TRUE(r.radio.allowed);
+  TEST_ASSERT_TRUE(r.radio.longRange.empty());  // the node does not send so yet, so it is answered as before
+  say(3, true);
+  TEST_ASSERT_EQUAL_STRING("AA-BB-CC-DD-EE-01 ", r.radio.longRange.c_str());
+  say(3, false);
+  TEST_ASSERT_EQUAL_STRING("", r.radio.longRange.c_str());
 }
 
 static void a_late_report_plays_as_a_past_event_of_its_own() {
@@ -765,6 +839,7 @@ void runAlarmTests() {
   RUN_TEST(an_alert_never_shown_to_a_listening_nvr_is_missed);
   RUN_TEST(a_pilot_the_firmware_broke_holds_it_from_the_others);
   RUN_TEST(how_a_node_update_ended_is_logged);
+  RUN_TEST(signal_hours_lost_alerts_and_long_range);
   RUN_TEST(a_late_report_plays_as_a_past_event_of_its_own);
   RUN_TEST(a_live_alert_pauses_a_past_event_which_plays_in_full_afterwards);
   RUN_TEST(the_alarm_is_busy_while_an_alert_is_on);

@@ -26,6 +26,8 @@ static uint32_t diskTotal = 10u * 1024 * 1024;  // a pretend storage size, which
 static bool onBackupNet = false;                // as the board's hub on its backup network; see network-backup
 static std::string lastSent;                    // the last ESP-NOW message the hub sent, as hex: this build has no radio to send it on
 static std::string allSent;                     // every one since "all-sent" was last asked, each as lastSent, joined by ";"
+static bool longRangeAllowed = false;           // as the board's radio would be, and the nodes answered in Long Range
+static std::string longRangeNodes;
 
 // As on the board when memory is short and broken up: a request for a block larger than this fails, as the board's does.
 static std::atomic<size_t> largestBlock{0};  // 0 for no limit
@@ -81,6 +83,8 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
   } else if (command == "last-sent") {  // answered "done last-sent: MAC HEX", or "done last-sent" when nothing was sent
     reply = lastSent;
     lastSent.clear();
+  } else if (command == "long-range") {  // "allowed" or "not", then the nodes answered in Long Range
+    reply = (longRangeAllowed ? "allowed " : "not ") + longRangeNodes;
   } else if (command == "all-sent") {
     reply = allSent;
     allSent.clear();
@@ -287,6 +291,13 @@ class TestRadio : public CamRadio {
       lastSent += hex;
     }
     if (allSent.size() < 400000) allSent += (allSent.empty() ? "" : ";") + lastSent;
+  }
+  void allowLongRange() override { longRangeAllowed = true; }
+  void espNowLongRange(const uint8_t mac[6], bool on) override {
+    std::string m = camMacText(mac);
+    size_t at = longRangeNodes.find(m + " ");
+    if (on && at == std::string::npos) longRangeNodes += m + " ";
+    if (!on && at != std::string::npos) longRangeNodes.erase(at, m.size() + 1);
   }
 };
 

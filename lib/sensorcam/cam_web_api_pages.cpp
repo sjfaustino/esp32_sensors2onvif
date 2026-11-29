@@ -95,6 +95,7 @@ std::string CamWeb::treeJson() {
     j.num("chip", info && info->chip != CAM_CHIP_UNKNOWN, info ? info->chip : 0);
     j.str("hwSet", node.hwSet ? camHardwareText(node.hw) : std::string());
     j.str("hwRuns", info && info->hasHardware ? camHardwareText(info->hardware) : std::string());
+    j.flag("longRange", node.longRange).flag("inLongRange", info && info->longRange);  // as set here; as the node says it sends
     j.array("sensors");
     std::vector<CamFsEntry> inputs;
     storage_.list(s.name, inputs);
@@ -267,9 +268,9 @@ void CamWeb::apiFiles(const ApiRequest& r) {
   } else if (fileRoute && method == "GET" && (isFile || isText || isPreview)) {
     if (!sendFile(c, path, isText ? JSON_TYPE : isPreview ? "image/jpeg" : "video/h264")) c.out = jsonFail(404, "no such file");
   } else if (fileRoute && method == "PUT" && isText) {
-    // The plan holds a place for each of up to 32 sensors; a node's battery log, as the hub reads it, up to 8 KB, which a
-    // full backup carries and so must put back.
-    size_t most = path == "plan.json" ? 2048u : camEndsWith(path, "/battery.txt") ? 8192u : 1024u;
+    // The plan holds a place for each of up to 32 sensors; a node's battery and signal logs, as the hub reads them, up to
+    // 8 KB, which a full backup carries and so must put back.
+    size_t most = path == "plan.json" ? 2048u : camEndsWith(path, "/battery.txt") || camEndsWith(path, "/signal.txt") ? 8192u : 1024u;
     if (bodyLen > most) {
       c.out = jsonFail(413, "text is too long");
     } else {

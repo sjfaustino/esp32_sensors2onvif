@@ -13,6 +13,13 @@ before that, a new minor version may change settings or the messages.
 - A node's page says how many of its restarts were for a fault in the last day, and what the fault usually means, such
   as a brownout from a failing battery or a loose wire. The Overview counts such a node, and one whose battery runs out
   within a month, which the node's page says to replace by a date.
+- A node that loses power holding alerts the hub never got says so, from the node's firmware v0.6.0 on: its page counts
+  them, and the hub logs and sends **node lost alerts** each time the count goes up.
+- **Signal over the week**, on a node's page: each hour's average and weakest signal, kept in `signal.txt` in its
+  folder, so a signal that drops at some hours shows.
+- **Long Range**, under a node's Node settings: the node sends, and is answered, in ESP-NOW's Long Range mode, which
+  reaches further at a quarter of the speed. The hub's radio test showed its Wi-Fi works as before with Long Range
+  allowed; turning it on for the first node drops the Wi-Fi for a moment.
 - A node's page says how many sends its last alert needed, from a node on v0.6.0 on, and the slowest alert of the past
   week; an alert that needed sending again was close to being missed, and the page says to move the node or the hub.
 

@@ -700,6 +700,10 @@ svg.chart .line {
   stroke: #1f5fbf;
   stroke-width: 2;
 }
+svg.chart .line.faint {
+  stroke-width: 1;
+  opacity: 0.45;
+}
 svg.chart .bar {
   fill: var(--chart-bar);
 }
