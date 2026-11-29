@@ -86,6 +86,28 @@ static void low_memory_restarts_only_when_it_lasts() {
   TEST_ASSERT_EQUAL(CAM_RULE_LOW_MEMORY, h.run(2000));
 }
 
+// Memory cut into pieces too small to use restarts the hub only after half an hour of it, so a heavy moment never
+// does, and only once no alert is on, nobody is on the setup page and no firmware is arriving.
+static void cut_up_memory_restarts_only_when_it_lasts_and_nothing_is_on() {
+  Hub h;
+  h.p.largestBlock = CAM_CUT_UP_BYTES - 1;
+  TEST_ASSERT_EQUAL(CAM_RULE_NONE, h.run(CAM_CUT_UP_RESTART_MS - 1000));
+  h.p.largestBlock = CAM_CUT_UP_BYTES;  // joined again: the count starts again
+  h.run(100);
+  h.p.largestBlock = CAM_CUT_UP_BYTES - 1;
+  TEST_ASSERT_EQUAL(CAM_RULE_NONE, h.run(CAM_CUT_UP_RESTART_MS - 1000));
+  h.p.alarmBusy = true;  // an alert is on: it waits
+  TEST_ASSERT_EQUAL(CAM_RULE_NONE, h.run(CAM_CUT_UP_RESTART_MS));
+  h.p.alarmBusy = false;
+  h.p.guest = true;
+  TEST_ASSERT_EQUAL(CAM_RULE_NONE, h.run(1000));
+  h.p.guest = false;
+  h.p.uploading = true;
+  TEST_ASSERT_EQUAL(CAM_RULE_NONE, h.run(1000));
+  h.p.uploading = false;
+  TEST_ASSERT_EQUAL(CAM_RULE_FRAGMENTED, h.run(100));
+}
+
 static void a_stalled_server_restarts() {
   Hub h;
   h.p.stalledMs = CAM_STALLED_RESTART_MS;
@@ -216,6 +238,7 @@ void runRestartTests() {
   RUN_TEST(a_working_hub_keeps_running);
   RUN_TEST(off_wifi_five_minutes_restarts_but_not_during_setup);
   RUN_TEST(low_memory_restarts_only_when_it_lasts);
+  RUN_TEST(cut_up_memory_restarts_only_when_it_lasts_and_nothing_is_on);
   RUN_TEST(a_stalled_server_restarts);
   RUN_TEST(a_silent_router_restarts_once_it_has_answered);
   RUN_TEST(a_fixed_address_that_reaches_nothing_is_forgotten);

@@ -14,6 +14,7 @@ enum CamRestartRule {
   CAM_RULE_SCHEDULED,          // the restart set on the page
   CAM_RULE_BAD_FIXED_ADDRESS,  // a fixed address that cannot reach the router: forget it first
   CAM_RULE_ROUTER_SILENT,      // connected, but the router stopped answering
+  CAM_RULE_FRAGMENTED,         // memory enough in all, but cut into pieces too small to use, too long
 };
 
 enum CamFirmwareVerdict { CAM_FIRMWARE_WAIT, CAM_FIRMWARE_KEEP, CAM_FIRMWARE_UNDO };
@@ -28,8 +29,9 @@ class CamRestartRules {
     bool guest = false;        // someone is on the setup network, whom a restart would throw off
     bool usingStatic = false;  // with a fixed address
     uint32_t freeHeap = 0;
-    uint32_t stalledMs = 0;    // since the server last waited normally
-    uint32_t pingReplies = 0;  // on this connection
+    uint32_t largestBlock = UINT32_MAX;  // the most one allocation can have now
+    uint32_t stalledMs = 0;              // since the server last waited normally
+    uint32_t pingReplies = 0;            // on this connection
     uint32_t pingLost = 0;
     uint32_t lastPingReply = 0;
     bool uploading = false;        // a firmware upload is under way, whose data arriving shows the network works
@@ -57,6 +59,7 @@ class CamRestartRules {
   bool staticChecked_ = false;
   uint32_t lostAt_ = 0;
   uint32_t lowSince_ = 0;
+  uint32_t cutUpSince_ = 0;
   uint32_t scheduledAt_ = 0;   // when the scheduled minute came, while its restart waits
   bool scheduleSeen_ = false;  // that minute is still the one already acted on
 };

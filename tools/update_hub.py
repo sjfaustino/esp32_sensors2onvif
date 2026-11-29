@@ -32,6 +32,8 @@ import sys
 import tempfile
 import time
 
+from hub_reach import diagnose
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
@@ -189,7 +191,7 @@ def main():
         before = hub.device()
         s = hub.status()
     except OSError as e:
-        fail(f'the hub at {args.host} did not answer: {e}')
+        fail(f'the hub at {args.host} did not answer: {e}. {diagnose(args.host, args.port)}')
     if s.get('active'):
         fail('an alert is active; an update would pause the video the NVR records. Try again once it is over')
     if s.get('delayed_waiting'):
@@ -212,8 +214,8 @@ def main():
         except (OSError, ValueError):
             pass
     if now_runs is None:
-        fail('FAILED: the hub did not come back within 2 minutes. Check its power and its light; it goes back to the '
-             'previous firmware by itself if the new one cannot start')
+        fail('FAILED: the hub did not come back within 2 minutes; it goes back to the previous firmware by itself if '
+             f'the new one cannot start. {diagnose(hub.host, hub.port)}')
     if now_runs != version:
         fail(f'FAILED: the hub came back running {now_runs}, not {version}: it refused the new firmware or went back')
 
@@ -231,8 +233,8 @@ def main():
         except (OSError, ValueError, KeyError):
             silent += 1
             if silent >= 18:  # a moment's silence over Wi-Fi is no verdict; 18 tries, three minutes, is
-                fail('FAILED: the hub stopped answering for 3 minutes. Check its power and its light; if the new firmware '
-                     'cannot start, it goes back to the previous one by itself')
+                fail('FAILED: the hub stopped answering for 3 minutes; if the new firmware cannot start, it goes back '
+                     f'to the previous one by itself. {diagnose(hub.host, hub.port)}')
             continue
         if d.get('Firmware version') != version:
             fail(f'FAILED: the hub went back to {d.get("Firmware version")}: the new firmware failed its trial. '

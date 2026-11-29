@@ -43,6 +43,8 @@ python tools/precheck.py      # CI's quick checks: C++ and page style, settings 
                               # Run before each push once you have run: git config core.hooksPath tools/hooks
 python tools/update_hub.py HOST  # build, sign and send the firmware to a hub on the network, and watch that it
                               # keeps it; refuses a commit CI has not passed, and while an alert is active
+python tools/hub_reach.py HOST   # why a hub does not answer, as far as this PC can tell; update_hub.py says it too
+python tools/watch_hub.py HOST   # a notification when the hub goes silent, and when it is back
 python tools/compare_pictures.py  # after python tools/screenshots.py: whether a page changed without its pictures
                               # being committed again, as CI checks; pip install pillow
 python tools/coverage.py      # how much of the library the tests run: .pio/coverage/report/index.html;

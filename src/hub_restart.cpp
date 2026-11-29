@@ -56,6 +56,7 @@ void restartForRule(CamRestartRule rule) {
     case CAM_RULE_SCHEDULED: return restartFor(RESTART_SCHEDULED);
     case CAM_RULE_BAD_FIXED_ADDRESS: return restartFor(RESTART_BAD_FIXED_ADDRESS);  // the next start takes DHCP: see hub_wifi.cpp
     case CAM_RULE_ROUTER_SILENT: return restartFor(RESTART_ROUTER_SILENT);
+    case CAM_RULE_FRAGMENTED: return restartFor(RESTART_CUT_UP_MEMORY);
   }
 }
 

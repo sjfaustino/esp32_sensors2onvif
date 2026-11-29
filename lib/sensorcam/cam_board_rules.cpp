@@ -106,7 +106,7 @@ bool camSetupMayOpen(CamSetupKey key, const CamSetupButton& b, uint32_t now, int
 
 static_assert(sizeof(CamKept) == 16 && offsetof(CamKept, cause) == 4 && offsetof(CamKept, updateMark) == 8 && offsetof(CamKept, needNvr) == 12,
               "what is kept through a restart changed: change CAM_KEPT_MARK, then these checks");
-static_assert(RESTART_CAUSES == 14, "a new restart cause: add it at the end, so a cause kept by the firmware before still means the same");
+static_assert(RESTART_CAUSES == 15, "a new restart cause: add it at the end, so a cause kept by the firmware before still means the same");
 
 static const char* const RESTART_TEXT[RESTART_CAUSES] = {"Software restart",
                                                          "WiFi lost for 5 minutes",
@@ -121,7 +121,8 @@ static const char* const RESTART_TEXT[RESTART_CAUSES] = {"Software restart",
                                                          "Restart button",
                                                          "Firmware update",
                                                          "Settings restored",
-                                                         "New keys"};
+                                                         "New keys",
+                                                         "Memory cut into small pieces"};
 
 const char* camRestartText(uint32_t cause) { return RESTART_TEXT[cause < RESTART_CAUSES ? cause : RESTART_UNKNOWN]; }
 

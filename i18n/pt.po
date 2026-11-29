@@ -3111,6 +3111,9 @@ msgstr "Firmware novo, em verificação"
 msgid "New keys"
 msgstr "Novas chaves"
 
+msgid "Memory cut into small pieces"
+msgstr "Memória partida em pedaços pequenos"
+
 msgid "New web, port or address settings"
 msgstr "Novas definições web, de porta ou de endereço"
 
@@ -3644,6 +3647,10 @@ msgstr "definições restauradas"
 msgctxt "message"
 msgid "New keys"
 msgstr "novas chaves"
+
+msgctxt "message"
+msgid "Memory cut into small pieces"
+msgstr "memória partida em pedaços pequenos"
 
 msgctxt "message"
 msgid "{0} daily check: {1} of {2} nodes heard in the last day"

@@ -5,6 +5,18 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+### Added
+
+- The hub restarts itself when its memory stays cut into pieces too small to use, no piece of 4 KB left for half an
+  hour, once no alert is on: free in all, such memory looks fine, yet new connections and uploads are refused. Device
+  info's last restart then says **Memory cut into small pieces**, and it counts as an unplanned start.
+- `tools/watch_hub.py`, for a computer that stays on: it sends a notification when the hub has not answered for 5
+  minutes, where the hub's Notifications send, then every hour while it stays silent and once when it is back. A hub
+  that is unplugged, broken or taken cannot say so itself.
+- `tools/hub_reach.py` says why a hub does not answer: this computer off its own network, the hub off Wi-Fi or only its
+  web server down, and whether a board is on the computer's USB. `tools/update_hub.py` says it when the hub is silent,
+  rather than only that it timed out.
+
 ## [0.10.0] - 2026-11-29
 
 ### Fixed

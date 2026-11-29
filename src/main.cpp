@@ -312,6 +312,7 @@ static CamRestartRules::Pass rulesPass(bool connected, bool guest) {
   p.guest = guest;
   p.usingStatic = usingStaticAddress();
   p.freeHeap = ESP.getFreeHeap();
+  p.largestBlock = largestBlock();
   p.stalledMs = server->stalledMs(p.now);
   p.pingReplies = pingReplies();
   p.pingLost = pingLost();

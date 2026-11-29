@@ -101,6 +101,7 @@ enum RestartCause : uint32_t {
   RESTART_FIRMWARE,
   RESTART_RESTORED,
   RESTART_NEW_KEYS,
+  RESTART_CUT_UP_MEMORY,
   RESTART_CAUSES
 };
 const char* camRestartText(uint32_t cause);  // as Device Info shows it

@@ -160,7 +160,10 @@ goes to the NVR. It can be logged again after an hour with fewer than 5.
 
 The hub cannot report its own death: while it has no power or no Wi-Fi, nothing reaches the NVR, and the hub logs how long
 it was off only once it is back. Turn on the NVR's video-loss alarm for the hub's channel so the NVR notices, and power the
-hub from a small UPS.
+hub from a small UPS. On a computer that stays on, `python tools/watch_hub.py <address>` asks the hub every minute and,
+after 5 minutes without an answer, sends where the hub's Notifications send, saying why it may be, such as no answer to
+ping and no board on the computer's USB; again every hour while it stays silent, and once when it is back. It says
+nothing while the computer itself is off its network, or asleep.
 
 The hub checks that each alert reached the NVR: an alert counts as delivered only once the NVR has been shown it, by a
 push that got there or, for an NVR that pulls, by asking while it was on. One not shown within 12 seconds gets **Alert
@@ -564,7 +567,9 @@ the Time page: the next reading is then taken, whatever it says.
 and the least free memory since the last daily check, or since the start on a hub without one: when, and with how many
 connections open, as a fall that recovered leaves nothing else to see. **Least free stack of the main loop** is how
 close the loop that serves every request and takes every alert has come to running out of its stack, which would restart
-the hub; the daily check says so below 1 KB.
+the hub; the daily check says so below 1 KB. **Largest free block** is the most one piece of work can have: memory can
+be free in all but cut into pieces too small for a new connection. Should no piece of 4 KB be left for half an hour,
+the hub restarts once no alert is on, which joins them again, and says **Memory cut into small pieces** as why.
 **The last week** draws the hub's health an hour to a bar: the least free memory in each hour, as the memory itself
 keeps it at every allocation, so even a moment's fall shows, the weakest Wi-Fi
 signal, and how much of the hour the NVR was listening for alerts. A memory that keeps falling, a Wi-Fi that fades at
