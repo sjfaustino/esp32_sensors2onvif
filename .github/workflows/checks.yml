@@ -87,6 +87,18 @@ jobs:
       - name: Install PlatformIO
         run: pip install platformio cryptography
 
+      # The node's releases built once, not on every push: their PC builds, in node/.pio/versions, kept while the
+      # node's two newest releases stay the same.
+      - name: The node's two newest releases
+        id: releases
+        shell: bash
+        run: echo "tags=$(git -C node tag --list 'v*' --sort=-v:refname | head -n 2 | tr '\n' '_')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: node/.pio/versions
+          key: node-releases-${{ runner.os }}-${{ steps.releases.outputs.tags }}
+
       - name: The node's releases against this hub
         shell: bash
         run: |
