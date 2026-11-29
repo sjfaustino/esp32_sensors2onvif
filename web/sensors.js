@@ -643,7 +643,15 @@ function nodePanel(s) {
     className: "mid",
   });
   const repeat = el("input", { type: "number", min: 1, max: 60, value: s.repeat || "", className: "tiny" });
-  const longRange = el("input", { type: "checkbox", checked: !!s.longRange });
+  const longRange = el(
+    "select",
+    null,
+    ...[
+      [0, tr("Never")],
+      [2, tr("By itself, when needed")],
+      [1, tr("Always")],
+    ].map(([v, t]) => el("option", { value: v, textContent: t, selected: (s.longRange || 0) == v })),
+  );
   const seconds = (input) => (input.value ? String(Math.round(input.value * 60)) : "");
   const walk = el("span", {
     textContent: s.walkLeft ? " " + tr("Running, {n} min left.", { n: Math.ceil(s.walkLeft / 60) }) : "",
@@ -686,14 +694,13 @@ function nodePanel(s) {
         { every, repeat },
       ),
     ),
+    el("label", { className: "netRow" }, el("span", { textContent: tr("Long Range") }), longRange),
     el(
-      "label",
-      { className: "check" },
-      longRange,
-      " " +
-        tr(
-          "Long Range: the node sends, and is answered, in ESP-NOW's Long Range mode, which reaches further at a quarter of the speed, for a node too far for the usual one. It changes at its next report, and falls back to the usual mode for a message the hub does not answer. Turning it on for the first node drops the hub's Wi-Fi for a moment.",
-        ),
+      "p",
+      { className: "hint" },
+      tr(
+        "ESP-NOW's Long Range mode reaches further at a quarter of the speed, for a node too far for the usual one. By itself: the node moves to it while the usual mode struggles, and back once it is good again, and tries it for a message the usual mode does not get through. Always: it sends, and is answered, in it, falling back to the usual mode for a message the hub does not answer. It changes at the node's next report. Choosing it for the first node drops the hub's Wi-Fi for a moment.",
+      ),
     ),
     el("button", {
       textContent: tr("Save node settings"),
@@ -712,7 +719,7 @@ function nodePanel(s) {
                 "&repeat=" +
                 repeat.value +
                 "&longRange=" +
-                (longRange.checked ? "1" : "0"),
+                longRange.value,
             ),
           tr("Saved the node settings"),
         ),

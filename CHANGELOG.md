@@ -18,7 +18,10 @@ before that, a new minor version may change settings or the messages.
 - **Signal over the week**, on a node's page: each hour's average and weakest signal, kept in `signal.txt` in its
   folder, so a signal that drops at some hours shows.
 - **Long Range**, under a node's Node settings: the node sends, and is answered, in ESP-NOW's Long Range mode, which
-  reaches further at a quarter of the speed. The hub's radio test showed its Wi-Fi works as before with Long Range
+  reaches further at a quarter of the speed. **By itself, when needed** lets the node move to it while the usual mode
+  struggles, and back once it is good again, and try it for any message the usual mode does not get through.
+- **Signal dropped**, logged and sent once a node's signal has been 12 dB or more below its own usual over the week
+  before for two hours in a row: something may be in the way, or it was moved. Its page and the Overview say so. The hub's radio test showed its Wi-Fi works as before with Long Range
   allowed; turning it on for the first node drops the Wi-Fi for a moment.
 - A node's page says how many sends its last alert needed, from a node on v0.6.0 on, and the slowest alert of the past
   week; an alert that needed sending again was close to being missed, and the page says to move the node or the hub.

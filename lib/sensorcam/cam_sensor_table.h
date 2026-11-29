@@ -84,6 +84,10 @@ class CamSensorTable {
     int32_t signalSum = 0;
     uint16_t signalCount = 0;
     int8_t signalWeakest = 0;
+    // Its hours in a row far below its usual signal, and whether that was logged, until it is back near it.
+    uint8_t signalLowHours = 0;
+    bool signalDropped = false;
+    int8_t signalUsual = 0;  // as of the last hour written, 0 not known yet
 
     // The numbers the hub last gave it for its next report, the newest and the one before. A paired node's report that
     // carries neither may be one recorded earlier and played back: it still counts as an alert, but not as the node

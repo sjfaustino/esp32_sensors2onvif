@@ -452,7 +452,7 @@ def node_lost_alerts_and_long_range(s, node):
     check('its signal log may be read, once there is one', api('GET', f'/api/file?path={node.folder}/signal.txt')[0] == 404)
 
     check('a node is set to Long Range under its Node settings', api('POST', f'/api/node-settings?path={node.folder}', 'longRange=1')[0] == 200)
-    check('which the Sensors page shows', node.tree().get('longRange') is True, node.tree())
+    check('which the Sensors page shows', node.tree().get('longRange') == 1, node.tree())
     check("the hub's radio then hears Long Range", control('long-range').startswith('allowed'), control('long-range'))
     check('and the confirmation asks the node to send in it', node.confirmed()[21] & 64 == 64)
     check('the node is not answered in it before it says it sends so', node.folder not in control('long-range'))
@@ -460,9 +460,19 @@ def node_lost_alerts_and_long_range(s, node):
     check('once it says so, it is answered in Long Range', node.folder in control('long-range'), control('long-range'))
     check('and its row says so', node.row().get('inLongRange') is True, node.row())
     api('POST', f'/api/node-settings?path={node.folder}', 'longRange=0')
-    check('turned off, the confirmation no longer asks for it', node.confirmed()[21] & 64 == 0 and node.tree().get('longRange') is False)
+    check('turned off, the confirmation no longer asks for it', node.confirmed()[21] & 64 == 0 and node.tree().get('longRange') == 0)
     node.say(info(2))
     check('and once the node says it is back, it is answered as before', node.folder not in control('long-range'), control('long-range'))
+    check('a node can be let to choose Long Range by itself', api('POST', f'/api/node-settings?path={node.folder}', 'longRange=2')[0] == 200
+          and node.tree().get('longRange') == 2, node.tree())
+    body = node.confirmed()
+    check('its confirmation lets it, without asking it to', body[21] & 128 == 128 and body[21] & 64 == 0, body.hex())
+    node.say(info(2, long_range=True))
+    check('once it says it chose it, it is answered in it', node.folder in control('long-range'), control('long-range'))
+    node.say(info(2))
+    api('POST', f'/api/node-settings?path={node.folder}', 'longRange=0')
+    check('a Long Range value the page does not offer is taken as never', api('POST', f'/api/node-settings?path={node.folder}', 'longRange=3')[0] == 200
+          and node.tree().get('longRange') == 0, node.tree())
 
 
 def node_firmware_image():

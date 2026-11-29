@@ -265,15 +265,30 @@
         [
           tr("Radio"),
           first.inLongRange
-            ? first.longRange
-              ? tr("Long Range, as set under its Node settings")
-              : tr("Long Range, until its next report, when it goes back to the usual mode")
-            : first.longRange
+            ? first.longRange == 2
+              ? tr("Long Range, which it chose itself as the usual mode struggled")
+              : first.longRange == 1
+                ? tr("Long Range, as set under its Node settings")
+                : tr("Long Range, until its next report, when it goes back to the usual mode")
+            : first.longRange == 1
               ? tr("Set to Long Range: it changes at its next report")
-              : tr("The usual mode"),
+              : first.longRange == 2
+                ? tr("The usual mode, moving to Long Range by itself should it struggle")
+                : tr("The usual mode"),
         ],
         [tr("Last heard"), heardAgo(first.ago)],
-        [tr("Signal"), signal(first.rssi) + (first.weak ? tr(", weak on average") : "")],
+        [
+          tr("Signal"),
+          signal(first.rssi) +
+            (first.weak ? tr(", weak on average") : "") +
+            (first.signalDropped
+              ? ". " +
+                tr(
+                  "For hours it has been far weaker than its usual {usual} dBm over the past week: something may be in the way, or it was moved.",
+                  { usual: first.signalUsual },
+                )
+              : ""),
+        ],
         [
           tr("Battery"),
           (first.battery == null ? tr("Not known") : first.battery + "%" + (first.low ? tr(" (low)") : "")) +

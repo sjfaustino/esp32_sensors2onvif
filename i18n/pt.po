@@ -4439,9 +4439,6 @@ msgstr "Longo alcance, como definido nas Definições do nó"
 msgid "Long Range, until its next report, when it goes back to the usual mode"
 msgstr "Longo alcance, até ao próximo relatório, em que volta ao modo habitual"
 
-msgid "Long Range: the node sends, and is answered, in ESP-NOW's Long Range mode, which reaches further at a quarter of the speed, for a node too far for the usual one. It changes at its next report, and falls back to the usual mode for a message the hub does not answer. Turning it on for the first node drops the hub's Wi-Fi for a moment."
-msgstr "Longo alcance: o nó envia, e recebe resposta, no modo Long Range do ESP-NOW, que chega mais longe a um quarto da velocidade, para um nó demasiado longe para o modo habitual. Muda no próximo relatório, e volta ao modo habitual para uma mensagem a que o hub não responda. Ligá-lo para o primeiro nó corta o Wi-Fi do hub por um momento."
-
 msgid "Lost alerts"
 msgstr "Alertas perdidos"
 
@@ -4473,3 +4470,44 @@ msgstr "nó perdeu alertas"
 msgctxt "message"
 msgid "{0}: the node lost power holding alerts the hub never got, so something it saw was not recorded. A weak battery or a loose wire is the usual cause; see the node's page"
 msgstr "{0}: o nó perdeu a alimentação com alertas que o hub nunca recebeu, por isso algo que viu não foi gravado. Uma bateria fraca ou um fio solto são a causa habitual; veja a página do nó"
+
+msgid "Always"
+msgstr "Sempre"
+
+msgid "By itself, when needed"
+msgstr "Por si, quando for preciso"
+
+msgid "ESP-NOW's Long Range mode reaches further at a quarter of the speed, for a node too far for the usual one. By itself: the node moves to it while the usual mode struggles, and back once it is good again, and tries it for a message the usual mode does not get through. Always: it sends, and is answered, in it, falling back to the usual mode for a message the hub does not answer. It changes at the node's next report. Choosing it for the first node drops the hub's Wi-Fi for a moment."
+msgstr "O modo Long Range do ESP-NOW chega mais longe a um quarto da velocidade, para um nó demasiado longe para o modo habitual. Por si: o nó passa para ele enquanto o modo habitual tem dificuldades, e volta quando estiver bom de novo, e experimenta-o numa mensagem que o modo habitual não faça chegar. Sempre: envia, e recebe resposta, nesse modo, voltando ao habitual para uma mensagem a que o hub não responda. Muda no próximo relatório do nó. Escolhê-lo para o primeiro nó corta o Wi-Fi do hub por um momento."
+
+msgid "For hours it has been far weaker than its usual {usual} dBm over the past week: something may be in the way, or it was moved."
+msgstr "Há horas que está muito mais fraco do que os {usual} dBm habituais da última semana: algo pode estar no caminho, ou foi mudado de lugar."
+
+msgid "For two hours or more, its signal was far weaker than its usual over the past week. Something may be in the way, such as a parked car or a closed door, or the node was moved."
+msgstr "Durante duas horas ou mais, o sinal esteve muito mais fraco do que o habitual da última semana. Algo pode estar no caminho, como um carro estacionado ou uma porta fechada, ou o nó foi mudado de lugar."
+
+msgid "Its page shows its signal over the week. Find what changed, or set it to Long Range under its Node settings."
+msgstr "A página dele mostra o sinal ao longo da semana. Descubra o que mudou, ou defina o longo alcance nas Definições do nó."
+
+msgid "Long Range"
+msgstr "Longo alcance"
+
+msgid "Long Range, which it chose itself as the usual mode struggled"
+msgstr "Longo alcance, que escolheu por si porque o modo habitual tinha dificuldades"
+
+msgid "The usual mode, moving to Long Range by itself should it struggle"
+msgstr "O modo habitual, passando por si para longo alcance se tiver dificuldades"
+
+msgid "{n} signal dropped"
+msgstr "{n} com o sinal a cair"
+
+msgid "signal dropped"
+msgstr "sinal caiu"
+
+msgctxt "message"
+msgid "signal dropped"
+msgstr "sinal caiu"
+
+msgctxt "message"
+msgid "{0}: its signal has been far weaker for hours than over its past week, so something may be in the way, or the node was moved. Its alerts may not get through; see the node's page"
+msgstr "{0}: há horas que o sinal está muito mais fraco do que na última semana, por isso algo pode estar no caminho, ou o nó foi mudado de lugar. Os alertas podem não chegar; veja a página do nó"

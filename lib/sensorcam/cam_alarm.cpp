@@ -519,6 +519,17 @@ void CamAlarm::noteSignalHour(int id, int8_t rssi) {
       camAddSignalPoint(points, p);
       text = camSignalLogText(points);
       storage_.writeFile(path, text.data(), text.size());
+      // Far below its own usual for hours in a row: something new in the way, or the node moved. Its alerts may then
+      // not get through, so it is sent, once, until the signal is back near its usual.
+      int usual = camSignalUsual(points);
+      node.signalUsual = (int8_t)usual;
+      node.signalLowHours = usual && p.average <= usual - CAM_SIGNAL_DROP_DB ? (uint8_t)(node.signalLowHours + 1) : 0;
+      if (node.signalLowHours >= CAM_SIGNAL_DROP_HOURS && !node.signalDropped) {
+        node.signalDropped = true;
+        nodeEvent(id, CAM_EVENT_SIGNAL_DROPPED, true);
+      } else if (node.signalDropped && usual && p.average >= usual - CAM_SIGNAL_BACK_DB) {
+        node.signalDropped = false;
+      }
     } catch (const std::bad_alloc&) {
       failures_.note();
     }
@@ -646,7 +657,8 @@ CamForNode CamAlarm::forNode(int id) const {
   e.place = placingLeftS(node) > 0;
   e.find = node.findAsked;
   e.readsExtras = true;
-  e.longRange = node.settings.longRange;
+  e.longRange = node.settings.longRange == CAM_LONG_RANGE_ALWAYS;
+  e.longRangeAllowed = node.settings.longRange == CAM_LONG_RANGE_AUTO;
   e.fresh = node.fresh;
   return e;
 }

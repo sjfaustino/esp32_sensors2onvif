@@ -68,7 +68,8 @@ bool s2oReadReport(const uint8_t* body, int len, S2oReport& out);
 // there, by reporting again with this fresh number; 4: the hub has other hardware settings for it, see below; 8: it is
 // being placed, so report again in S2O_PLACE_EVERY_S, showing the signal on its light; 16: blink, so someone can find
 // it; 32: the hub reads the info's extra fields, after its number, and ignores any it does not know; 64: send in ESP-NOW's
-// Long Range mode, as set for this node on the hub), and the fresh number for its next report. Then the signature. A
+// Long Range mode, as set for this node on the hub; 128: the node may move to Long Range by itself while the usual mode
+// struggles, as the hub hears both), and the fresh number for its next report. Then the signature. A
 // node ignores flags it does not know.
 struct S2oForNode {
   uint32_t hubTime = 0;
@@ -82,6 +83,7 @@ struct S2oForNode {
   bool find = false;
   bool readsExtras = false;
   bool longRange = false;
+  bool longRangeAllowed = false;
   uint32_t fresh = 0;
 };
 const uint32_t S2O_PLACE_EVERY_S = 2;

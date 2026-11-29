@@ -373,6 +373,46 @@ static void signal_hours_lost_alerts_and_long_range() {
   TEST_ASSERT_EQUAL_STRING("", r.radio.longRange.c_str());
 }
 
+// A node's signal far below its own usual for two hours in a row is logged and sent once, after a day of hours to know
+// its usual by; one low hour is not enough, and it may be sent again only once it was back near its usual.
+static void a_signal_drop_against_its_own_week_is_sent_once() {
+  CamConfig start;
+  start.espNowKey = "shared-key";
+  Rig r("cam_alarm_signal_drop", start);
+  r.sensor("AA-BB-CC-DD-EE-01/1");
+  r.start();
+  const std::string& key = r.cfg.espNowKey;
+  S2oKey k = {(const uint8_t*)key.data(), key.size()};
+  uint32_t counter = 0;
+  time_t hour = (r.chip.wall / 3600 + 1) * 3600;
+  auto hourAt = [&](int8_t rssi) {  // a report in the next hour, which writes the hour before
+    r.chip.wall = hour + 10;
+    hour += 3600;
+    S2oReport rep;
+    rep.counter = ++counter;
+    uint8_t body[S2O_REPORT_MAX];
+    int n = s2oAddSignature(k, DOOR, body, s2oReportBody(rep, body));
+    r.alarm.espNowReport(DOOR, body, n, rssi);
+  };
+  for (int i = 0; i < 30; i++) hourAt(-55);
+  hourAt(-70);  // one low hour, then back
+  hourAt(-55);
+  hourAt(-56);
+  TEST_ASSERT_EQUAL(0, r.logged(CAM_EVENT_SIGNAL_DROPPED));
+  hourAt(-70);
+  hourAt(-71);
+  hourAt(-56);  // writes the second low hour
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_SIGNAL_DROPPED));
+  TEST_ASSERT_EQUAL(1, r.outside.sent(CAM_EVENT_SIGNAL_DROPPED));
+  hourAt(-70);  // writes the hour back near its usual, which ends it
+  TEST_ASSERT_FALSE(r.table.nodeOf(r.id()).signalDropped);
+  hourAt(-70);
+  hourAt(-70);
+  TEST_ASSERT_EQUAL(2, r.logged(CAM_EVENT_SIGNAL_DROPPED));
+  hourAt(-70);
+  TEST_ASSERT_EQUAL(2, r.logged(CAM_EVENT_SIGNAL_DROPPED));  // still low: once
+}
+
 static void a_late_report_plays_as_a_past_event_of_its_own() {
   Rig r("cam_alarm_late");
   r.sensor("AA-BB-CC-DD-EE-01/1");
@@ -840,6 +880,7 @@ void runAlarmTests() {
   RUN_TEST(a_pilot_the_firmware_broke_holds_it_from_the_others);
   RUN_TEST(how_a_node_update_ended_is_logged);
   RUN_TEST(signal_hours_lost_alerts_and_long_range);
+  RUN_TEST(a_signal_drop_against_its_own_week_is_sent_once);
   RUN_TEST(a_late_report_plays_as_a_past_event_of_its_own);
   RUN_TEST(a_live_alert_pauses_a_past_event_which_plays_in_full_afterwards);
   RUN_TEST(the_alarm_is_busy_while_an_alert_is_on);

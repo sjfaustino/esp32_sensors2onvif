@@ -48,7 +48,7 @@ what the hub has for the node; a sensor that needs none of it can read just the 
 | 4 | How often the node should report with nothing to report, in seconds, as set on the hub; `0` for the node's own |
 | 2 | How often it should report while a sensor stays on, in seconds, as set on the hub; `0` for its own |
 | 4 | The end of a walk test started on the hub, on the hub's time; `0` for none |
-| 1 | Flags: `1` when a firmware update is ready for the node; `2` asking the node to prove it is there (see below); `4` when the hub has other hardware settings for it (see Hardware settings); `8` while it is being placed, so it reports again in 2 seconds and shows the signal on its light; `16` asking it to blink, so someone can find it; `32` when the hub reads the node info's extras (below); `64` asking the node to send in ESP-NOW's Long Range mode, as set for it on the hub. A node ignores flags it does not know |
+| 1 | Flags: `1` when a firmware update is ready for the node; `2` asking the node to prove it is there (see below); `4` when the hub has other hardware settings for it (see Hardware settings); `8` while it is being placed, so it reports again in 2 seconds and shows the signal on its light; `16` asking it to blink, so someone can find it; `32` when the hub reads the node info's extras (below); `64` asking the node to send in ESP-NOW's Long Range mode, as set for it on the hub; `128` letting it move to Long Range by itself while the usual mode struggles. A node ignores flags it does not know |
 | 4 | The fresh number for the node's next report |
 | 8 | The first 8 bytes of HMAC-SHA1, keyed with the ESP-NOW key, over the **sensor's own** 6-byte MAC address followed by the 26 bytes above |
 
@@ -103,6 +103,12 @@ the usual modes once any node is set to it, which drops the hub's Wi-Fi for a mo
 (`/api/radio-test`) showed its Wi-Fi works as before with it. A node told to keeps sending so, in flash, until a
 confirmation no longer says it, and falls back to the usual mode for a message that goes unanswered. The hub answers a
 node in Long Range only once its info says it sends so (flag `2`), so a node that cannot hear it is never answered in it.
+
+Let to choose (flag `128`), a node tries Long Range for a message the usual mode does not get through. After 3 sends in
+a row that the usual mode did not get through at its first try, it moves to Long Range and says so in its info; its
+regular reports then try the usual mode first, and after 3 that it got through at once, it moves back. It does not
+wait for anyone to notice, as a struggling mode is where alerts go missing. Counting starts with the first send after
+a confirmation that lets it.
 
 Texts are printable ASCII. The Nodes and pairing page shows them, and the hub keeps them in the node's `node.txt`, each after `said.`, all
 but the alert time, which changes with every alert. A restart counted for a crash, the watchdog or a brownout is logged.

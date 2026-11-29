@@ -119,6 +119,7 @@ bool camQuiet(const CamSensorSettings& s, int localMinute);  // localMinute -1, 
 // was disabled. every and repeat go to the node with each confirmation: how often it reports with nothing to report, and
 // how often while a sensor stays on. "hw=NUMBER,SENSOR,SENSORPIN,TAMPERPIN,BATTERYPIN,CELL" is its hardware, as set on
 // the Sensors page (S2oHardware; 255 for no pin), which the node fetches when it runs other settings.
+enum : uint8_t { CAM_LONG_RANGE_OFF, CAM_LONG_RANGE_ALWAYS, CAM_LONG_RANGE_AUTO };
 struct CamNodeSettings {
   uint32_t lateS = 0;    // 0 uses the hub's default
   uint32_t silentS = 0;  // 0 uses the hub's default, 3 hours
@@ -126,7 +127,9 @@ struct CamNodeSettings {
   uint32_t repeatS = 0;  // the same
   bool hwSet = false;    // hardware settings made on the hub
   S2oHardware hw;
-  bool longRange = false;  // the node sends in ESP-NOW's Long Range mode, and is answered in it, for a node too far for the usual
+  // ESP-NOW's Long Range mode, for a node too far for the usual one: never; always, answered in it; or by itself, while
+  // the usual mode struggles, which the hub hears too.
+  uint8_t longRange = CAM_LONG_RANGE_OFF;
 };
 const uint32_t CAM_MAX_LATE_S = 86400;
 const uint32_t CAM_MIN_EVERY_S = 60, CAM_MAX_EVERY_S = 86400;
@@ -261,6 +264,10 @@ std::string camSignalLogText(const std::vector<CamSignalPoint>& points);
 // Adds an hour, and lets go of hours more than a week before it, or beyond CAM_SIGNAL_POINTS. One at the same time or
 // earlier than the last, as after the clock was set back, starts the log again.
 void camAddSignalPoint(std::vector<CamSignalPoint>& points, const CamSignalPoint& p);
+// The signal a node is held to: the median hourly average of the hours before its newest, from at least a day of them;
+// 0 while there are fewer. An hour this far below it is a drop, and one back within CAM_SIGNAL_BACK_DB ends it.
+int camSignalUsual(const std::vector<CamSignalPoint>& points);
+const int CAM_SIGNAL_DROP_DB = 12, CAM_SIGNAL_BACK_DB = 6, CAM_SIGNAL_DROP_HOURS = 2;
 
 // Direction of the nearest target, which is the one shown in the picture.
 uint8_t reportDirection(const SensorReport& r);

@@ -111,6 +111,14 @@
       ),
       tr("Check its battery and wiring: a weak battery or a loose wire is the usual cause."),
     ],
+    28: [
+      tr(
+        "For two hours or more, its signal was far weaker than its usual over the past week. Something may be in the way, such as a parked car or a closed door, or the node was moved.",
+      ),
+      tr(
+        "Its page shows its signal over the week. Find what changed, or set it to Long Range under its Node settings.",
+      ),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)
@@ -221,7 +229,7 @@
   }
   // Filtered here, from the list the hub sends, so the hub builds nothing more for it.
   const ALERT_KINDS = [0, 3, 5, 10, 13, 15],
-    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27];
+    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28];
   // Each event's label in the colour of what it is: red an alert, amber a problem, green the NVR back, the arm modes in
   // their own colours, grey the rest.
   function kindChip(e, what) {

@@ -93,7 +93,7 @@ void s2oConfirmationBody(const S2oReport& r, const S2oForNode& e, uint8_t d[S2O_
   put16(d + 15, e.repeatS);
   put32(d + 17, e.walkUntil);
   d[21] = (uint8_t)((e.update ? 1 : 0) | (e.prove ? 2 : 0) | (e.hardware ? 4 : 0) | (e.place ? 8 : 0) | (e.find ? 16 : 0) | (e.readsExtras ? 32 : 0) |
-                    (e.longRange ? 64 : 0));
+                    (e.longRange ? 64 : 0) | (e.longRangeAllowed ? 128 : 0));
   put32(d + 22, e.fresh);
 }
 
@@ -111,6 +111,7 @@ bool s2oReadConfirmation(const uint8_t* d, int len, const S2oReport& r, S2oForNo
   e.find = (d[21] & 16) != 0;
   e.readsExtras = (d[21] & 32) != 0;
   e.longRange = (d[21] & 64) != 0;
+  e.longRangeAllowed = (d[21] & 128) != 0;
   e.fresh = get32(d + 22);
   return true;
 }

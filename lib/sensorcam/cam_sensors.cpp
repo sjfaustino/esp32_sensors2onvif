@@ -1,5 +1,6 @@
 #include "cam_sensors.h"
 #include "cam_number.h"
+#include <algorithm>
 #include <stdlib.h>
 #include <string.h>
 #include "cam_auth.h"
@@ -346,8 +347,8 @@ bool camParseNodeSettings(const std::string& text, CamNodeSettings& out) {
       s.everyS = n;
     else if (key == "repeat" && n >= 1 && n <= CAM_MAX_REPEAT_S)
       s.repeatS = n;
-    else if (key == "lr" && n == 1)
-      s.longRange = true;
+    else if (key == "lr" && (n == CAM_LONG_RANGE_ALWAYS || n == CAM_LONG_RANGE_AUTO))
+      s.longRange = (uint8_t)n;
     else
       return false;
     return true;
@@ -359,7 +360,7 @@ bool camParseNodeSettings(const std::string& text, CamNodeSettings& out) {
 std::string camNodeSettingsText(const CamNodeSettings& s) {
   auto line = [](const char* key, uint32_t v) { return v ? std::string(key) + "=" + std::to_string(v) + "\n" : std::string(); };
   return line("late", s.lateS) + line("silent", s.silentS) + line("every", s.everyS) + line("repeat", s.repeatS) +
-         (s.hwSet ? "hw=" + camHardwareText(s.hw) + "\n" : std::string()) + (s.longRange ? "lr=1\n" : "");
+         (s.hwSet ? "hw=" + camHardwareText(s.hw) + "\n" : std::string()) + (s.longRange ? "lr=" + std::to_string(s.longRange) + "\n" : "");
 }
 
 bool camQuiet(const CamSensorSettings& s, int minute) {
@@ -442,6 +443,14 @@ void camAddSignalPoint(std::vector<CamSignalPoint>& points, const CamSignalPoint
   while (old < points.size() && points[old].t <= p.t - 7 * 24 * CAM_SIGNAL_HOUR_S) old++;
   if ((int)(points.size() - old) > CAM_SIGNAL_POINTS) old = points.size() - CAM_SIGNAL_POINTS;
   points.erase(points.begin(), points.begin() + (long)old);
+}
+
+int camSignalUsual(const std::vector<CamSignalPoint>& points) {
+  if (points.size() < 25) return 0;
+  std::vector<int> before;
+  for (size_t i = 0; i + 1 < points.size(); i++) before.push_back(points[i].average);
+  std::nth_element(before.begin(), before.begin() + (long)(before.size() / 2), before.end());
+  return before[before.size() / 2];
 }
 
 int camBatteryDaysLeft(const std::vector<CamBatteryPoint>& points) {

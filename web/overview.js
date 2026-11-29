@@ -192,6 +192,7 @@
       [n.weak, tr("{n} weak signal", { n: n.weak })],
       [n.restarting, tr("{n} restarting by a fault", { n: n.restarting })],
       [n.runningOut, tr("{n} battery running out this month", { n: n.runningOut })],
+      [n.signalDropped, tr("{n} signal dropped", { n: n.signalDropped })],
       [n.updating, tr("{n} updating", { n: n.updating })],
     ]
       .filter(([count]) => count)
@@ -200,7 +201,10 @@
     return el(
       "a",
       { href: "#espnow" },
-      chip(text, n.silent ? "bad" : n.lowBattery || n.weak || n.restarting || n.runningOut ? "warn" : "ok"),
+      chip(
+        text,
+        n.silent ? "bad" : n.lowBattery || n.weak || n.restarting || n.runningOut || n.signalDropped ? "warn" : "ok",
+      ),
     );
   }
   async function loadOverview(force) {
