@@ -1,5 +1,6 @@
 // What the NVR sees: ONVIF requests and answers, event subscriptions, RTP and MQTT.
 #include "tests.h"
+#include "cam_rtsp.h"
 
 static void same_consumer_is_one_subscription() {
   SubTable t;
@@ -277,7 +278,32 @@ static void a_probe_cannot_write_into_the_answer() {
   TEST_ASSERT_TRUE(odd.find("<a:RelatesTo></a:RelatesTo>") != std::string::npos);
 }
 
+// The NVR's video connection: the request read as the hub answers it, and nothing it repeats can add a line to the reply.
+static void an_rtsp_request_is_read_and_cannot_write_into_the_reply() {
+  CamRtspRequest q = camParseRtsp(
+      "SETUP rtsp://h:8554/stream/trackID=0 RTSP/1.0\r\nCSeq: 3\r\n"
+      "Transport: RTP/AVP/TCP;unicast;interleaved=2-3\r\nAuthorization: Basic YWRtaW46eA==\r\n\r\n");
+  TEST_ASSERT_EQUAL_STRING("SETUP", q.method.c_str());
+  TEST_ASSERT_EQUAL_STRING("rtsp://h:8554/stream/trackID=0", q.uri.c_str());
+  TEST_ASSERT_EQUAL_STRING("3", q.cseq.c_str());
+  TEST_ASSERT_EQUAL_STRING("Basic YWRtaW46eA==", q.authorization.c_str());
+  TEST_ASSERT_TRUE(q.tcp);
+  TEST_ASSERT_FALSE(q.channelBad);
+  TEST_ASSERT_EQUAL(2, q.channel);
+
+  CamRtspRequest bad = camParseRtsp(
+      "DESCRIBE rtsp://h/s\nX-Forged: 1 RTSP/1.0\r\nCSeq: 4\nX-Forged: 2\r\n"
+      "Transport: RTP/AVP;unicast;interleaved=300-301\r\n\r\n");
+  TEST_ASSERT_EQUAL_STRING("rtsp://h/sX-Forged: 1", bad.uri.c_str());  // the line feed gone, so no line of its own
+  TEST_ASSERT_EQUAL_STRING("4X-Forged: 2", bad.cseq.c_str());
+  TEST_ASSERT_FALSE(bad.tcp);
+  TEST_ASSERT_TRUE(bad.channelBad);
+  TEST_ASSERT_EQUAL(0, bad.channel);
+  TEST_ASSERT_EQUAL_STRING("", camParseRtsp("").method.c_str());
+}
+
 void runOnvifTests() {
+  RUN_TEST(an_rtsp_request_is_read_and_cannot_write_into_the_reply);
   RUN_TEST(a_probe_cannot_write_into_the_answer);
   RUN_TEST(xml_is_read_as_xml);
   RUN_TEST(same_consumer_is_one_subscription);

@@ -6,6 +6,7 @@
 #include "cam_number.h"
 #include "cam_frames.h"
 #include "cam_net.h"
+#include "cam_rtsp.h"
 #include "cam_video.h"
 #include "cam_server_internal.h"
 
@@ -100,11 +101,11 @@ void CamVideo::flush(RtspConn& c, uint32_t now) {
 }
 
 void CamVideo::request(RtspConn& c, const std::string& text, uint32_t now) {
-  std::string line = text.substr(0, text.find("\r\n"));
-  std::string method = line.substr(0, line.find(' '));
-  size_t a = line.find(' '), b = line.rfind(' ');
-  std::string uri = a != std::string::npos && b > a ? line.substr(a + 1, b - a - 1) : "";
-  std::string cseq = headerValue(text, "cseq");
+  CamRtspRequest q = camParseRtsp(text);
+  const std::string& method = q.method;
+  const std::string& cseq = q.cseq;
+  // Each connection is its own session, so the ID, the same for all, only fills the header clients expect; it is not
+  // checked, and grants nothing: the login is the connection's.
   static const char SESSION[] = "53454E53";
   std::string head = "RTSP/1.0 200 OK\r\nCSeq: " + cseq + "\r\nServer: SensorCam\r\n";
   events_.subs().heard(c.peer, now);
@@ -119,7 +120,7 @@ void CamVideo::request(RtspConn& c, const std::string& text, uint32_t now) {
       }
       c.nonce = camMd5Hex(seed);
     }
-    std::string auth = headerValue(text, "authorization");
+    const std::string& auth = q.authorization;
     bool allowed = logins_.allowed(c.peer, now);
     bool ok =
         allowed && (camDigestValid(auth, method, HUB_USER, onvifPassword_, RTSP_REALM, c.nonce) || camBasicValid(auth, HUB_USER, onvifPassword_));
@@ -137,18 +138,16 @@ void CamVideo::request(RtspConn& c, const std::string& text, uint32_t now) {
     c.out += head + "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN, GET_PARAMETER\r\n\r\n";
   } else if (method == "DESCRIBE") {
     std::string sdp = cameraSdp();
-    c.out += head + "Content-Base: " + uri + "/\r\nContent-Type: application/sdp\r\nContent-Length: " + std::to_string(sdp.size()) + "\r\n\r\n" + sdp;
+    c.out +=
+        head + "Content-Base: " + q.uri + "/\r\nContent-Type: application/sdp\r\nContent-Length: " + std::to_string(sdp.size()) + "\r\n\r\n" + sdp;
   } else if (method == "SETUP") {
-    std::string t = headerValue(text, "transport");
-    size_t at = t.find("interleaved=");
-    int channel = 0;  // the first of the pair, which the reply repeats; 255 is left for the second
-    if (t.find("TCP") == std::string::npos && t.find("tcp") == std::string::npos) {
+    if (!q.tcp) {
       // TCP only: clients fall back to interleaved on 461, and the NVR uses TCP anyway.
       c.out += "RTSP/1.0 461 Unsupported Transport\r\nCSeq: " + cseq + "\r\n\r\n";
-    } else if (at != std::string::npos && !camNumberIn(t.substr(at + 12, t.find_first_of("-;", at + 12) - (at + 12)), 0, 254, channel)) {
+    } else if (q.channelBad) {  // the first of the pair, which the reply repeats; 255 is left for the second
       c.out += "RTSP/1.0 400 Bad Request\r\nCSeq: " + cseq + "\r\n\r\n";
     } else {
-      c.channel = channel;
+      c.channel = q.channel;
       c.out += head + "Transport: RTP/AVP/TCP;unicast;interleaved=" + std::to_string(c.channel) + "-" + std::to_string(c.channel + 1) +
                "\r\nSession: " + SESSION + ";timeout=60\r\n\r\n";
     }

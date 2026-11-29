@@ -17,6 +17,7 @@
 #include "cam_mqtt.h"
 #include "cam_node_files.h"
 #include "cam_pairing.h"
+#include "cam_rtsp.h"
 #include "cam_sensors.h"
 #include "cam_soap.h"
 #include "cam_storage.h"
@@ -35,7 +36,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   std::string text(in.begin(), in.end());
   S2oKey key{KEY, 32};
 
-  switch (pick % 32) {
+  switch (pick % 33) {
     // ---- the radio: messages from nodes, and on the node, from the hub ----
     case 0: {
       S2oReport r;
@@ -218,6 +219,14 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       static const uint8_t key[CAM_BACKUP_KEY] = {0};
       std::string plain;
       camOpenBackup(text, key, plain);
+      break;
+    }
+    case 32: {  // an RTSP request, the NVR's video connection: what the reply repeats must never hold a control character
+      CamRtspRequest q = camParseRtsp(text);
+      for (const std::string* s : {&q.uri, &q.cseq})
+        for (char ch : *s)
+          if ((unsigned char)ch < 0x20 || ch == 0x7F) __builtin_trap();
+      if (q.channel < 0 || q.channel > 254) __builtin_trap();
       break;
     }
   }
