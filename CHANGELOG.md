@@ -5,6 +5,13 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+### Fixed
+
+- A node back on firmware from before its v0.6.0, as when its update to it is undone, was never heard again: the hub
+  still sent it the longer confirmation, which such a node cannot open, so it resent each report for good and its
+  alerts were lost. A resend is now confirmed in the shorter form, which every node opens, and the info the node sends
+  then tells the hub what it runs. Found when the release check put the test node back on v0.5.0.
+
 ### Added
 
 - The hub restarts itself when its memory stays cut into pieces too small to use, no piece of 4 KB left for half an

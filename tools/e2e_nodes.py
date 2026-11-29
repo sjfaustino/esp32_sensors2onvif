@@ -524,6 +524,21 @@ def node_test_alert_and_second_sensor(s, node):
     check('alerts a node lost this week show on the Overview', get_json('/api/overview')['nodes'].get('lostAlerts', 0) >= 1,
           get_json('/api/overview')['nodes'])
 
+    # Back on firmware from before, as when its update was undone: it cannot open the longer confirmation the hub still
+    # sends it, and resends. Without the hub's number, as after a restart, it is asked to prove it is there, too.
+    control('end-alerts')
+    report = node.report(1, fresh=0)
+    first = node.say(report)
+    check('a node that took more still gets the longer confirmation first', first and len(first[1]) == 35, first)
+    again = node.say(report)
+    short = again[1] if again and len(again[1]) == 34 and again[1][-8:] == node.sign(again[1][:-8]) else b''
+    check('but the shorter, which every node opens, for the resend', short, again)
+    node.keep_fresh(short)
+    node.say(node.info(hw=hw + node.fresh.to_bytes(4, 'little')))  # as the firmware from before says it: no extras
+    check('then its info from before says it no longer takes more', node.row().get('takesMore') is False, node.row())
+    check('and it is heard, and confirmed as before', len(node.confirmed()) == 34 and node.row().get('ago', 99) <= 5, node.row())
+    control('end-alerts')
+
 
 def node_firmware_image():
     image = bytearray(os.urandom(3000))
