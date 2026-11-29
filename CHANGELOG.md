@@ -5,6 +5,13 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+### Fixed
+
+- A firmware file the hub refused from its first bytes, as one that is not firmware at all, now and then reset the
+  connection instead of saying why: the hub read the clock again as it refused it, a moment later than the time the
+  rest of its pass used, so the wait for the rest of the upload counted as some 49 days over, and the connection closed
+  with the upload unread. It also made one of the end-to-end tests fail now and then.
+
 ### Added
 
 - **Place it**, on a node's own page: for 5 minutes the node reports every 2 seconds, and the page shows its signal in

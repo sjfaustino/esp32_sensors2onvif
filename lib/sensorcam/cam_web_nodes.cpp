@@ -19,12 +19,12 @@ void CamWeb::dropNodeImage() {
   nodeImageOwner_ = nullptr;
 }
 
-void CamWeb::finishNodeImage(HttpConn& c, bool ok) {
+void CamWeb::finishNodeImage(HttpConn& c, bool ok, uint32_t now) {
   nodeImageOwner_ = nullptr;
   c.firmwareActive = false;
   c.nodeImage = false;
   c.discardLeft = c.firmwareLeft;
-  c.drainFrom = millis_();
+  c.drainFrom = now;  // as finishFirmware's
   c.firmwareLeft = 0;
   c.answered = true;
   CamNodeImage image;

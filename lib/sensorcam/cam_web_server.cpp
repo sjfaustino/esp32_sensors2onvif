@@ -467,9 +467,9 @@ bool CamWeb::authorized(const HttpConn& c, const std::string& headers) {
   return ok;
 }
 
-void CamWeb::finishFirmware(HttpConn& c, bool ok) {
+void CamWeb::finishFirmware(HttpConn& c, bool ok, uint32_t now) {
   if (c.nodeImage) {
-    finishNodeImage(c, ok);
+    finishNodeImage(c, ok, now);
     return;
   }
   // The signature is checked before the update is kept: a firmware not signed with the project's key never runs.
@@ -482,7 +482,7 @@ void CamWeb::finishFirmware(HttpConn& c, bool ok) {
   firmwareOwner_ = nullptr;
   c.firmwareActive = false;
   c.discardLeft = c.firmwareLeft;
-  c.drainFrom = millis_();
+  c.drainFrom = now;  // the pass's own time: a later reading would wrap the drain's elapsed time and close it at once
   c.firmwareLeft = 0;
   c.out = done ? jsonOk(JSON_OK)
           : signedOk && !current
@@ -504,11 +504,11 @@ void CamWeb::feedFirmware(HttpConn& c, const char* data, size_t n, uint32_t now)
   }
   c.firmwareLeft -= take;  // before finishing, so only the bytes still on their way are read and dropped
   if (!written) {
-    finishFirmware(c, false);
+    finishFirmware(c, false, now);
     return;
   }
   c.openedAt = now;  // the time limit is for a stalled upload, not a long one. A later clock reading here would make the elapsed time wrap.
-  if (!c.firmwareLeft) finishFirmware(c, true);
+  if (!c.firmwareLeft) finishFirmware(c, true, now);
 }
 
 bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {

@@ -143,7 +143,9 @@ class CamWeb {
   void shortOfMemory(HttpConn& c);
   void undoPull(HttpConn& c);  // see HttpConn::undoSub
   void feedFirmware(HttpConn& c, const char* data, size_t n, uint32_t now);
-  void finishFirmware(HttpConn& c, bool ok);
+  // now: the pass's own clock reading, which serviceHttp holds the drain to; a later one would make its elapsed time wrap,
+  // and the connection close at once with the refused body unread, which resets it before the answer is read.
+  void finishFirmware(HttpConn& c, bool ok, uint32_t now);
   void serveSnapshot(HttpConn& c);
 
   // ---- the API: the routes in cam_web_api.cpp, the handlers in cam_web_api_*.cpp by area ----
@@ -228,7 +230,7 @@ class CamWeb {
   std::string eventsTag() const;                         // changes whenever the Events page's list would, so an unchanged list is not built again
 
   // ---- pairing and node firmware files: cam_web_nodes.cpp ----
-  void finishNodeImage(HttpConn& c, bool ok);
+  void finishNodeImage(HttpConn& c, bool ok, uint32_t now);
   void startNodeImage(HttpConn& c, size_t length);
   void dropNodeImage();  // an upload abandoned partway through
 

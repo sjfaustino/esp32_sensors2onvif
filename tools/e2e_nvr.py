@@ -235,6 +235,15 @@ def hub_firmware_must_be_signed(s):
     check('a file shorter than a signature is refused', api('PUT', '/api/firmware', b'\xe9' * 50)[0] == 400)
     code, reply = api('PUT', '/api/firmware', signed(b'not firmware' * 500))
     check('other files are refused as firmware, signed or not', code == 400 and b'not valid firmware' in reply, (code, reply[:80]))
+    # Refused from its first bytes, the rest is read through before the answer. It once closed at once now and then,
+    # about 3 times in 100, with the rest unread, which resets the connection before the answer is read: so, many times.
+    answered = 0
+    for _ in range(100):
+        try:
+            answered += api('PUT', '/api/firmware', signed(b'not firmware' * 500))[0] == 400
+        except OSError:
+            pass
+    check('and its answer arrives every time, of 100', answered == 100, answered)
     check('and the next signed firmware is still accepted', api('PUT', '/api/firmware', signed(image))[0] == 200)
     # Never an older release than the hub's own (4000 here, as 0.4.0), whose faults may since have been fixed.
     code, reply = api('PUT', '/api/firmware', signed(image, 3999))
