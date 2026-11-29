@@ -2,6 +2,7 @@
 // open or hear leaves it resending every report, so each case is checked for the form and the mode it gives.
 #include "tests.h"
 #include "cam_confirm_rules.h"
+#include "cam_long_range.h"
 
 namespace {
 
@@ -84,7 +85,29 @@ static void a_test_from_the_node_rides_only_on_a_quiet_report() {
   TEST_ASSERT_TRUE(quiet.testAlert);
 }
 
+// The one rule for the board's radio and the PC build: in Long Range only while the radio hears it, to a node that said
+// it sends so, and never for a message that must go in the usual mode.
+static void long_range_goes_only_to_a_listed_node_while_allowed() {
+  CamLongRange lr;
+  const uint8_t a[6] = {2, 0, 0, 0, 0, 1}, b[6] = {2, 0, 0, 0, 0, 2};
+  lr.setNode(a, true);
+  TEST_ASSERT_FALSE(lr.sendsInIt(a, false));  // the radio does not hear it yet
+  lr.setAllowed(true);
+  TEST_ASSERT_TRUE(lr.sendsInIt(a, false));
+  TEST_ASSERT_FALSE(lr.sendsInIt(a, true));  // a resend its firmware may not hear in it
+  TEST_ASSERT_FALSE(lr.sendsInIt(b, false));
+  lr.setNode(a, true);  // said again: listed once
+  lr.setNode(b, true);
+  TEST_ASSERT_EQUAL(2, lr.count());
+  lr.setNode(a, false);
+  TEST_ASSERT_EQUAL(1, lr.count());
+  TEST_ASSERT_FALSE(lr.sendsInIt(a, false));
+  TEST_ASSERT_TRUE(lr.sendsInIt(b, false));
+  TEST_ASSERT_EQUAL_MEMORY(b, lr.at(0), 6);
+}
+
 void runConfirmTests() {
+  RUN_TEST(long_range_goes_only_to_a_listed_node_while_allowed);
   RUN_TEST(a_first_report_keeps_the_longer_form_and_the_test);
   RUN_TEST(a_report_without_the_hubs_number_is_asked_to_prove_itself);
   RUN_TEST(a_resend_is_confirmed_in_the_shorter_form);

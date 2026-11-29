@@ -2,6 +2,7 @@
 
 #include "hub_espnow.h"
 #include <esp_now.h>
+#include "cam_long_range.h"
 #include <esp_wifi.h>
 #include <freertos/queue.h>
 
@@ -19,7 +20,8 @@ static_assert(sizeof(SensorMessage::data) >= CAM_SEALED_EXTRA + S2O_REPORT_MAX, 
 static QueueHandle_t queue = nullptr;
 static volatile uint32_t dropped = 0;
 static bool running = false;
-static bool longRangeWanted = false, longRangeAllowed = false;
+static bool longRangeWanted = false;
+static CamLongRange longRange;  // whether the radio hears it, and the nodes answered in it
 static uint32_t longRangeCheckedAt = 0;
 static void checkLongRange();
 
@@ -58,16 +60,6 @@ void espNowDeliver(SensorCamServer& server) {
   while (queue && xQueueReceive(queue, &m, 0) == pdTRUE) server.espNowPacket(m.mac, m.data, m.len, m.rssi);
 }
 
-// The nodes that send in Long Range, which are answered in it: their messages go further, at 250 kbit/s.
-static uint8_t longRange[CAM_MAX_SENSORS][6];
-static int longRangeCount = 0;
-
-static bool inLongRange(const uint8_t mac[6]) {
-  for (int i = 0; i < longRangeCount; i++)
-    if (memcmp(longRange[i], mac, 6) == 0) return true;
-  return false;
-}
-
 // Changing the modes drops the Wi-Fi for a moment, so only when a node is set to use it. The hub's radio test showed the
 // Wi-Fi works as before with it allowed. Asked for before the Wi-Fi has started, as at boot, or lost when the Wi-Fi is
 // started again, it is put right from the loop, within 10 seconds.
@@ -75,10 +67,10 @@ static void checkLongRange() {
   if (!longRangeWanted) return;
   uint8_t modes = 0;
   if (esp_wifi_get_protocol(WIFI_IF_STA, &modes) != ESP_OK) {
-    longRangeAllowed = false;
+    longRange.setAllowed(false);
     return;
   }
-  longRangeAllowed = (modes & WIFI_PROTOCOL_LR) || esp_wifi_set_protocol(WIFI_IF_STA, modes | WIFI_PROTOCOL_LR) == ESP_OK;
+  longRange.setAllowed((modes & WIFI_PROTOCOL_LR) || esp_wifi_set_protocol(WIFI_IF_STA, modes | WIFI_PROTOCOL_LR) == ESP_OK);
 }
 
 void allowLongRange() {
@@ -88,14 +80,8 @@ void allowLongRange() {
   longRangeCheckedAt = millis();
 }
 
-void nodeLongRange(const uint8_t mac[6], bool on) {
-  for (int i = 0; i < longRangeCount; i++)
-    if (memcmp(longRange[i], mac, 6) == 0) {
-      if (!on) memmove(longRange[i], longRange[i + 1], (size_t)(--longRangeCount - i) * 6);
-      return;
-    }
-  if (on && longRangeCount < CAM_MAX_SENSORS) memcpy(longRange[longRangeCount++], mac, 6);
-}
+// A node that says it sends in Long Range is answered in it: its messages go further, at 250 kbit/s.
+void nodeLongRange(const uint8_t mac[6], bool on) { longRange.setNode(mac, on); }
 
 // ESP-NOW sends only to registered peers, and holds at most 20, so when it is full the first in its list makes room.
 void sendToNode(const uint8_t mac[6], const uint8_t* data, int len, bool usual) {
@@ -111,7 +97,7 @@ void sendToNode(const uint8_t mac[6], const uint8_t* data, int len, bool usual) 
       esp_now_add_peer(&peer);
     }
   }
-  bool lr = !usual && longRangeAllowed && inLongRange(mac);
+  bool lr = longRange.sendsInIt(mac, usual);
   esp_now_rate_config_t rate = {};
   rate.phymode = lr ? WIFI_PHY_MODE_LR : WIFI_PHY_MODE_11B;
   rate.rate = lr ? WIFI_PHY_RATE_LORA_250K : WIFI_PHY_RATE_1M_L;

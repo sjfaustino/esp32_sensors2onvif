@@ -170,13 +170,17 @@ class CamAlarm {
   SensorBoard sensors_;
   CamEventLog log_;
 
-  // Waiting to be sent once the reports are saved: 6 bytes of MAC address, then the message. A fixed table, so an alert is
-  // confirmed even when memory has run out.
+  // Waiting to be sent once the reports are saved. A fixed table, so an alert is confirmed even when memory has run out.
+  struct Confirmation {
+    uint8_t mac[6];
+    uint8_t len;
+    bool usualMode;  // in the usual mode even to a node answered in Long Range (cam_confirm_rules.h)
+    uint8_t message[CAM_SEALED_EXTRA + CAM_CONFIRMATION_LEN_MAX];
+  };
   static const int MAX_CONFIRMATIONS = 32;
   uint32_t unsavedSince_ = 0;  // saves have failed since then, by millis; 0 while they work
   uint32_t confirmUnsavedMs_ = CAM_CONFIRM_UNSAVED_MS;
-  uint8_t confirmations_[MAX_CONFIRMATIONS][7 + CAM_SEALED_EXTRA + CAM_CONFIRMATION_LEN_MAX];  // MAC, length, message
-  bool confirmUsual_[MAX_CONFIRMATIONS] = {};  // that one goes in the usual mode even to a node answered in Long Range
+  Confirmation confirmations_[MAX_CONFIRMATIONS] = {};
   int confirmCount_ = 0;
   uint32_t sealNumber_ = 0;    // for the hub's sealed messages; see CamStore::sealReserve
   uint32_t sealReserved_ = 0;  // the first not reserved yet

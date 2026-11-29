@@ -2,8 +2,8 @@
 
     python tools/hub_reach.py 192.168.1.236   # says what it finds
 
-It looks, in this order, at whether this PC reaches its own router (if not, the hub may be fine), whether the hub
-answers ping (its Wi-Fi is up, its web server is not), and whether a board with an ESP32's USB chip is plugged in to this
+It looks, in this order, at whether this PC reaches its own router, by ping or a connection, as many routers ignore
+ping (if neither, the hub may be fine), whether the hub answers ping (its Wi-Fi is up, its web server is not), and whether a board with an ESP32's USB chip is plugged in to this
 PC (so its serial log can be read without resetting it). Each is a few seconds at most, and none sends the hub anything
 but a ping and a TCP connection.
 """
@@ -68,12 +68,18 @@ def same_network(host, router):
         return True  # a name, not an address: no telling
 
 
+def router_answers(router):
+    """Whether this PC reaches its router: by ping, or, as many routers ignore ping, by a connection to its web page or
+    its name server. Only when neither answers is this PC taken to be off its network."""
+    return pings(router) or any(port_open(router, p, timeout=2) for p in (80, 443, 53))
+
+
 def diagnose(host, port=80):
     """One or two sentences on why the hub at host:port does not answer, for a failure message or a notification."""
     router = gateway()
-    if router and not pings(router):
-        return (f'This PC cannot reach its own router at {router}, so the hub may be fine: check this PC\'s network '
-                f'first.')
+    if router and not router_answers(router):
+        return (f'This PC may be off its own network: its router at {router} answers neither ping nor a connection, so '
+                f'the hub may be fine. Check this PC\'s network too.')
     if pings(host):
         if port_open(host, port):
             return (f'The hub answers ping and takes connections on port {port}, but does not answer requests: its web '

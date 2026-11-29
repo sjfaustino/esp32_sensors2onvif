@@ -12,6 +12,7 @@
 #include <random>
 #include <string>
 #include <thread>
+#include "cam_long_range.h"
 #include "cam_server.h"
 #ifdef HOST_COVERAGE
 extern "C" void __gcov_dump(void);
@@ -26,9 +27,8 @@ static uint32_t diskTotal = 10u * 1024 * 1024;  // a pretend storage size, which
 static bool onBackupNet = false;                // as the board's hub on its backup network; see network-backup
 static std::string lastSent;                    // the last ESP-NOW message the hub sent, as hex: this build has no radio to send it on
 static std::string allSent;                     // every one since "all-sent" was last asked, each as lastSent, joined by ";"
-static bool longRangeAllowed = false;           // as the board's radio would be, and the nodes answered in Long Range
-static std::string longRangeNodes;
-static std::string lastMode;  // what the last ESP-NOW message went in, as the board's radio would send it: "lr" or "usual"
+static CamLongRange longRange;                  // whether the radio would hear it, and the nodes answered in it, as on the board
+static std::string lastMode;                    // what the last ESP-NOW message went in, as the board's radio would send it: "lr" or "usual"
 
 // As on the board when memory is short and broken up: a request for a block larger than this fails, as the board's does.
 static std::atomic<size_t> largestBlock{0};  // 0 for no limit
@@ -87,7 +87,8 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
   } else if (command == "last-mode") {  // "lr" or "usual": the mode the last ESP-NOW message went in
     reply = lastMode;
   } else if (command == "long-range") {  // "allowed" or "not", then the nodes answered in Long Range
-    reply = (longRangeAllowed ? "allowed " : "not ") + longRangeNodes;
+    reply = longRange.allowed() ? "allowed " : "not ";
+    for (int i = 0; i < longRange.count(); i++) reply += camMacText(longRange.at(i)) + " ";
   } else if (command == "all-sent") {
     reply = allSent;
     allSent.clear();
@@ -285,7 +286,14 @@ class TestRadio : public CamRadio {
   bool addressSave(const CamAddress&) override { return true; }
   int wifiChannel() override { return 6; }
   bool hasEspNow() override { return true; }
-  void espNowSend(const uint8_t mac[6], const uint8_t* data, int len) override {
+  void espNowSend(const uint8_t mac[6], const uint8_t* data, int len) override { send(mac, data, len, false); }
+  void espNowSendUsual(const uint8_t mac[6], const uint8_t* data, int len) override { send(mac, data, len, true); }
+  void allowLongRange() override { longRange.setAllowed(true); }
+  void espNowLongRange(const uint8_t mac[6], bool on) override { longRange.setNode(mac, on); }
+
+ private:
+  // Kept for the commands, as the board's radio would send it: the mode by the board's own rule.
+  static void send(const uint8_t mac[6], const uint8_t* data, int len, bool usual) {
     char hex[3];
     lastSent.clear();
     for (int i = 0; i < 6; i++) {
@@ -298,18 +306,7 @@ class TestRadio : public CamRadio {
       lastSent += hex;
     }
     if (allSent.size() < 400000) allSent += (allSent.empty() ? "" : ";") + lastSent;
-    lastMode = longRangeAllowed && longRangeNodes.find(camMacText(mac) + " ") != std::string::npos ? "lr" : "usual";
-  }
-  void espNowSendUsual(const uint8_t mac[6], const uint8_t* data, int len) override {
-    espNowSend(mac, data, len);
-    lastMode = "usual";
-  }
-  void allowLongRange() override { longRangeAllowed = true; }
-  void espNowLongRange(const uint8_t mac[6], bool on) override {
-    std::string m = camMacText(mac);
-    size_t at = longRangeNodes.find(m + " ");
-    if (on && at == std::string::npos) longRangeNodes += m + " ";
-    if (!on && at != std::string::npos) longRangeNodes.erase(at, m.size() + 1);
+    lastMode = longRange.sendsInIt(mac, usual) ? "lr" : "usual";
   }
 };
 

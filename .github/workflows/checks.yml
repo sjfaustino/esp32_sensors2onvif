@@ -56,6 +56,51 @@ jobs:
       - name: Unit tests
         run: pio test -e native
 
+  # The nodes in the field run released firmware: each of the node's two newest releases against this hub, and a node
+  # going back to it from the node's present firmware, as an undone update leaves it, with the node project's own
+  # tools/versions_check.py. Here, not only in the node's CI, so a hub that would leave released nodes unheard fails
+  # before it can be released: twice the hub's 0.10.0 did, found only by the node's checks after it was out.
+  released-nodes:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0  # tools/version.py names the build with git describe
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: sjfaustino/esp32_sensors2onvif_node
+          path: node
+          fetch-depth: 0  # its releases, by tag
+          submodules: true
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'node/platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio cryptography
+
+      - name: The node's releases against this hub
+        shell: bash
+        run: |
+          # The node's hub, as this commit: its submodule moved here, with the hub's tags for the hub's release before.
+          git -C node/hub fetch --quiet "$(pwd)" HEAD
+          git -C node/hub checkout --quiet FETCH_HEAD
+          git -C node/hub fetch --quiet --tags origin
+          cd node
+          pio run -e sim
+          pio run -e host -d hub
+          for tag in $(git tag --list 'v*' --sort=-v:refname | head -n 2); do
+            python tools/versions_check.py --node-release "$tag" --hub-here-only
+          done
+
   end-to-end:
     runs-on: windows-latest
     timeout-minutes: 30

@@ -9,7 +9,8 @@ notices it did not come. This asks the hub's /status every --every seconds and, 
 unanswered (5 minutes by default), sends a notification saying why, as far as this machine can tell (tools/hub_reach.py),
 then again every --remind minutes while it stays silent, and once when it is back, with how long it was gone and why it
 last restarted. Silence is counted in tries, not by the clock, so a PC that slept does not report the hub silent on
-waking; and while this PC cannot reach its own router, it waits rather than blaming the hub.
+waking. While this PC looks off its own network the notification still goes, saying so: a router may ignore ping,
+and a notice that is wrong costs less than one never sent.
 
 Where to send: by default where the hub's own Notifications send, read from the hub while it answers and kept in
 --state, so a watcher started while the hub is down still knows. The hub does not give out an ntfy or Gotify token;
@@ -21,7 +22,7 @@ tools/update_hub.py reads it, from HUB_PASSWORD or include/secrets.h, and never 
 To run it at each logon of a Windows PC, with no window, also on battery, and started again should it stop (in
 PowerShell; stop it with Stop-ScheduledTask "Watch hub"):
 
-    $a = New-ScheduledTaskAction pyw '"C:\\path\\to\\tools\\watch_hub.py" 192.168.1.236 --log "%USERPROFILE%\\.sensors2onvif\\watch_hub.log"'
+    $a = New-ScheduledTaskAction pyw '"C:\\path\\to\\tools\\watch_hub.py" 192.168.1.236 --log "%USERPROFILE%\\.sensors2onvif-watch\\watch_hub.log"'
     $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 `
          -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
     Register-ScheduledTask "Watch hub" -Action $a -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME) -Settings $s
@@ -38,7 +39,8 @@ import urllib.parse
 from hub_reach import diagnose
 from update_hub import Hub, password
 
-DEFAULT_STATE = os.path.join(os.path.expanduser('~'), '.sensors2onvif', 'watch_hub.json')
+# Apart from ~/.sensors2onvif, which holds the firmware signing key and nothing else.
+DEFAULT_STATE = os.path.join(os.path.expanduser('~'), '.sensors2onvif-watch', 'watch_hub.json')
 TAGS = {3: 'bell', 4: 'warning', 5: 'rotating_light'}
 
 
@@ -191,10 +193,9 @@ def main():
             due = told_at is None or now - told_at >= args.remind * 60
             if not due:
                 continue
+            # Sent even when this PC looks off its network: a notice that is wrong costs less than one never sent, and
+            # one that cannot leave fails here and is tried again at the next try.
             why = diagnose(args.host, args.port)
-            if why.startswith('This PC cannot reach its own router'):
-                log(why)  # nothing could be sent anyway, and the hub may be fine
-                continue
             gone = time.time() - silent_since
             sent = notifier().send(f'{name}: hub silent', 5,
                                    f'{name} has not answered for {minutes(gone)}. No alert from it reaches the NVR '

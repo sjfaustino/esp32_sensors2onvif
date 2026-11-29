@@ -89,11 +89,13 @@ void CamAlarm::tick(uint32_t now) {
     else if (!unsavedSince_)
       unsavedSince_ = now ? now : 1;  // never later than now, which would make the elapsed time wrap
     bool confirm = kept || now - unsavedSince_ >= confirmUnsavedMs_;
-    for (int i = 0; confirm && radio_->hasEspNow() && i < confirmCount_; i++)
-      if (confirmUsual_[i])
-        radio_->espNowSendUsual(confirmations_[i], confirmations_[i] + 7, confirmations_[i][6]);
+    for (int i = 0; confirm && radio_->hasEspNow() && i < confirmCount_; i++) {
+      const Confirmation& c = confirmations_[i];
+      if (c.usualMode)
+        radio_->espNowSendUsual(c.mac, c.message, c.len);
       else
-        radio_->espNowSend(confirmations_[i], confirmations_[i] + 7, confirmations_[i][6]);
+        radio_->espNowSend(c.mac, c.message, c.len);
+    }
     confirmCount_ = 0;  // unconfirmed, the sensors resend, and each resend tries the save again
   }
   if (log_.waiting()) log_.save(outside_.downloadingHistory());  // events from anything else: an addition to the log is cheap
@@ -494,8 +496,8 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
   // A sealed report is confirmed sealed, as the confirmation repeats what it said, and in the form it came in, so a node
   // from before the present form can read it.
   if (confirmCount_ < MAX_CONFIRMATIONS) {
-    uint8_t* slot = confirmations_[confirmCount_++];
-    memcpy(slot, mac, 6);
+    Confirmation& slot = confirmations_[confirmCount_++];
+    memcpy(slot.mac, mac, 6);
     CamForNode extra = forNode(id);
     CamConfirmFacts facts;
     facts.paired = node->paired;
@@ -504,7 +506,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     facts.resends = h.resends;
     facts.active = r.active;
     facts.inLongRange = node->info.longRange;
-    confirmUsual_[confirmCount_ - 1] = camConfirmRules(facts, extra).usualMode;  // cam_confirm_rules.h says why
+    slot.usualMode = camConfirmRules(facts, extra).usualMode;  // cam_confirm_rules.h says why
     if (extra.testAlert) {
       node->testSent = true;
       node->testFresh = extra.fresh;
@@ -524,9 +526,9 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     if (sealed && takeSeal(number)) {
       uint8_t body[S2O_CONFIRMATION_BODY_MAX];
       int len = camConfirmationBody(r, extra, body);
-      slot[6] = (uint8_t)camSeal(mac, number, body, len, key, true, slot + 7, sealed == CAM_SEALED_OLD);
+      slot.len = (uint8_t)camSeal(mac, number, body, len, key, true, slot.message, sealed == CAM_SEALED_OLD);
     } else {
-      slot[6] = (uint8_t)camConfirmationInto(mac, r, extra, key, slot + 7);
+      slot.len = (uint8_t)camConfirmationInto(mac, r, extra, key, slot.message);
     }
   }
   // After the confirmation is queued, as this may need memory, and an alert must not wait on it.
