@@ -35,7 +35,8 @@ import time
 from hub_reach import diagnose
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if sys.stdout is not None:  # None under pyw, as when tools/watch_hub.py runs with no console
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
 
 def fail(text):

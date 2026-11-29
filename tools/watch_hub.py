@@ -18,9 +18,13 @@ as the hub's settings name them. Best on a machine that stays on and is not on t
 alarm on the hub's channel is still the first line, and this the second. The hub's password is read as
 tools/update_hub.py reads it, from HUB_PASSWORD or include/secrets.h, and never printed.
 
-To run it at every start of a Windows PC, as the user who runs it now (stop it with schtasks /end /tn "Watch hub"):
+To run it at each logon of a Windows PC, with no window, also on battery, and started again should it stop (in
+PowerShell; stop it with Stop-ScheduledTask "Watch hub"):
 
-    schtasks /create /tn "Watch hub" /sc onlogon /rl limited /tr "py C:\\path\\to\\tools\\watch_hub.py 192.168.1.236"
+    $a = New-ScheduledTaskAction pyw '"C:\\path\\to\\tools\\watch_hub.py" 192.168.1.236 --log "%USERPROFILE%\\.sensors2onvif\\watch_hub.log"'
+    $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 `
+         -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
+    Register-ScheduledTask "Watch hub" -Action $a -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME) -Settings $s
 """
 import argparse
 import base64
@@ -124,7 +128,11 @@ def main():
     p.add_argument('--name', help="the hub's name in messages (default: its address)")
     p.add_argument('--state', default=DEFAULT_STATE, help='where the copied settings are kept')
     p.add_argument('--test', action='store_true', help='send one test notification, and stop')
+    p.add_argument('--log', help='add what it does to this file, as when run by pyw, which has no console')
     args = p.parse_args()
+    if args.log:
+        os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+        sys.stdout = sys.stderr = open(args.log, 'a', encoding='utf-8', buffering=1)
 
     hub = Hub(args.host, password(), args.port)
     name = args.name or f'hub {args.host}'
