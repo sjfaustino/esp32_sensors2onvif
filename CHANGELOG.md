@@ -5,6 +5,10 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-11-29
+
+Update the hub to this before any node to the node's v0.6.0: a node whose update to it is undone is heard only by this.
+
 ### Fixed
 
 - A node back on firmware from before its v0.6.0, as when its update to it is undone, was never heard again: the hub
@@ -573,7 +577,8 @@ The first numbered release.
 - 111 unit tests, an end-to-end test of 617 checks playing the NVR's part, and the pages in a real browser, all run on
   every push.
 
-[Unreleased]: https://github.com/sjfaustino/esp32_sensors2onvif/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/sjfaustino/esp32_sensors2onvif/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/sjfaustino/esp32_sensors2onvif/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/sjfaustino/esp32_sensors2onvif/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/sjfaustino/esp32_sensors2onvif/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/sjfaustino/esp32_sensors2onvif/compare/v0.8.0...v0.8.1
