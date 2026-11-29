@@ -199,6 +199,9 @@ class CamRadio {
   virtual bool hasEspNow() { return false; }
   // Sends an ESP-NOW message, a confirmation, to a sensor node. Called from the task that calls poll().
   virtual void espNowSend(const uint8_t mac[6], const uint8_t* data, int len) {}
+  // The same, in the usual mode even to a node answered in Long Range, for a node that may not hear that: one back on
+  // firmware from before Long Range, as when its update was undone.
+  virtual void espNowSendUsual(const uint8_t mac[6], const uint8_t* data, int len) { espNowSend(mac, data, len); }
   // Lets the radio hear and send ESP-NOW's Long Range mode beside the usual ones, for nodes set to use it. The first call
   // drops the Wi-Fi for a moment, as the radio changes modes; later ones do nothing.
   virtual void allowLongRange() {}

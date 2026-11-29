@@ -22,6 +22,7 @@ class CamSensorTable {
     uint32_t counter = 0;    // the last report number, used only to ignore resends
     uint32_t counterAt = 0;  // when it arrived
     bool counterActive = false;
+    uint8_t resends = 0;    // of that report: their confirmations go in turn in the usual mode and in Long Range
     bool reported = false;  // the state the sensor last reported, for the event history
     int8_t rssi = 0;        // signal of the last ESP-NOW packet, in dBm; 0 until one arrives
     bool lowBattery = false;

@@ -98,7 +98,7 @@ void nodeLongRange(const uint8_t mac[6], bool on) {
 }
 
 // ESP-NOW sends only to registered peers, and holds at most 20, so when it is full the first in its list makes room.
-void sendToNode(const uint8_t mac[6], const uint8_t* data, int len) {
+void sendToNode(const uint8_t mac[6], const uint8_t* data, int len, bool usual) {
   if (!esp_now_is_peer_exist(mac)) {
     esp_now_peer_info_t peer = {};
     memcpy(peer.peer_addr, mac, 6);
@@ -111,7 +111,7 @@ void sendToNode(const uint8_t mac[6], const uint8_t* data, int len) {
       esp_now_add_peer(&peer);
     }
   }
-  bool lr = longRangeAllowed && inLongRange(mac);
+  bool lr = !usual && longRangeAllowed && inLongRange(mac);
   esp_now_rate_config_t rate = {};
   rate.phymode = lr ? WIFI_PHY_MODE_LR : WIFI_PHY_MODE_11B;
   rate.rate = lr ? WIFI_PHY_RATE_LORA_250K : WIFI_PHY_RATE_1M_L;

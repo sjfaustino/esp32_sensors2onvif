@@ -470,6 +470,23 @@ def node_lost_alerts_and_long_range(s, node):
     check('its confirmation lets it, without asking it to', body[21] & 128 == 128 and body[21] & 64 == 0, body.hex())
     node.say(info(2, long_range=True))
     check('once it says it chose it, it is answered in it', node.folder in control('long-range'), control('long-range'))
+
+    # Back on firmware from before Long Range, as when its update was undone, it hears only the usual mode, and it resends
+    # what it is answered in Long Range, the hub taking it for the firmware its last info named.
+    control('end-alerts')
+    report = node.report(1)
+    node.say(report)
+    check('a report is confirmed in Long Range to a node that said it sends so', control('last-mode') == 'lr')
+    answers = []
+    for _ in range(3):
+        node.say(report)
+        answers.append(control('last-mode'))
+    check('its resends in turn in the usual mode and in Long Range, the usual first', answers == ['usual', 'lr', 'usual'], answers)
+    control('end-alerts')
+    node.say(node.report(1))
+    check('a new report is answered in Long Range again', control('last-mode') == 'lr')
+    control('end-alerts')
+
     node.say(info(2))
     api('POST', f'/api/node-settings?path={node.folder}', 'longRange=0')
     check('a Long Range value the page does not offer is taken as never', api('POST', f'/api/node-settings?path={node.folder}', 'longRange=3')[0] == 200

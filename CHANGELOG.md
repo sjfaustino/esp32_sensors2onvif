@@ -5,6 +5,13 @@ before that, a new minor version may change settings or the messages.
 
 ## [Unreleased]
 
+### Fixed
+
+- A node answered in Long Range, as its info said it sends in it, and then back on firmware from before its v0.6.0, as
+  when its update is undone, was never heard again: such firmware cannot hear Long Range, and the hub kept answering in
+  it. Its resends are now answered in turn in the usual mode and in Long Range, the usual first, so either kind of node
+  hears every other one; its info then tells the hub what it runs. Found by the node's new check of mixed versions.
+
 ## [0.10.1] - 2026-11-29
 
 Update the hub to this before any node to the node's v0.6.0: a node whose update to it is undone is heard only by this.

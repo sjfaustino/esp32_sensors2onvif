@@ -28,6 +28,7 @@ static std::string lastSent;                    // the last ESP-NOW message the 
 static std::string allSent;                     // every one since "all-sent" was last asked, each as lastSent, joined by ";"
 static bool longRangeAllowed = false;           // as the board's radio would be, and the nodes answered in Long Range
 static std::string longRangeNodes;
+static std::string lastMode;  // what the last ESP-NOW message went in, as the board's radio would send it: "lr" or "usual"
 
 // As on the board when memory is short and broken up: a request for a block larger than this fails, as the board's does.
 static std::atomic<size_t> largestBlock{0};  // 0 for no limit
@@ -83,6 +84,8 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
   } else if (command == "last-sent") {  // answered "done last-sent: MAC HEX", or "done last-sent" when nothing was sent
     reply = lastSent;
     lastSent.clear();
+  } else if (command == "last-mode") {  // "lr" or "usual": the mode the last ESP-NOW message went in
+    reply = lastMode;
   } else if (command == "long-range") {  // "allowed" or "not", then the nodes answered in Long Range
     reply = (longRangeAllowed ? "allowed " : "not ") + longRangeNodes;
   } else if (command == "all-sent") {
@@ -295,6 +298,11 @@ class TestRadio : public CamRadio {
       lastSent += hex;
     }
     if (allSent.size() < 400000) allSent += (allSent.empty() ? "" : ";") + lastSent;
+    lastMode = longRangeAllowed && longRangeNodes.find(camMacText(mac) + " ") != std::string::npos ? "lr" : "usual";
+  }
+  void espNowSendUsual(const uint8_t mac[6], const uint8_t* data, int len) override {
+    espNowSend(mac, data, len);
+    lastMode = "usual";
   }
   void allowLongRange() override { longRangeAllowed = true; }
   void espNowLongRange(const uint8_t mac[6], bool on) override {

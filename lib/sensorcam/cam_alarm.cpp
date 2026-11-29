@@ -89,7 +89,10 @@ void CamAlarm::tick(uint32_t now) {
       unsavedSince_ = now ? now : 1;  // never later than now, which would make the elapsed time wrap
     bool confirm = kept || now - unsavedSince_ >= confirmUnsavedMs_;
     for (int i = 0; confirm && radio_->hasEspNow() && i < confirmCount_; i++)
-      radio_->espNowSend(confirmations_[i], confirmations_[i] + 7, confirmations_[i][6]);
+      if (confirmUsual_[i])
+        radio_->espNowSendUsual(confirmations_[i], confirmations_[i] + 7, confirmations_[i][6]);
+      else
+        radio_->espNowSend(confirmations_[i], confirmations_[i] + 7, confirmations_[i][6]);
     confirmCount_ = 0;  // unconfirmed, the sensors resend, and each resend tries the save again
   }
   if (log_.waiting()) log_.save(outside_.downloadingHistory());  // events from anything else: an addition to the log is cheap
@@ -465,11 +468,13 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
   // The test alert the node was asked for: it carries the number sent with that ask, and goes as the hub's own test
   // alert does, logged and sent as a test, and checked as delivered.
   bool test = node->testSent && r.active && r.fresh && r.fresh == node->testFresh;
+  if (resend && h.resends < 255) h.resends++;
   if (!resend) {
     h.counterSeen = true;
     h.counter = r.counter;
     h.counterAt = now;
     h.counterActive = r.active;
+    h.resends = 0;
     if (test) {
       node->testAsked = node->testSent = false;
       node->tested = true;
@@ -497,6 +502,10 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     // for the newer firmware it last said it ran. Answered longer for good, that node would resend every report and never
     // be heard again. Every node opens the shorter, and the info it sends once confirmed says what it takes.
     if (resend) extra.more = extra.testAlert = false;
+    // Likewise a node answered in Long Range, as its last info said it sends so: back on firmware from before, it hears
+    // only the usual mode. Its resends are answered in turn in the usual mode and in Long Range, so either kind of node
+    // hears every other one, and the first in the usual mode.
+    confirmUsual_[confirmCount_ - 1] = resend && node->info.longRange && (h.resends & 1);
     // A test from the node rides only on the confirmation of a report that is not an alert, so the only alert that can
     // carry its number after it is the test.
     extra.testAlert = extra.testAlert && !r.active;
