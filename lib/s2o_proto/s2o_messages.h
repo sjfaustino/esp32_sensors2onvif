@@ -69,8 +69,9 @@ bool s2oReadReport(const uint8_t* body, int len, S2oReport& out);
 // being placed, so report again in S2O_PLACE_EVERY_S, showing the signal on its light; 16: blink, so someone can find
 // it; 32: the hub reads the info's extra fields, after its number, and ignores any it does not know; 64: send in ESP-NOW's
 // Long Range mode, as set for this node on the hub; 128: the node may move to Long Range by itself while the usual mode
-// struggles, as the hub hears both), and the fresh number for its next report. Then the signature. A
-// node ignores flags it does not know.
+// struggles, as the hub hears both), and the fresh number for its next report. To a node that takes more (its info's
+// extras say a second sensor, S2O_INFO_EXTRAS), one more byte of flags (1: send a test alert from the node itself, as
+// asked on the hub's page). Then the signature. A node ignores flags it does not know.
 struct S2oForNode {
   uint32_t hubTime = 0;
   uint32_t everyS = 0;
@@ -85,11 +86,14 @@ struct S2oForNode {
   bool longRange = false;
   bool longRangeAllowed = false;
   uint32_t fresh = 0;
+  bool more = false;  // the second byte of flags goes too, to a node that takes it; a node from before would refuse it
+  bool testAlert = false;
 };
 const uint32_t S2O_PLACE_EVERY_S = 2;
-const int S2O_CONFIRMATION_BODY = 26;
-const int S2O_CONFIRMATION_LEN = S2O_CONFIRMATION_BODY + S2O_SIG_LEN;
-void s2oConfirmationBody(const S2oReport& r, const S2oForNode& forNode, uint8_t out[S2O_CONFIRMATION_BODY]);
+const int S2O_CONFIRMATION_BODY = 26, S2O_CONFIRMATION_BODY_MAX = S2O_CONFIRMATION_BODY + 1;
+const int S2O_CONFIRMATION_LEN = S2O_CONFIRMATION_BODY + S2O_SIG_LEN, S2O_CONFIRMATION_LEN_MAX = S2O_CONFIRMATION_BODY_MAX + S2O_SIG_LEN;
+// Its length: S2O_CONFIRMATION_BODY, one more with forNode.more.
+int s2oConfirmationBody(const S2oReport& r, const S2oForNode& forNode, uint8_t out[S2O_CONFIRMATION_BODY_MAX]);
 // True when body is a confirmation of exactly this report; forNode gets what came with it.
 bool s2oReadConfirmation(const uint8_t* body, int len, const S2oReport& r, S2oForNode& forNode);
 
@@ -123,17 +127,24 @@ struct S2oHardware {
   uint8_t tamperPin = S2O_PIN_NONE;
   uint8_t batteryPin = S2O_PIN_NONE;
   uint8_t cell = S2O_CELL_NONE;
+  // A second sensor, the node's input 3: its kind, S2O_SENSOR_NONE for none, and its pin. Only a node that takes more
+  // runs one (S2O_INFO_EXTRAS), and only it is sent these, in the longer settings message.
+  uint8_t sensor2 = 0;
+  uint8_t sensor2Pin = S2O_PIN_NONE;
   bool operator==(const S2oHardware& o) const {
     return number == o.number && sensor == o.sensor && sensorPin == o.sensorPin && tamperPin == o.tamperPin && batteryPin == o.batteryPin &&
-           cell == o.cell;
+           cell == o.cell && sensor2 == o.sensor2 && sensor2Pin == o.sensor2Pin;
   }
 };
+const uint8_t S2O_SENSOR_NONE = 0;
 const int S2O_HARDWARE_FIELDS = 9;
-const int S2O_HARDWARE_BODY = 1 + S2O_HARDWARE_FIELDS;
-const int S2O_HARDWARE_LEN = S2O_HARDWARE_BODY + S2O_SIG_LEN;
+const int S2O_HARDWARE_BODY = 1 + S2O_HARDWARE_FIELDS, S2O_HARDWARE_BODY_MORE = S2O_HARDWARE_BODY + 2;
+const int S2O_HARDWARE_LEN = S2O_HARDWARE_BODY + S2O_SIG_LEN, S2O_HARDWARE_LEN_MORE = S2O_HARDWARE_BODY_MORE + S2O_SIG_LEN;
 const int S2O_HARDWARE_ASK_LEN = 1 + S2O_SIG_LEN;
 void s2oHardwareAsk(S2oKey key, const uint8_t nodeMac[6], uint8_t out[S2O_HARDWARE_ASK_LEN]);
-void s2oHardwareMessage(S2oKey key, const uint8_t nodeMac[6], const S2oHardware& hw, uint8_t out[S2O_HARDWARE_LEN]);
+// Its length. more: with the second sensor after the rest, for a node that takes more; never to one from before, which
+// would refuse it.
+int s2oHardwareMessage(S2oKey key, const uint8_t nodeMac[6], const S2oHardware& hw, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more = false);
 // The settings in a hardware message without its signature, which is the caller's to check; false for one that is not,
 // or names a sensor or cell this code does not know.
 bool s2oReadHardware(const uint8_t* body, int len, S2oHardware& out);
@@ -188,11 +199,14 @@ struct S2oInfo {
   //   sends (u8): how many times it sent its last alert before the hub confirmed it, through every wake that took; 1 when
   //     the first arrived, 0 for none yet
   //   lost (u16): alerts it held unconfirmed when it lost power, since it was set up, which the hub never got
+  //   its second sensor's kind and pin (u8 each), as it runs them; saying them says the node takes more: the
+  //     confirmation's second byte of flags, and the longer hardware settings
   bool hasExtras = false;
   uint8_t sends = 0;
   uint16_t lost = 0;
+  bool takesMore = false;  // the extras said the second sensor, which the info's hardware then holds
 };
-const int S2O_INFO_EXTRAS = 3;
+const int S2O_INFO_EXTRAS = 5, S2O_INFO_EXTRAS_FIRST = 3;  // and those of the firmware before the second sensor
 const int S2O_INFO_HEAD = 17;
 const int S2O_INFO_MAX = S2O_INFO_HEAD + 2 * (1 + S2O_TEXT_MAX) + S2O_HARDWARE_FIELDS + 4 + S2O_INFO_EXTRAS + S2O_SIG_LEN;
 // Copies text into a field, cut to S2O_TEXT_MAX, with anything not printable ASCII made '?', so the rest still arrives.

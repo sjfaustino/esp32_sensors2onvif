@@ -454,12 +454,22 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     node->alertTimeDue = true;
     node->alertAt = now;
   }
+  // The test alert the node was asked for: it carries the number sent with that ask, and goes as the hub's own test
+  // alert does, logged and sent as a test, and checked as delivered.
+  bool test = node->testSent && r.active && r.fresh && r.fresh == node->testFresh;
   if (!resend) {
     h.counterSeen = true;
     h.counter = r.counter;
     h.counterAt = now;
     h.counterActive = r.active;
-    applyReport(id, r, now, present);
+    if (test) {
+      node->testAsked = node->testSent = false;
+      node->tested = true;
+      node->testAt = now;
+      testAlert(id);
+    } else {
+      applyReport(id, r, now, present);
+    }
     if (node->paired) {  // a new number for the next report; the one before stays good, for a confirmation that was lost
       node->freshBefore = node->fresh;
       node->fresh = freshNumber();
@@ -474,6 +484,13 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     memcpy(slot, mac, 6);
     CamForNode extra = forNode(id);
     extra.prove = node->paired && !present;
+    // A test from the node rides only on the confirmation of a report that is not an alert, so the only alert that can
+    // carry its number after it is the test.
+    extra.testAlert = extra.testAlert && !r.active;
+    if (extra.testAlert) {
+      node->testSent = true;
+      node->testFresh = extra.fresh;
+    }
     if (extra.find) {  // a node on the shared key has no number to show it got it: asked once
       node->findSent = true;
       node->findFresh = extra.fresh;
@@ -487,12 +504,11 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     // what the report said, but a number used twice would show far more.
     uint32_t number = 0;
     if (sealed && takeSeal(number)) {
-      uint8_t body[CAM_CONFIRMATION_BODY];
-      camConfirmationBody(r, extra, body);
-      slot[6] = (uint8_t)camSeal(mac, number, body, sizeof(body), key, true, slot + 7, sealed == CAM_SEALED_OLD);
+      uint8_t body[S2O_CONFIRMATION_BODY_MAX];
+      int len = camConfirmationBody(r, extra, body);
+      slot[6] = (uint8_t)camSeal(mac, number, body, len, key, true, slot + 7, sealed == CAM_SEALED_OLD);
     } else {
-      slot[6] = CAM_CONFIRMATION_LEN;
-      camConfirmationInto(mac, r, extra, key, slot + 7);
+      slot[6] = (uint8_t)camConfirmationInto(mac, r, extra, key, slot + 7);
     }
   }
   // After the confirmation is queued, as this may need memory, and an alert must not wait on it.
@@ -565,6 +581,14 @@ bool CamAlarm::setFinding(const uint8_t mac[6], bool on) {
   if (!node) return false;
   node->findAsked = on;
   node->findSent = false;
+  return true;
+}
+
+bool CamAlarm::setNodeTest(const uint8_t mac[6], bool on) {
+  Node* node = table_.nodeByMac(mac);
+  if (!node) return false;
+  node->testAsked = on;
+  node->testSent = false;
   return true;
 }
 
@@ -659,6 +683,8 @@ CamForNode CamAlarm::forNode(int id) const {
   e.readsExtras = true;
   e.longRange = node.settings.longRange == CAM_LONG_RANGE_ALWAYS;
   e.longRangeAllowed = node.settings.longRange == CAM_LONG_RANGE_AUTO;
+  e.more = node.info.takesMore;
+  e.testAlert = e.more && node.testAsked;
   e.fresh = node.fresh;
   return e;
 }
@@ -786,7 +812,11 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
     nodeEvent(id, CAM_EVENT_NODE_FAULT, true);
   }
   // Alerts the node held when it lost power never reached the hub: what it saw went unrecorded, so it is sent.
-  if (known && info.lost > old.lost) nodeEvent(id, CAM_EVENT_NODE_ALERTS_LOST, true);
+  if (known && info.lost > old.lost) {
+    node.lostAt = now;
+    node.lostRecently = true;
+    nodeEvent(id, CAM_EVENT_NODE_ALERTS_LOST, true);
+  }
   // How an update the hub offered ended, so the history says what became of it. Only a failure is sent.
   if (known && f && info.version == f->version && old.version != f->version) {
     node.stoppedFor = 0;

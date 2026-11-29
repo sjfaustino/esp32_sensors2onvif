@@ -328,6 +328,65 @@ static void parsers_survive_any_input() {
 // Placing a node, finding it, the hub saying it reads the info's extras, and Long Range: flags 8, 16, 32 and 64, each
 // read back alone. The extras after the hub's number in the info, which a reader from before would refuse, read back,
 // with anything after them from later firmware ignored; and the info's Long Range flag.
+// A second sensor and a test from the node: the confirmation's second byte of flags, only with more, which a node from
+// before would refuse; the longer hardware settings; the second sensor in the info's extras; and its pins checked.
+static void a_second_sensor_and_a_test_from_the_node_travel() {
+  S2oReport r;
+  r.counter = 9;
+  S2oForNode e, got;
+  uint8_t conf[S2O_CONFIRMATION_BODY_MAX];
+  TEST_ASSERT_EQUAL(S2O_CONFIRMATION_BODY, s2oConfirmationBody(r, e, conf));  // as before, to a node from before
+  e.more = true;
+  e.testAlert = true;
+  TEST_ASSERT_EQUAL(S2O_CONFIRMATION_BODY_MAX, s2oConfirmationBody(r, e, conf));
+  TEST_ASSERT_EQUAL_UINT8(1, conf[26]);
+  TEST_ASSERT_TRUE(s2oReadConfirmation(conf, S2O_CONFIRMATION_BODY_MAX, r, got) && got.more && got.testAlert);
+  TEST_ASSERT_TRUE(s2oReadConfirmation(conf, S2O_CONFIRMATION_BODY, r, got) && !got.more && !got.testAlert);
+
+  uint8_t key[20] = {1}, mac[6] = {2, 0, 0, 0, 0, 7}, msg[S2O_HARDWARE_LEN_MORE];
+  S2oKey k = {key, sizeof(key)};
+  S2oHardware hw, back;
+  hw.number = 5;
+  hw.sensor = S2O_SENSOR_HC_SR501;
+  hw.sensorPin = 4;
+  hw.sensor2 = S2O_SENSOR_GENERIC_HIGH;
+  hw.sensor2Pin = 2;
+  TEST_ASSERT_EQUAL(S2O_HARDWARE_LEN, s2oHardwareMessage(k, mac, hw, msg));  // without it, to a node from before
+  TEST_ASSERT_TRUE(s2oReadHardware(msg, S2O_HARDWARE_BODY, back) && back.sensor2 == S2O_SENSOR_NONE);
+  TEST_ASSERT_EQUAL(S2O_HARDWARE_LEN_MORE, s2oHardwareMessage(k, mac, hw, msg, true));
+  TEST_ASSERT_TRUE(s2oSignatureOk(k, mac, msg, S2O_HARDWARE_LEN_MORE));
+  TEST_ASSERT_TRUE(s2oReadHardware(msg, S2O_HARDWARE_BODY_MORE, back) && back == hw);
+  msg[S2O_HARDWARE_BODY] = S2O_SENSOR_KINDS;  // a kind this code does not know
+  TEST_ASSERT_FALSE(s2oReadHardware(msg, S2O_HARDWARE_BODY_MORE, back));
+
+  S2oInfo info;
+  s2oSetText(info.version, "v0.6.0");
+  info.hasHardware = info.hasFresh = info.hasExtras = true;
+  info.hardware = hw;
+  uint8_t body[S2O_INFO_MAX];
+  S2oInfo read;
+  TEST_ASSERT_TRUE(s2oReadInfo(body, s2oInfoBody(info, body), read));
+  TEST_ASSERT_TRUE(read.takesMore && read.hardware == hw);
+
+  const char* why = nullptr;
+  TEST_ASSERT_TRUE(s2oHardwareValid(hw, S2O_CHIP_ESP32C6, &why));
+  S2oHardware bad = hw;
+  bad.sensor2Pin = hw.sensorPin;
+  TEST_ASSERT_FALSE(s2oHardwareValid(bad, S2O_CHIP_ESP32C6, &why));  // a pin used twice
+  bad = hw;
+  bad.sensor2Pin = 9;
+  TEST_ASSERT_FALSE(s2oHardwareValid(bad, S2O_CHIP_ESP32C6, &why));  // cannot wake it
+  bad = hw;
+  bad.sensor2 = S2O_SENSOR_NONE;
+  TEST_ASSERT_FALSE(s2oHardwareValid(bad, S2O_CHIP_ESP32C6, &why));  // a pin without a kind
+  bad = hw;
+  bad.sensorPin = 4;
+  bad.sensor2Pin = 2;
+  bad.sensor2 = S2O_SENSOR_GENERIC_LOW;
+  TEST_ASSERT_FALSE(s2oHardwareValid(bad, S2O_CHIP_ESP32, &why));  // a classic ESP32 wakes on all its pins alike
+  TEST_ASSERT_TRUE(s2oHardwareValid(bad, S2O_CHIP_ESP32C6, &why));
+}
+
 static void placing_finding_extras_and_long_range_travel() {
   S2oReport r;
   r.counter = 7;
@@ -359,9 +418,12 @@ static void placing_finding_extras_and_long_range_travel() {
   S2oInfo read;
   TEST_ASSERT_TRUE(s2oReadInfo(body, with, read));
   TEST_ASSERT_TRUE(read.hasExtras && read.sends == 3 && read.lost == 0x0102 && read.hasFresh && read.fresh == 0x01020304u);
+  TEST_ASSERT_TRUE(read.takesMore && read.hardware.sensor2 == S2O_SENSOR_NONE && read.hardware.sensor2Pin == S2O_PIN_NONE);
   TEST_ASSERT_TRUE(s2oReadInfo(body, before, read));
   TEST_ASSERT_FALSE(read.hasExtras);
-  TEST_ASSERT_FALSE(s2oReadInfo(body, with - 1, read));  // extras cut short
+  TEST_ASSERT_TRUE(s2oReadInfo(body, with - 2, read));  // the first extras alone, from the firmware before the second sensor
+  TEST_ASSERT_TRUE(read.hasExtras && read.lost == 0x0102 && !read.takesMore);
+  TEST_ASSERT_FALSE(s2oReadInfo(body, with - 3, read));  // extras cut short
   body[with] = 0x55;                                     // a later field: ignored
   TEST_ASSERT_TRUE(s2oReadInfo(body, with + 1, read));
   TEST_ASSERT_TRUE(read.hasExtras && read.lost == 0x0102);
@@ -494,6 +556,7 @@ void runMessagesTests() {
   RUN_TEST(parsers_survive_any_input);
   RUN_TEST(confirmation_is_signed_for_that_sensor);
   RUN_TEST(placing_finding_extras_and_long_range_travel);
+  RUN_TEST(a_second_sensor_and_a_test_from_the_node_travel);
   RUN_TEST(sealed_messages_hide_what_they_say);
   RUN_TEST(firmware_goes_in_signed_parts);
   RUN_TEST(parses_report_with_no_targets);

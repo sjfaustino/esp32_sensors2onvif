@@ -50,7 +50,8 @@ what the hub has for the node; a sensor that needs none of it can read just the 
 | 4 | The end of a walk test started on the hub, on the hub's time; `0` for none |
 | 1 | Flags: `1` when a firmware update is ready for the node; `2` asking the node to prove it is there (see below); `4` when the hub has other hardware settings for it (see Hardware settings); `8` while it is being placed, so it reports again in 2 seconds and shows the signal on its light; `16` asking it to blink, so someone can find it; `32` when the hub reads the node info's extras (below); `64` asking the node to send in ESP-NOW's Long Range mode, as set for it on the hub; `128` letting it move to Long Range by itself while the usual mode struggles. A node ignores flags it does not know |
 | 4 | The fresh number for the node's next report |
-| 8 | The first 8 bytes of HMAC-SHA1, keyed with the ESP-NOW key, over the **sensor's own** 6-byte MAC address followed by the 26 bytes above |
+| 1 | Only to a node that takes more (its info's extras say a second sensor): more flags, `1` asking it to send a test alert of its own (see below) |
+| 8 | The first 8 bytes of HMAC-SHA1, keyed with the ESP-NOW key, over the **sensor's own** 6-byte MAC address followed by the 26 or 27 bytes above |
 
 The repeat time is kept below the shortest alert time of the node's sensors, so the alert does not lapse between repeats.
 A node's clock can run some percent fast or slow while it sleeps. A node that keeps alerts for hours can measure its rate
@@ -82,7 +83,7 @@ report, gets no confirmation, and is sent once per node, not per input:
 | 1 + n | The same for its firmware version |
 | 9 | Optional: the hardware settings it runs, as in Hardware settings below. A node from before them leaves these out |
 | 4 | Optional, only after the hardware settings: the number from the hub's last confirmation, as a report carries it |
-| 3 | Optional, only after that number, and only to a hub whose confirmations carry flag `32`, the extras: how many times the node sent its last alert before the hub confirmed it, through every wake that took, `1` when the first arrived (1 byte); and how many alerts it held unconfirmed when it lost power, since it was set up (2 bytes). Such a hub ignores anything after them, so later firmware can add more |
+| 5 | Optional, only after that number, and only to a hub whose confirmations carry flag `32`, the extras: how many times the node sent its last alert before the hub confirmed it, through every wake that took, `1` when the first arrived (1 byte); how many alerts it lost with its power, since it was set up (2 bytes); and its second sensor's kind and GPIO, as in Hardware settings (1 byte each). Firmware before the second sensor sends only the first 3. Such a hub ignores anything after them, so later firmware can add more |
 | 8 | The signature, as a report's |
 
 A hub from before flag `32` refuses node info longer than it knows, so a node adds the extras only once a confirmation
@@ -177,7 +178,7 @@ settings, its confirmations carry flag `4`, and the node, with nothing else to r
 
 The hub answers at once:
 
-| Settings, hub to node, 18 bytes | |
+| Settings, hub to node, 18 bytes, or 20 to a node that takes more | |
 |---|---|
 | 1 | `11` |
 | 4 | Their number: one more each time they are changed on the hub. The node takes only a higher one than it runs, so a recording played back cannot set it back |
@@ -186,11 +187,21 @@ The hub answers at once:
 | 1 | The tamper switch's GPIO, `255` for none. It is the node's input 2, the sensor its input 1 |
 | 1 | The battery's GPIO, read through a divider of two equal resistors, `255` for none |
 | 1 | The battery: `0` none, `1` a lithium-ion or lithium-polymer cell, `2` lithium iron phosphate |
+| 1 | Only to a node that takes more: a second sensor, as the sensor above, or `0` for none. It is the node's input 3 |
+| 1 | Only likewise: its GPIO, `255` for none |
 | 8 | The signature, as a confirmation's |
 
 The node checks that the settings can work on its chip (`s2oHardwareValid` in `lib/s2o_proto`: pins that can wake it
 for the sensor and tamper switch, one that can read a voltage for the battery, none used twice), keeps them in flash and
-restarts into them; its next info says so. The hub's page checks them by the same rules first.
+restarts into them; its next info says so. The hub's page checks them by the same rules first. A second sensor needs a
+pin that wakes the chip, used for nothing else, and on a classic ESP32 both sensors' outputs must go high.
+
+A node that says its second sensor in its info's extras, even as none, takes more: the hub sends it the longer
+settings, and a confirmation with a second byte of flags. A node from before refuses both, so it never gets them. Asked
+on the hub's page for a test alert from the node, the hub sets that byte's `1` on the confirmation of a report that is
+not an alert; after its reports the node sends an alert from its sensor's input, with the number from that
+confirmation, then the input as it is. The hub takes that alert as the test, logs and sends it as its own test alert
+is, and checks the NVR got it: the whole way, the node's radio included, from where it is mounted.
 
 ## Firmware updates
 

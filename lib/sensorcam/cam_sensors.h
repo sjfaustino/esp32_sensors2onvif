@@ -32,15 +32,17 @@ std::string camPacketSignature(const uint8_t mac[6], const uint8_t* data, int le
 // The layout is in s2o_messages.h.
 const uint8_t CAM_CONFIRMATION = S2O_CONFIRMATION;
 const int CAM_CONFIRMATION_BODY = S2O_CONFIRMATION_BODY;
-const int CAM_CONFIRMATION_LEN = S2O_CONFIRMATION_LEN;
+const int CAM_CONFIRMATION_LEN = S2O_CONFIRMATION_LEN, CAM_CONFIRMATION_LEN_MAX = S2O_CONFIRMATION_LEN_MAX;
 using CamForNode = S2oForNode;
-inline void camConfirmationBody(const SensorReport& r, const CamForNode& extra, uint8_t out[CAM_CONFIRMATION_BODY]) {
-  s2oConfirmationBody(r, extra, out);
+// Its length: one more to a node that takes more (CamForNode::more).
+inline int camConfirmationBody(const SensorReport& r, const CamForNode& extra, uint8_t out[S2O_CONFIRMATION_BODY_MAX]) {
+  return s2oConfirmationBody(r, extra, out);
 }
 std::string camConfirmation(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key);
 // Without using the heap. out gets the body and its signature.
-void camConfirmationInto(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key,
-                         uint8_t out[CAM_CONFIRMATION_LEN]);
+// Its length, with the signature.
+int camConfirmationInto(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key,
+                        uint8_t out[CAM_CONFIRMATION_LEN_MAX]);
 
 // A sealed message hides what a report says from anyone listening; see s2o_messages.h.
 const uint8_t CAM_SEALED = S2O_SEALED_AEAD, CAM_SEALED_OLD = S2O_SEALED;
@@ -182,11 +184,12 @@ struct CamNodeInfo {
   bool hasExtras = false;   // it said its extras, which a hub from before refused: sends and lost; not kept
   uint16_t lost = 0;        // alerts it held unconfirmed when it lost power, since it was set up; kept
   bool longRange = false;   // it sends in ESP-NOW's Long Range mode, as asked; kept
+  bool takesMore = false;   // from v0.6.0 on: a second sensor, the confirmation's second byte of flags; kept
   // Everything node.txt keeps of it.
   bool operator==(const CamNodeInfo& o) const {
     return everyS == o.everyS && saving == o.saving && restart == o.restart && restarts == o.restarts && chip == o.chip && refused == o.refused &&
            sensor == o.sensor && version == o.version && hasHardware == o.hasHardware && (!hasHardware || hardware == o.hardware) &&
-           sendsFresh == o.sendsFresh && lost == o.lost && longRange == o.longRange;
+           sendsFresh == o.sendsFresh && lost == o.lost && longRange == o.longRange && takesMore == o.takesMore;
   }
 };
 CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamNodeInfo& out);
@@ -196,7 +199,8 @@ std::string camNodeInfoText(const CamNodeInfo& info);
 std::string camHardwareText(const S2oHardware& hw);
 // A node asking for its hardware settings (S2O_HARDWARE_ASK), and the hub's answer, signed with the node's key.
 CamPacketCheck camCheckHardwareAsk(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key);
-void camHardwareMessage(const uint8_t mac[6], const S2oHardware& hw, const std::string& key, uint8_t out[S2O_HARDWARE_LEN]);
+// Its length; more: with the second sensor, for a node that takes it.
+int camHardwareMessage(const uint8_t mac[6], const S2oHardware& hw, const std::string& key, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more);
 bool camParseHardware(const std::string& text, S2oHardware& out);
 // The silent time worked out from how often a node reports: a quarter longer, and at least 10 minutes longer, so one late
 // report is not enough. 0 when the node does not say. Its own setting on the Sensors page comes first.

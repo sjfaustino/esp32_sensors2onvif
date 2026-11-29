@@ -169,14 +169,23 @@
   // "NUMBER,SENSOR,SENSORPIN,TAMPERPIN,BATTERYPIN,CELL", as the hub keeps it, in words.
   function hardwareWords(text) {
     const v = (text || "").split(",").map(Number);
-    if (v.length != 6) return "";
+    if (v.length != 6 && v.length != 8) return "";
     const pin = (p) => (p == 255 ? tr("none") : "GPIO " + p);
-    return tr("{sensor} on {pin}; tamper switch: {tamper}; battery: {battery}", {
-      sensor: SENSORS[v[1]] || tr("sensor {n}", { n: v[1] }),
-      pin: pin(v[2]),
-      tamper: pin(v[3]),
-      battery: v[5] ? tr("{cell} on {pin}", { cell: CELLS[v[5]], pin: pin(v[4]) }) : tr("none"),
-    });
+    return (
+      tr("{sensor} on {pin}; tamper switch: {tamper}; battery: {battery}", {
+        sensor: SENSORS[v[1]] || tr("sensor {n}", { n: v[1] }),
+        pin: pin(v[2]),
+        tamper: pin(v[3]),
+        battery: v[5] ? tr("{cell} on {pin}", { cell: CELLS[v[5]], pin: pin(v[4]) }) : tr("none"),
+      }) +
+      (v.length == 8 && v[6]
+        ? "; " +
+          tr("second sensor: {sensor} on {pin}", {
+            sensor: SENSORS[v[6]] || tr("sensor {n}", { n: v[6] }),
+            pin: pin(v[7]),
+          })
+        : "")
+    );
   }
   async function load(mac, full) {
     try {
@@ -384,6 +393,21 @@
       fast = placing;
       hub.repeat(() => load(mac, false), placing ? 1000 : 5000);
     }
+    $("ndTest").disabled = !n.takesMore;
+    $("ndTest").textContent = n.testAsked ? tr("Do not send it") : tr("Ask it for a test alert");
+    $("ndTested").textContent = !n.takesMore
+      ? tr("Needs the node's firmware from v0.6.0 on.")
+      : n.testAsked
+        ? n.every
+          ? tr("Asked: it sends one at its next report, within {n} minutes. Press its reset button to send it now.", {
+              n: Math.round(n.every / 60),
+            })
+          : tr("Asked: it sends one at its next report. Press its reset button to send it now.")
+        : n.testAgo != null
+          ? tr("It sent one {ago}; its latest events below say whether the NVR got it.", {
+              ago: heardAgo(n.testAgo).toLowerCase(),
+            })
+          : "";
     $("ndFind").textContent = n.finding ? tr("Do not blink") : tr("Find this node");
     $("ndFound").textContent = n.finding
       ? n.every
@@ -398,6 +422,14 @@
     await call("POST", "/api/place-node?path=" + shown, stop ? "stop=1" : "go=1").catch((e) =>
       notice(e.message, { err: true }),
     );
+    load(shown, false);
+  };
+  $("ndTest").onclick = async () => {
+    const stop = $("ndTest").textContent == tr("Do not send it");
+    await call("POST", "/api/test-alert?path=" + shown + "&from=node", stop ? "stop=1" : "go=1").catch((e) =>
+      notice(e.message, { err: true }),
+    );
+    slowAt = 0; // its events again, to show the test
     load(shown, false);
   };
   $("ndFind").onclick = async () => {

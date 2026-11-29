@@ -85,6 +85,9 @@ class CamAlarm {
   bool setPlacing(const uint8_t mac[6], bool on);
   // Asks the node to blink at its next report, so someone can find it, or no longer. False likewise.
   bool setFinding(const uint8_t mac[6], bool on);
+  // Asks the node to send a test alert itself at its next report, or no longer: the whole way, from where it is mounted.
+  // False for a node without a folder.
+  bool setNodeTest(const uint8_t mac[6], bool on);
   int placingLeftS(const CamSensorTable::Node& node) const;   // seconds of placing left, 0 when not
   int faultsToday(const CamSensorTable::Node& node) const;    // its restarts for a fault in the last day, of the last few
   void updateAsked(int id, uint32_t size);                    // sensor id's node asked for a part of a firmware image this size
@@ -169,7 +172,7 @@ class CamAlarm {
   // Waiting to be sent once the reports are saved: 6 bytes of MAC address, then the message. A fixed table, so an alert is
   // confirmed even when memory has run out.
   static const int MAX_CONFIRMATIONS = 32;
-  uint8_t confirmations_[MAX_CONFIRMATIONS][7 + CAM_SEALED_EXTRA + CAM_CONFIRMATION_LEN];  // MAC, length, message
+  uint8_t confirmations_[MAX_CONFIRMATIONS][7 + CAM_SEALED_EXTRA + CAM_CONFIRMATION_LEN_MAX];  // MAC, length, message
   int confirmCount_ = 0;
   uint32_t sealNumber_ = 0;    // for the hub's sealed messages; see CamStore::sealReserve
   uint32_t sealReserved_ = 0;  // the first not reserved yet

@@ -140,9 +140,9 @@ void CamNodes::hardwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
   if (check == CAM_PACKET_INVALID) return;
   if (check == CAM_PACKET_BAD_SIGNATURE) return alarm_.refuseSignature(id);
   if (!node.settings.hwSet) return;
-  uint8_t out[S2O_HARDWARE_LEN];
-  camHardwareMessage(mac, node.settings.hw, key, out);
-  radio_->espNowSend(mac, out, sizeof(out));
+  uint8_t out[S2O_HARDWARE_LEN_MORE];
+  int n = camHardwareMessage(mac, node.settings.hw, key, out, node.info.takesMore);  // a node from before would refuse the longer
+  radio_->espNowSend(mac, out, n);
 }
 
 // Answered at once, without waiting for the next pass: each part is read from storage and sent as it is asked for.

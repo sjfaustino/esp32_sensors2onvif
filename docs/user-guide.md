@@ -622,8 +622,9 @@ too weak for the radio, and comes well before the battery's reading looks low. I
 to reach the hub, from the node waking, and how many sends it needed, with the slowest of the past week; an alert that
 needed sending again was close to being missed, and the page says to move the node or the hub. A node from v0.6.0 on
 says the sends; the hub keeps the times in memory, so a restart of the hub starts them again. Its **Battery** says when
-to replace it by, once it has under two months left. Its **Lost alerts** count the alerts it held, not yet confirmed by
-the hub, when it lost power, since it was set up: what it saw then never reached the hub or the NVR. The hub logs and
+to replace it by, once it has under two months left. From v0.6.0 on a node keeps the alerts it holds in flash, so after a power cut it sends them still, as past events whose
+time went with its clock. Its **Lost alerts** count those it could not keep, since it was set up, which the Overview
+counts for the week: what it saw then never reached the hub or the NVR. The hub logs and
 sends **node lost alerts** each time that goes up; a weak battery or a loose wire is the usual cause. **Signal over the
 week** draws each hour's average signal and its weakest, from `signal.txt` in the node's folder: a signal that drops at
 some hours, as when a car is parked in the way, shows there. Once it has a day of hours, two hours in a row 12 dB or
@@ -634,6 +635,10 @@ Long Range.
 **Place it**, on the node's page, is for finding where to mount it: hold it there, and for 5 minutes it reports every 2
 seconds, and the page shows its signal in large type, as its light does with 3, 2 or 1 flashes for strong, fair or weak.
 It starts at the node's next report, or at once when its reset button is pressed; **Stop placing it** ends it sooner.
+**Ask it for a test alert**, on a node's page, has the node itself send a test alert at its next report, or at once when
+its reset button is pressed, which the NVR should record as it would for an intruder: unlike **Send a test alert**, which
+the hub raises, this tests the node's radio and its way to the hub too, from where it is mounted. It is logged and sent
+as a test alert, and its latest events say whether the NVR got it. Needs the node's firmware from v0.6.0 on.
 **Find this node** makes its light blink red and green for 15 seconds at its next report, so someone can tell which node
 it is; the page says once it has. Both need the node's firmware from v0.6.0 on.
 
@@ -668,7 +673,9 @@ up without opening it: the node fetches the settings after its next report and r
 once it runs them. Only the pins the node's chip can use are offered, and the hub and the node both check them. A tamper
 switch is the node's input 2, and gets its folder when it is set. A node whose firmware is from before hardware
 settings runs what it was built with, and the section says so.
-Until its hardware is chosen here, a node runs its built-in settings, a radar on its default pin, which may be nothing
+A node from v0.6.0 on can have a **second sensor**, its input 3, such as a door contact beside a motion sensor, on a pin
+of its own; it gets its folder when it is set, and its own name, pictures and alerts. On a classic ESP32 both sensors'
+outputs must go high. Until its hardware is chosen here, a node runs its built-in settings, a radar on its default pin, which may be nothing
 like what is wired, and would then report nothing, or wrongly: the Overview lists it as **hardware not chosen**, and
 approving a node offers to choose them at once. Saving the same values as the node's own clears it, for a node built
 with its own settings. Each sensor shows its own needs as it is chosen: the HC-SR501's 4.5 V and its minute to settle,

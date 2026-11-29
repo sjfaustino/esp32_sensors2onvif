@@ -57,6 +57,7 @@ CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* d, int len,
   info.hasExtras = i.hasExtras;
   info.lost = i.lost;
   info.longRange = i.longRange;
+  info.takesMore = i.takesMore;
   out = info;
   return checkSignature(mac, d, len, key);
 }
@@ -91,6 +92,8 @@ bool camParseNodeInfo(const std::string& text, CamNodeInfo& out) {
       info.lost = (uint16_t)n;
     else if (key == "lr" && value == "1")
       info.longRange = true;
+    else if (key == "more" && value == "1")
+      info.takesMore = true;
     else
       return false;
     return true;
@@ -103,12 +106,16 @@ std::string camNodeInfoText(const CamNodeInfo& i) {
   return "every=" + std::to_string(i.everyS) + "\nsaving=" + (i.saving ? "1" : "0") + "\nrestart=" + std::to_string(i.restart) +
          "\nrestarts=" + std::to_string(i.restarts) + "\nchip=" + std::to_string(i.chip) + "\nrefused=" + std::to_string(i.refused) +
          "\nsensor=" + i.sensor + "\nversion=" + i.version + "\n" + (i.hasHardware ? "hw=" + camHardwareText(i.hardware) + "\n" : "") +
-         (i.sendsFresh ? "fresh=1\n" : "") + (i.lost ? "lost=" + std::to_string(i.lost) + "\n" : "") + (i.longRange ? "lr=1\n" : "");
+         (i.sendsFresh ? "fresh=1\n" : "") + (i.lost ? "lost=" + std::to_string(i.lost) + "\n" : "") + (i.longRange ? "lr=1\n" : "") +
+         (i.takesMore ? "more=1\n" : "");
 }
 
+// "NUMBER,SENSOR,SENSORPIN,TAMPERPIN,BATTERYPIN,CELL", then ",SENSOR2,SENSOR2PIN" with a second sensor.
 std::string camHardwareText(const S2oHardware& hw) {
-  return std::to_string(hw.number) + "," + std::to_string(hw.sensor) + "," + std::to_string(hw.sensorPin) + "," + std::to_string(hw.tamperPin) + "," +
-         std::to_string(hw.batteryPin) + "," + std::to_string(hw.cell);
+  std::string text = std::to_string(hw.number) + "," + std::to_string(hw.sensor) + "," + std::to_string(hw.sensorPin) + "," +
+                     std::to_string(hw.tamperPin) + "," + std::to_string(hw.batteryPin) + "," + std::to_string(hw.cell);
+  if (hw.sensor2 != S2O_SENSOR_NONE) text += "," + std::to_string(hw.sensor2) + "," + std::to_string(hw.sensor2Pin);
+  return text;
 }
 
 CamPacketCheck camCheckHardwareAsk(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key) {
@@ -116,19 +123,22 @@ CamPacketCheck camCheckHardwareAsk(const uint8_t mac[6], const uint8_t* d, int l
   return checkSignature(mac, d, len, key);
 }
 
-void camHardwareMessage(const uint8_t mac[6], const S2oHardware& hw, const std::string& key, uint8_t out[S2O_HARDWARE_LEN]) {
-  s2oHardwareMessage(keyOf(key), mac, hw, out);
+int camHardwareMessage(const uint8_t mac[6], const S2oHardware& hw, const std::string& key, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more) {
+  return s2oHardwareMessage(keyOf(key), mac, hw, out, more);
 }
 
 bool camParseHardware(const std::string& text, S2oHardware& out) {
-  uint32_t v[6];
+  uint32_t v[8] = {0, 0, 0, 0, 0, 0, S2O_SENSOR_NONE, S2O_PIN_NONE};
+  int fields = 1;
+  for (char ch : text) fields += ch == ',';
+  if (fields != 6 && fields != 8) return false;
   size_t at = 0;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < fields; i++) {
     size_t comma = text.find(',', at);
-    if ((comma == std::string::npos) != (i == 5) || !camNumber(text.substr(at, comma == std::string::npos ? std::string::npos : comma - at), v[i]))
-      return false;
+    if (!camNumber(text.substr(at, comma == std::string::npos ? std::string::npos : comma - at), v[i])) return false;
     at = comma + 1;
   }
+  if (v[6] >= S2O_SENSOR_KINDS || v[7] > 255) return false;
   if (v[1] < S2O_SENSOR_GENERIC_HIGH || v[1] >= S2O_SENSOR_KINDS || v[2] > 255 || v[3] > 255 || v[4] > 255 || v[5] >= S2O_CELL_KINDS) return false;
   S2oHardware hw;
   hw.number = v[0];
@@ -137,6 +147,8 @@ bool camParseHardware(const std::string& text, S2oHardware& out) {
   hw.tamperPin = (uint8_t)v[3];
   hw.batteryPin = (uint8_t)v[4];
   hw.cell = (uint8_t)v[5];
+  hw.sensor2 = (uint8_t)v[6];
+  hw.sensor2Pin = (uint8_t)v[7];
   out = hw;
   return true;
 }
@@ -200,16 +212,15 @@ uint32_t camAutoSilentS(uint32_t everyS) {
   return s < CAM_MIN_SILENT_S ? CAM_MIN_SILENT_S : s > CAM_MAX_SILENT_S ? CAM_MAX_SILENT_S : (uint32_t)s;
 }
 
-void camConfirmationInto(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key,
-                         uint8_t out[CAM_CONFIRMATION_LEN]) {
-  camConfirmationBody(r, extra, out);
-  s2oAddSignature(keyOf(key), sensorMac, out, CAM_CONFIRMATION_BODY);
+int camConfirmationInto(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key,
+                        uint8_t out[CAM_CONFIRMATION_LEN_MAX]) {
+  return s2oAddSignature(keyOf(key), sensorMac, out, camConfirmationBody(r, extra, out));
 }
 
 std::string camConfirmation(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key) {
-  uint8_t out[CAM_CONFIRMATION_LEN];
-  camConfirmationInto(sensorMac, r, extra, key, out);
-  return std::string((const char*)out, sizeof(out));
+  uint8_t out[CAM_CONFIRMATION_LEN_MAX];
+  int len = camConfirmationInto(sensorMac, r, extra, key, out);
+  return std::string((const char*)out, (size_t)len);
 }
 
 int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int innerLen, const std::string& key, bool fromHub, uint8_t* out, bool old) {

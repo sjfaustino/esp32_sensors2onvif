@@ -522,8 +522,17 @@ function chipPins(chip) {
 function hardwarePanel(s) {
   const parse = (t) => {
     const v = (t || "").split(",").map(Number);
-    return v.length == 6
-      ? { number: v[0], sensor: v[1], sensorPin: v[2], tamperPin: v[3], batteryPin: v[4], cell: v[5] }
+    return v.length == 6 || v.length == 8
+      ? {
+          number: v[0],
+          sensor: v[1],
+          sensorPin: v[2],
+          tamperPin: v[3],
+          batteryPin: v[4],
+          cell: v[5],
+          sensor2: v[6] || 0,
+          sensor2Pin: v.length == 8 ? v[7] : 255,
+        }
       : null;
   };
   const set = parse(s.hwSet),
@@ -546,7 +555,9 @@ function hardwarePanel(s) {
     sensorPin = pinChoice(pins.wake, shown ? shown.sensorPin : pins.wake[2], tr("The sensor's pin"), false),
     tamperPin = pinChoice(pins.wake, shown ? shown.tamperPin : 255, tr("The tamper switch's pin"), true),
     batteryPin = pinChoice(pins.battery, shown ? shown.batteryPin : 255, tr("The battery's pin"), true),
-    cell = choice(CELLS, shown ? shown.cell : 0, tr("The battery"));
+    cell = choice(CELLS, shown ? shown.cell : 0, tr("The battery")),
+    sensor2 = choice([[0, tr("None")]].concat(SENSOR_KINDS), shown ? shown.sensor2 : 0, tr("Second sensor")),
+    sensor2Pin = pinChoice(pins.wake, shown ? shown.sensor2Pin : 255, tr("The second sensor's pin"), true);
   const state = !runs
     ? tr("This node's firmware is from before hardware settings: update it, and it can take them from here.")
     : !set && runs.number == 0
@@ -585,6 +596,21 @@ function hardwarePanel(s) {
     el("label", { className: "netRow" }, el("span", { textContent: tr("Tamper switch's pin") }), tamperPin),
     el("label", { className: "netRow" }, el("span", { textContent: tr("Battery's pin") }), batteryPin),
     el("label", { className: "netRow" }, el("span", { textContent: tr("Battery") }), cell),
+    // A second sensor, the node's input 3, such as a door contact beside a motion sensor: from v0.6.0 on.
+    s.takesMore
+      ? el(
+          "div",
+          null,
+          el("label", { className: "netRow" }, el("span", { textContent: tr("Second sensor") }), sensor2),
+          el("label", { className: "netRow" }, el("span", { textContent: tr("Second sensor's pin") }), sensor2Pin),
+          el("p", {
+            className: "hint",
+            textContent: tr(
+              "A second sensor is the node's input 3, with its own name, pictures and alerts, such as a door contact beside a motion sensor.",
+            ),
+          }),
+        )
+      : "",
     el(
       "p",
       { className: "note" },
@@ -610,7 +636,8 @@ function hardwarePanel(s) {
                 "&batteryPin=" +
                 batteryPin.value +
                 "&cell=" +
-                cell.value,
+                cell.value +
+                (s.takesMore ? "&sensor2=" + sensor2.value + "&sensor2Pin=" + sensor2Pin.value : ""),
             ),
           tr("Saved the hardware; the node takes it after its next report"),
         ),

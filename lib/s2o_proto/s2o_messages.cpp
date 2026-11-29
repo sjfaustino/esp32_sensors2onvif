@@ -83,7 +83,7 @@ bool s2oReadReport(const uint8_t* d, int len, S2oReport& out) {
 
 // ---- confirmations ----
 
-void s2oConfirmationBody(const S2oReport& r, const S2oForNode& e, uint8_t d[S2O_CONFIRMATION_BODY]) {
+int s2oConfirmationBody(const S2oReport& r, const S2oForNode& e, uint8_t d[S2O_CONFIRMATION_BODY_MAX]) {
   d[0] = S2O_CONFIRMATION;
   d[1] = r.input;
   d[2] = r.active ? 1 : 0;
@@ -95,10 +95,14 @@ void s2oConfirmationBody(const S2oReport& r, const S2oForNode& e, uint8_t d[S2O_
   d[21] = (uint8_t)((e.update ? 1 : 0) | (e.prove ? 2 : 0) | (e.hardware ? 4 : 0) | (e.place ? 8 : 0) | (e.find ? 16 : 0) | (e.readsExtras ? 32 : 0) |
                     (e.longRange ? 64 : 0) | (e.longRangeAllowed ? 128 : 0));
   put32(d + 22, e.fresh);
+  if (!e.more) return S2O_CONFIRMATION_BODY;
+  d[26] = (uint8_t)(e.testAlert ? 1 : 0);
+  return S2O_CONFIRMATION_BODY_MAX;
 }
 
 bool s2oReadConfirmation(const uint8_t* d, int len, const S2oReport& r, S2oForNode& e) {
-  if (len != S2O_CONFIRMATION_BODY || d[0] != S2O_CONFIRMATION || d[1] != r.input || d[2] != (r.active ? 1 : 0) || get32(d + 3) != r.counter)
+  if ((len != S2O_CONFIRMATION_BODY && len != S2O_CONFIRMATION_BODY_MAX) || d[0] != S2O_CONFIRMATION || d[1] != r.input ||
+      d[2] != (r.active ? 1 : 0) || get32(d + 3) != r.counter)
     return false;
   e.hubTime = get32(d + 7);
   e.everyS = get32(d + 11);
@@ -113,6 +117,8 @@ bool s2oReadConfirmation(const uint8_t* d, int len, const S2oReport& r, S2oForNo
   e.longRange = (d[21] & 64) != 0;
   e.longRangeAllowed = (d[21] & 128) != 0;
   e.fresh = get32(d + 22);
+  e.more = len == S2O_CONFIRMATION_BODY_MAX;
+  e.testAlert = e.more && (d[26] & 1) != 0;
   return true;
 }
 
@@ -144,14 +150,25 @@ void s2oHardwareAsk(S2oKey key, const uint8_t nodeMac[6], uint8_t out[S2O_HARDWA
   s2oAddSignature(key, nodeMac, out, 1);
 }
 
-void s2oHardwareMessage(S2oKey key, const uint8_t nodeMac[6], const S2oHardware& hw, uint8_t out[S2O_HARDWARE_LEN]) {
+int s2oHardwareMessage(S2oKey key, const uint8_t nodeMac[6], const S2oHardware& hw, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more) {
   out[0] = S2O_HARDWARE;
   putHardware(out + 1, hw);
-  s2oAddSignature(key, nodeMac, out, S2O_HARDWARE_BODY);
+  int len = S2O_HARDWARE_BODY;
+  if (more) {
+    out[len++] = hw.sensor2;
+    out[len++] = hw.sensor2Pin;
+  }
+  return s2oAddSignature(key, nodeMac, out, len);
 }
 
 bool s2oReadHardware(const uint8_t* d, int len, S2oHardware& out) {
-  return len == S2O_HARDWARE_BODY && d[0] == S2O_HARDWARE && getHardware(d + 1, out);
+  if ((len != S2O_HARDWARE_BODY && len != S2O_HARDWARE_BODY_MORE) || d[0] != S2O_HARDWARE || !getHardware(d + 1, out)) return false;
+  if (len == S2O_HARDWARE_BODY_MORE) {
+    if (d[S2O_HARDWARE_BODY] >= S2O_SENSOR_KINDS) return false;
+    out.sensor2 = d[S2O_HARDWARE_BODY];
+    out.sensor2Pin = d[S2O_HARDWARE_BODY + 1];
+  }
+  return true;
 }
 
 bool s2oPinWakes(uint16_t chip, uint8_t pin) {
@@ -176,21 +193,28 @@ bool s2oPinReadsBattery(uint16_t chip, uint8_t pin) {
 
 bool s2oHardwareValid(const S2oHardware& hw, uint16_t chip, const char** why) {
   const char* fault = nullptr;
-  bool tamper = hw.tamperPin != S2O_PIN_NONE, battery = hw.batteryPin != S2O_PIN_NONE;
+  bool tamper = hw.tamperPin != S2O_PIN_NONE, battery = hw.batteryPin != S2O_PIN_NONE, second = hw.sensor2 != S2O_SENSOR_NONE;
   if (hw.sensor < S2O_SENSOR_GENERIC_HIGH || hw.sensor >= S2O_SENSOR_KINDS || hw.cell >= S2O_CELL_KINDS)
     fault = "no such sensor or battery";
   else if (hw.sensorPin == S2O_PIN_NONE || !s2oPinWakes(chip, hw.sensorPin))
     fault = "the sensor's pin cannot wake this chip";
   else if (tamper && !s2oPinWakes(chip, hw.tamperPin))
     fault = "the tamper switch's pin cannot wake this chip";
+  else if (hw.sensor2 >= S2O_SENSOR_KINDS || (second && (hw.sensor2Pin == S2O_PIN_NONE || !s2oPinWakes(chip, hw.sensor2Pin))))
+    fault = "the second sensor's pin cannot wake this chip";
+  else if (!second && hw.sensor2Pin != S2O_PIN_NONE)
+    fault = "a second sensor needs its kind";
   else if (battery && !s2oPinReadsBattery(chip, hw.batteryPin))
     fault = "the battery's pin cannot read a voltage on this chip";
   else if (battery != (hw.cell != S2O_CELL_NONE))
     fault = "a battery needs both its pin and its kind";
-  else if ((tamper && hw.tamperPin == hw.sensorPin) || (battery && (hw.batteryPin == hw.sensorPin || hw.batteryPin == hw.tamperPin)))
+  else if ((tamper && hw.tamperPin == hw.sensorPin) || (battery && (hw.batteryPin == hw.sensorPin || hw.batteryPin == hw.tamperPin)) ||
+           (second && (hw.sensor2Pin == hw.sensorPin || hw.sensor2Pin == hw.tamperPin || hw.sensor2Pin == hw.batteryPin)))
     fault = "a pin is used twice";
   else if (chip == S2O_CHIP_ESP32 && tamper && hw.sensor == S2O_SENSOR_GENERIC_LOW)
     fault = "a classic ESP32 with a tamper switch needs a sensor whose output goes high";
+  else if (chip == S2O_CHIP_ESP32 && second && (hw.sensor == S2O_SENSOR_GENERIC_LOW || hw.sensor2 == S2O_SENSOR_GENERIC_LOW))
+    fault = "a classic ESP32 with two sensors needs both to have outputs that go high";
   if (why) *why = fault;
   return !fault;
 }
@@ -230,6 +254,8 @@ int s2oInfoBody(const S2oInfo& info, uint8_t* out) {
       out[len++] = info.sends;
       put16(out + len, info.lost);
       len += 2;
+      out[len++] = info.hardware.sensor2;
+      out[len++] = info.hardware.sensor2Pin;
     }
   }
   return len;
@@ -260,7 +286,7 @@ bool s2oReadInfo(const uint8_t* d, int len, S2oInfo& out) {
   // A node that says its hardware, perhaps the hub's number after it, and then its extras, after which anything more is
   // from later firmware and ignored; one from before says nothing more.
   int rest = len - at - S2O_HARDWARE_FIELDS;
-  if (rest == 0 || rest == 4 || rest >= 4 + S2O_INFO_EXTRAS) {
+  if (rest == 0 || rest == 4 || rest >= 4 + S2O_INFO_EXTRAS_FIRST) {
     if (!getHardware(d + at, info.hardware)) return false;
     info.hasHardware = true;
     at += S2O_HARDWARE_FIELDS;
@@ -269,10 +295,16 @@ bool s2oReadInfo(const uint8_t* d, int len, S2oInfo& out) {
       info.fresh = get32(d + at);
       at += 4;
     }
-    if (rest >= 4 + S2O_INFO_EXTRAS) {
+    if (rest >= 4 + S2O_INFO_EXTRAS_FIRST) {
       info.hasExtras = true;
       info.sends = d[at];
       info.lost = get16(d + at + 1);
+      if (rest >= 4 + S2O_INFO_EXTRAS) {
+        if (d[at + 3] >= S2O_SENSOR_KINDS) return false;
+        info.takesMore = true;
+        info.hardware.sensor2 = d[at + 3];
+        info.hardware.sensor2Pin = d[at + 4];
+      }
       at = len;
     }
   }

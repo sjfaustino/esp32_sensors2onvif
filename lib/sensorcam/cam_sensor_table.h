@@ -63,6 +63,13 @@ class CamSensorTable {
     uint32_t findFresh = 0;
     uint32_t foundAt = 0;
     bool found = false;
+    // Asked to send a test alert itself, as the confirmation of a report that is not an alert says, until an alert with
+    // the number sent with that comes; when one last did, by millis.
+    bool testAsked = false, testSent = false, tested = false;
+    uint32_t testFresh = 0, testAt = 0;
+    // When it last said it lost alerts, by millis, for the Overview's week.
+    bool lostRecently = false;
+    uint32_t lostAt = 0;
     // When its last restarts for a fault were heard of, by millis, newest first: how many in the last day.
     static const int FAULTS_KEPT = 4;
     uint32_t faultsAt[FAULTS_KEPT] = {0};

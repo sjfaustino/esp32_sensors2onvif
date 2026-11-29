@@ -123,16 +123,20 @@ void CamWeb::postNodeHardware(const ApiRequest& r) {
     return true;
   };
   S2oHardware hw;
-  uint8_t sensor = 0, cell = 0;
+  uint8_t sensor = 0, cell = 0, sensor2 = S2O_SENSOR_NONE;
   bool parsed = camNumber(r.field("sensor"), sensor) && camNumber(r.field("cell"), cell) && pin("sensorPin", hw.sensorPin) &&
-                pin("tamperPin", hw.tamperPin) && pin("batteryPin", hw.batteryPin);
+                pin("tamperPin", hw.tamperPin) && pin("batteryPin", hw.batteryPin) && pin("sensor2Pin", hw.sensor2Pin) &&
+                (r.field("sensor2").empty() || camNumber(r.field("sensor2"), sensor2));
   hw.sensor = sensor;
   hw.cell = cell;
+  hw.sensor2 = sensor2;
   int id = table_.findNode(mac);
   const CamNodeInfo* info = id ? &table_.nodeOf(id).info : nullptr;
   const char* why = nullptr;
   if (!parsed) {
     c.out = jsonFail(400, "give the sensor, its pin, and the tamper switch's and battery's pins, empty for none, and the battery's kind");
+  } else if (hw.sensor2 != S2O_SENSOR_NONE && !(info && info->takesMore)) {
+    c.out = jsonFail(409, "this node's firmware runs one sensor: update it to v0.6.0 or later for a second");
   } else if (!s2oHardwareValid(hw, info ? info->chip : CAM_CHIP_UNKNOWN, &why)) {
     c.out = jsonFail(400, why);
   } else {
@@ -144,6 +148,7 @@ void CamWeb::postNodeHardware(const ApiRequest& r) {
     // A tamper switch is the node's input 2. A node paired with only its sensor has no folder for it, and the hub would
     // refuse its alerts as from an unknown sensor.
     if (ok && hw.tamperPin != S2O_PIN_NONE) ok = storage_.makeDirs(path + "/2");
+    if (ok && hw.sensor2 != S2O_SENSOR_NONE) ok = storage_.makeDirs(path + "/3");  // likewise a second sensor, its input 3
     alarm_.rescan();
     c.out = saved(ok, "could not save the setting; storage may be full");
   }
@@ -212,9 +217,23 @@ void CamWeb::postArm(const ApiRequest& r) {
   }
 }
 
+// A test alert: from the hub, at once; or with from=node, sent by the node itself at its next report, the whole way from
+// where it is mounted, which needs its firmware from v0.6.0 on. stop=1 takes that back.
 void CamWeb::postTestAlert(const ApiRequest& r) {
   HttpConn& c = r.c;
-  c.out = alarm_.testAlert(table_.slotForPath(queryParam(r.target, "path"))) ? jsonOk(JSON_OK) : jsonFail(404, "no such sensor");
+  std::string path = queryParam(r.target, "path");
+  if (queryParam(r.target, "from") != "node" && r.field("from") != "node") {
+    c.out = alarm_.testAlert(table_.slotForPath(path)) ? jsonOk(JSON_OK) : jsonFail(404, "no such sensor");
+    return;
+  }
+  uint8_t mac[6];
+  int id = camParseMac(path.substr(0, path.find('/')), mac) ? table_.findNode(mac) : 0;
+  if (!id)
+    c.out = jsonFail(404, "no such node");
+  else if (!table_.nodeOf(id).info.takesMore)
+    c.out = jsonFail(409, "this node's firmware is from before tests from the node: update it to v0.6.0 or later");
+  else
+    c.out = alarm_.setNodeTest(mac, r.field("stop") != "1") ? jsonOk(JSON_OK) : jsonFail(404, "no such node");
 }
 
 // The alerts waiting for the NVR, dropped: for test alerts it was away for, which it would otherwise record as past events.

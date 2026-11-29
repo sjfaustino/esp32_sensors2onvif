@@ -77,10 +77,10 @@ class PairedNode:
     def sign(self, data, key=None):
         return hmac.new(key or self.key, bytes.fromhex(self.mac) + data, hashlib.sha1).digest()[:8]
 
-    def report(self, input_number=1, battery=80, key=None, fresh=None):
+    def report(self, input_number=1, battery=80, key=None, fresh=None, active=True):
         """A report, numbered one past the last, carrying the hub's number unless told otherwise; signed."""
         self.counter += 1
-        body = (bytes([2, input_number, 1, battery]) + self.counter.to_bytes(4, 'little') + bytes(4)
+        body = (bytes([2, input_number, 1 if active else 0, battery]) + self.counter.to_bytes(4, 'little') + bytes(4)
                 + (self.fresh if fresh is None else fresh).to_bytes(4, 'little') + bytes([0]))
         return body + self.sign(body, key)
 
@@ -95,7 +95,8 @@ class PairedNode:
         data = answer[1] if answer else b''
         if sealed:
             return open_sealed(data, self.key, self.mac, True) or b''
-        return data if len(data) == 34 and data[26:] == self.sign(data[:26]) else b''
+        # 34 bytes, or 35 to a node that takes more, with a second byte of flags
+        return data if len(data) in (34, 35) and data[-8:] == self.sign(data[:-8]) else b''
 
     def keep_fresh(self, body):
         if len(body) >= 26:
@@ -473,6 +474,55 @@ def node_lost_alerts_and_long_range(s, node):
     api('POST', f'/api/node-settings?path={node.folder}', 'longRange=0')
     check('a Long Range value the page does not offer is taken as never', api('POST', f'/api/node-settings?path={node.folder}', 'longRange=3')[0] == 200
           and node.tree().get('longRange') == 0, node.tree())
+
+
+@case(pc=True)
+@with_node
+def node_test_alert_and_second_sensor(s, node):
+    """A node from v0.6.0 on says so with its info's longer extras: it is then sent a second byte of flags, which can ask
+    it for a test alert of its own, and the longer hardware settings, with a second sensor. One from before gets neither."""
+    node.confirmed()
+    hw = hardware(0, 1, 2, 255, 255, 0)
+
+    def info(sensor2=0, pin2=255, lost=0):
+        return node.info(hw=hw + node.fresh.to_bytes(4, 'little') + bytes([1]) + lost.to_bytes(2, 'little') + bytes([sensor2, pin2]))
+    settings = 'sensor=1&sensorPin=2&tamperPin=&batteryPin=&cell=0'
+    check('a node from before is not asked for a test of its own', api('POST', f'/api/test-alert?path={node.folder}&from=node', 'go=1')[0] == 409)
+    check('nor given a second sensor', api('POST', f'/api/node-hardware?path={node.folder}', settings + '&sensor2=1&sensor2Pin=4')[0] == 409)
+    check('and its confirmations are as before', len(node.confirmed()) == 34)
+    node.say(info())
+    check('a node saying its second sensor takes more', node.tree().get('takesMore') is True and node.row().get('takesMore') is True, node.tree())
+    check('and its confirmations carry the second byte of flags', len(node.confirmed()) == 35)
+
+    check('it can be asked for a test alert of its own', api('POST', f'/api/test-alert?path={node.folder}&from=node', 'go=1')[0] == 200
+          and node.row().get('testAsked') is True, node.row())
+    control('end-alerts')
+    alert = node.confirmation_of(node.say(node.report(1)))
+    node.keep_fresh(alert)
+    check('not with the confirmation of an alert, which the test could be taken for', alert[26] & 1 == 0, alert.hex())
+    quiet = node.confirmation_of(node.say(node.report(1, active=False)))
+    node.keep_fresh(quiet)
+    check('but with that of a report that is not one', quiet[26] & 1 == 1, quiet.hex())
+    tests = len([e for e in event_list() if e['kind'] == 15 and e['sensor'] == f'{node.folder}/1'])
+    node.say(node.report(1))  # the node's test alert, with the number that came with the ask
+    after = [e for e in event_list() if e['kind'] == 15 and e['sensor'] == f'{node.folder}/1']
+    check("the node's alert goes as a test alert", len(after) == tests + 1, event_list()[:2])
+    row = node.row()
+    check('and the ask is done, with when', row.get('testAsked') is False and 0 <= row.get('testAgo', -1) <= 5, row)
+    control('end-alerts')
+
+    check('a second sensor can be set for it', api('POST', f'/api/node-hardware?path={node.folder}', settings + '&sensor2=1&sensor2Pin=4')[0] == 200)
+    check('which gets its folder, as its input 3', any(x['input'] == 3 for x in node.tree().get('sensors', [])), node.tree())
+    check('and is kept with the rest', node.tree().get('hwSet', '').endswith(',1,4'), node.tree())
+    ask = bytes([10]) + node.sign(bytes([10]))
+    sent = node.say(ask)
+    check('the node is sent the longer settings, with it', sent and len(sent[1]) == 20 and sent[1][10:12] == bytes([1, 4]), sent)
+    check('a second sensor on a pin used already is refused',
+          api('POST', f'/api/node-hardware?path={node.folder}', settings + '&sensor2=1&sensor2Pin=2')[0] == 400)
+
+    node.say(info(lost=1))
+    check('alerts a node lost this week show on the Overview', get_json('/api/overview')['nodes'].get('lostAlerts', 0) >= 1,
+          get_json('/api/overview')['nodes'])
 
 
 def node_firmware_image():

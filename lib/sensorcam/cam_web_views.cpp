@@ -152,7 +152,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
       low[n] = low[n] || h.lowBattery;
       weak[n] = weak[n] || h.weak;
     }
-    int nodes = 0, fine = 0, silentN = 0, lowN = 0, weakN = 0, updating = 0, restarting = 0, runningOut = 0, signalDropped = 0;
+    int nodes = 0, fine = 0, silentN = 0, lowN = 0, weakN = 0, updating = 0, restarting = 0, runningOut = 0, signalDropped = 0, lostAlerts = 0;
     for (int n = 0; n < CAM_MAX_SENSORS; n++) {
       const CamSensorTable::Node& node = table_.nodeAt(n + 1);
       if (!node.used || !has[n] || (!node.paired && node.info.version.empty())) continue;  // an HTTP sensor's folder
@@ -164,14 +164,21 @@ std::string CamWeb::overviewJson(uint32_t now) {
       // A restart for a fault in the last day, such as a brownout, often comes before a battery or wire fails outright;
       // a battery that runs out within a month wants buying now.
       bool faulty = alarm_.faultsToday(node) > 0, ending = !low[n] && node.daysLeft >= 0 && node.daysLeft < 30;
-      bool dropped = !silent[n] && node.signalDropped;  // far below its own usual: something in the way, or it was moved
+      bool dropped = !silent[n] && node.signalDropped;                          // far below its own usual: something in the way, or it was moved
+      bool lost = node.lostRecently && now - node.lostAt < CAM_ALERT_TIMES_MS;  // lost alerts as its power went, this week
       restarting += faulty;
       runningOut += ending;
       signalDropped += dropped;
-      fine += !silent[n] && !low[n] && !weak[n] && !faulty && !ending && !dropped;
+      lostAlerts += lost;
+      fine += !silent[n] && !low[n] && !weak[n] && !faulty && !ending && !dropped && !lost;
     }
     j.object("nodes").num("count", nodes).num("fine", fine).num("silent", silentN).num("lowBattery", lowN).num("weak", weakN);
-    j.num("updating", updating).num("restarting", restarting).num("runningOut", runningOut).num("signalDropped", signalDropped).end();
+    j.num("updating", updating)
+        .num("restarting", restarting)
+        .num("runningOut", runningOut)
+        .num("signalDropped", signalDropped)
+        .num("lostAlerts", lostAlerts)
+        .end();
     if (last) {
       bool clockOk = last->received >= CAM_CLOCK_VALID_AFTER;
       j.object("last").str("sensor", last->sensor).str("name", last->text).str("event", camEventName(last->kind, last->active, last->delayed));

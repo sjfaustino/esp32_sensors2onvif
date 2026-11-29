@@ -193,6 +193,7 @@
       [n.restarting, tr("{n} restarting by a fault", { n: n.restarting })],
       [n.runningOut, tr("{n} battery running out this month", { n: n.runningOut })],
       [n.signalDropped, tr("{n} signal dropped", { n: n.signalDropped })],
+      [n.lostAlerts, tr("{n} lost alerts this week", { n: n.lostAlerts })],
       [n.updating, tr("{n} updating", { n: n.updating })],
     ]
       .filter(([count]) => count)
@@ -203,7 +204,11 @@
       { href: "#espnow" },
       chip(
         text,
-        n.silent ? "bad" : n.lowBattery || n.weak || n.restarting || n.runningOut || n.signalDropped ? "warn" : "ok",
+        n.silent
+          ? "bad"
+          : n.lowBattery || n.weak || n.restarting || n.runningOut || n.signalDropped || n.lostAlerts
+            ? "warn"
+            : "ok",
       ),
     );
   }

@@ -4352,9 +4352,6 @@ msgstr "Encontrar este nó"
 msgid "Hold it where you mean to mount it, and place it: for 5 minutes it reports every 2 seconds, and its light flashes 3, 2 or 1 times for a strong, fair or weak signal, as shown here. Press its reset button to start at once; otherwise it starts at its next report."
 msgstr "Segure-o onde o pretende montar e posicione-o: durante 5 minutos comunica a cada 2 segundos, e a luz pisca 3, 2 ou 1 vezes para um sinal forte, razoável ou fraco, como aqui se mostra. Prima o botão de reinício para começar de imediato; caso contrário, começa no próximo relatório."
 
-msgid "Place and find it"
-msgstr "Posicioná-lo e encontrá-lo"
-
 msgid "Place it"
 msgstr "Posicioná-lo"
 
@@ -4511,3 +4508,51 @@ msgstr "sinal caiu"
 msgctxt "message"
 msgid "{0}: its signal has been far weaker for hours than over its past week, so something may be in the way, or the node was moved. Its alerts may not get through; see the node's page"
 msgstr "{0}: há horas que o sinal está muito mais fraco do que na última semana, por isso algo pode estar no caminho, ou o nó foi mudado de lugar. Os alertas podem não chegar; veja a página do nó"
+
+msgid "Ask it for a test alert"
+msgstr "Pedir-lhe um alerta de teste"
+
+msgid "Place, test and find it"
+msgstr "Posicioná-lo, testá-lo e encontrá-lo"
+
+msgid "Test it from where it is: the node itself sends a test alert at its next report, which the NVR should record, as it would for an intruder. This tests the whole way, its radio included."
+msgstr "Testá-lo onde está: o próprio nó envia um alerta de teste no próximo relatório, que o NVR deve gravar, como faria para um intruso. Isto testa o caminho todo, incluindo o rádio."
+
+msgid "A second sensor is the node's input 3, with its own name, pictures and alerts, such as a door contact beside a motion sensor."
+msgstr "Um segundo sensor é a entrada 3 do nó, com nome, imagens e alertas próprios, como um contacto de porta ao lado de um sensor de movimento."
+
+msgid "Asked: it sends one at its next report, within {n} minutes. Press its reset button to send it now."
+msgstr "Pedido: envia um no próximo relatório, dentro de {n} minutos. Prima o botão de reinício para o enviar já."
+
+msgid "Asked: it sends one at its next report. Press its reset button to send it now."
+msgstr "Pedido: envia um no próximo relatório. Prima o botão de reinício para o enviar já."
+
+msgid "Do not send it"
+msgstr "Não o enviar"
+
+msgid "It sent one {ago}; its latest events below say whether the NVR got it."
+msgstr "Enviou um {ago}; os eventos mais recentes abaixo dizem se o NVR o recebeu."
+
+msgid "Needs the node's firmware from v0.6.0 on."
+msgstr "Precisa do firmware do nó a partir da v0.6.0."
+
+msgid "Second sensor"
+msgstr "Segundo sensor"
+
+msgid "Second sensor's pin"
+msgstr "Pino do segundo sensor"
+
+msgid "The second sensor's pin"
+msgstr "O pino do segundo sensor"
+
+msgid "second sensor: {sensor} on {pin}"
+msgstr "segundo sensor: {sensor} no {pin}"
+
+msgid "{n} lost alerts this week"
+msgstr "{n} perderam alertas esta semana"
+
+msgid "this node's firmware is from before tests from the node: update it to v0.6.0 or later"
+msgstr "o firmware deste nó é anterior aos testes a partir do nó: atualize-o para a v0.6.0 ou posterior"
+
+msgid "this node's firmware runs one sensor: update it to v0.6.0 or later for a second"
+msgstr "o firmware deste nó trabalha com um só sensor: atualize-o para a v0.6.0 ou posterior para ter um segundo"

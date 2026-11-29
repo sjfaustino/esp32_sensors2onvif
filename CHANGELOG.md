@@ -14,6 +14,12 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **Ask it for a test alert**, on a node's page: the node itself sends one at its next report, which tests its radio and
+  its way to the hub from where it is mounted, as the hub's own test alert cannot. From the node's v0.6.0 on.
+- A **second sensor** on a node, its input 3, such as a door contact beside a motion sensor, under its Hardware. From the
+  node's v0.6.0 on, which says so in its info, and only such a node is sent the longer settings or a confirmation's
+  second byte of flags.
+- The Overview counts a node that lost alerts this week.
 - **Place it**, on a node's own page: for 5 minutes the node reports every 2 seconds, and the page shows its signal in
   large type, as its light does, so it can be mounted where the hub hears it well. **Find this node** makes its light
   blink at its next report. Both need the node's firmware from v0.6.0 on.
