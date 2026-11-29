@@ -89,10 +89,10 @@ class CamAlarm {
   // False for a node without a folder.
   bool setNodeTest(const uint8_t mac[6], bool on);
   void setConfirmUnsavedMs(uint32_t ms) { confirmUnsavedMs_ = ms; }  // for the PC tests
-  int placingLeftS(const CamSensorTable::Node& node) const;   // seconds of placing left, 0 when not
-  int faultsToday(const CamSensorTable::Node& node) const;    // its restarts for a fault in the last day, of the last few
-  void updateAsked(int id, uint32_t size);                    // sensor id's node asked for a part of a firmware image this size
-  void updateReached(int id, uint32_t offset, uint32_t end);  // and has got this far, and was sent parts up to end
+  int placingLeftS(const CamSensorTable::Node& node) const;          // seconds of placing left, 0 when not
+  int faultsToday(const CamSensorTable::Node& node) const;           // its restarts for a fault in the last day, of the last few
+  void updateAsked(int id, uint32_t size);                           // sensor id's node asked for a part of a firmware image this size
+  void updateReached(int id, uint32_t offset, uint32_t end);         // and has got this far, and was sent parts up to end
 
   // ---- settings the pages change while the hub runs ----
   bool healthAlarm() const { return healthAlarm_; }  // a silent node or low battery also raises an NVR alarm
@@ -173,7 +173,7 @@ class CamAlarm {
   // Waiting to be sent once the reports are saved: 6 bytes of MAC address, then the message. A fixed table, so an alert is
   // confirmed even when memory has run out.
   static const int MAX_CONFIRMATIONS = 32;
-  uint32_t unsavedSince_ = 0;                      // saves have failed since then, by millis; 0 while they work
+  uint32_t unsavedSince_ = 0;  // saves have failed since then, by millis; 0 while they work
   uint32_t confirmUnsavedMs_ = CAM_CONFIRM_UNSAVED_MS;
   uint8_t confirmations_[MAX_CONFIRMATIONS][7 + CAM_SEALED_EXTRA + CAM_CONFIRMATION_LEN_MAX];  // MAC, length, message
   int confirmCount_ = 0;
