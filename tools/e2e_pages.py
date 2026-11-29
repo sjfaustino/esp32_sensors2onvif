@@ -84,6 +84,8 @@ def panel(page):
 def test_arming(page, dialogs):
     page.goto(URL + '#overview')
     check('the Overview page shows the hub armed away, as it starts', wait_text(page, 'armTitle', 'Armed away'), panel(page))
+    check('and the nodes at a glance, linked to the Nodes and pairing page',
+          page_wait(page, lambda: page.locator('#ovNow a[href="#espnow"]').count() == 1), page.text_content('#ovNow'))
     check('in the colours for armed away, with the same at the top of the page',
           'away' in page.get_attribute('#armPanel', 'class') and wait_text(page, 'modeChip', 'Armed away'), panel(page))
     check('arming away again is not offered', page.is_disabled('#armAway'))
@@ -382,6 +384,11 @@ def test_settings_pages(page):
     check("a node's name on the Sensors page opens its own page", page.evaluate('location.hash') == '#node:' + node
           and node in page.text_content('#ndFacts'), page.evaluate('location.hash'))
     check('which shows each of its sensors', page.locator('#ndSensors section').count() >= 1)
+    page.click('#ndForget')
+    page.wait_for_selector('#ask')
+    check('Forget this node asks first, saying its alerts stop', 'stop reaching the NVR' in page.text_content('#ask'), page.text_content('#ask'))
+    page.click('#askCancel')
+    check('and cancelled, the node stays', any(n['mac'] == node for n in get_json('/api/tree')['nodes']) and page.evaluate('location.hash') == '#node:' + node)
 
     # "Add a node" on the Nodes and pairing page, with the first steps for a new node.
     page.goto(URL + '#espnow')
