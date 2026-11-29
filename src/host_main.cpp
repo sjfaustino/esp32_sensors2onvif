@@ -101,6 +101,10 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
     reply = std::to_string(hub.memoryFailures());
   } else if (command == "lists-fail" || command == "lists-work") {  // folder listings fail, as on a storage error
     camStorageListsFail = command == "lists-fail";
+  } else if (command == "writes-fail" || command == "writes-work") {  // every write fails, as on storage that failed
+    camStorageWritesFail = command == "writes-fail";
+  } else if (command.compare(0, 19, "confirm-unsaved-ms ") == 0) {  // how long saves may fail before reports are confirmed unsaved
+    hub.alarm().setConfirmUnsavedMs((uint32_t)strtoul(command.c_str() + 19, nullptr, 10));
   } else if (command == "stats-fail" || command == "stats-work") {  // listed entries cannot be looked at, as when memory runs out
     camStorageStatsFail = command == "stats-fail";
   } else if (command == "save-now") {  // what the board does before a planned restart

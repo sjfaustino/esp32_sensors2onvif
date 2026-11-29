@@ -462,6 +462,30 @@ def a_reply_too_large_for_memory(s):
 
 
 @case(pc=True)
+def storage_that_refuses_every_write(s):
+    """Reports are confirmed only once saved; but with storage that refuses every write, as one that failed, the hub
+    confirms them after a while all the same: the alert went to the NVR when it came, and a node never confirmed would
+    resend until its battery ran out."""
+    control('last-sent')
+    control('confirm-unsaved-ms 1500')
+    control('writes-fail')
+    try:
+        control('radio-alert')
+        time.sleep(0.5)
+        check('an alert with storage refusing every write still reaches the NVR', name(1) in status()['active'], status())
+        early = control('last-sent')
+        check('but is not confirmed at once, as it could not be saved', early == '', early)
+        time.sleep(1.5)
+        control('radio-alert')  # the node's resend
+        sent = wait_until(lambda: control('last-sent'))
+        check('after a while it is confirmed unsaved, so the node stops resending', sent.startswith('020000000001 030101'), sent)
+    finally:
+        control('writes-work')
+        control('confirm-unsaved-ms 60000')
+        clear(1)
+
+
+@case(pc=True)
 def no_memory_left_at_all(s):
     """A radio alert still starts, is logged and is confirmed, and the hub keeps running."""
     dropped = int(control('memory-failures'))

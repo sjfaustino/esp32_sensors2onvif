@@ -7,6 +7,11 @@ before that, a new minor version may change settings or the messages.
 
 ### Fixed
 
+- Storage that refuses every write, as one that failed, no longer leaves the nodes unconfirmed for good: reports are
+  confirmed only once saved, as before, but after a minute of failing saves they are confirmed unsaved. Each alert went
+  to the NVR when it came; unconfirmed, every node would have resent each report until its battery ran out.
+- ESP-NOW that did not start at boot is tried again every 30 seconds; before, the hub ran on without it, and every node
+  went silent.
 - A firmware file the hub refused from its first bytes, as one that is not firmware at all, now and then reset the
   connection instead of saying why: the hub read the clock again as it refused it, a moment later than the time the
   rest of its pass used, so the wait for the rest of the upload counted as some 49 days over, and the connection closed

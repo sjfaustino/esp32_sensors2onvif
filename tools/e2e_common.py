@@ -526,7 +526,7 @@ class Session:
 
 
 # What a test may have left set in the PC build when it stopped part way, put back before the next.
-PC_DEFAULTS = ('auth-off', 'memory-normal', 'disk-normal', 'lists-work', 'stats-work', 'drain-normal', 'firmware-allowed',
+PC_DEFAULTS = ('auth-off', 'memory-normal', 'disk-normal', 'lists-work', 'stats-work', 'writes-work', 'confirm-unsaved-ms 60000', 'drain-normal', 'firmware-allowed',
                'nvr-gone-normal', 'overdue-ms 0', 'busy-alerts 100000')
 
 

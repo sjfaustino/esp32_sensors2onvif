@@ -77,10 +77,18 @@ void CamAlarm::tick(uint32_t now) {
       nodeEvent(id, CAM_EVENT_NODE_UPDATE_STOPPED, true);
     }
   }
-  // Reports that arrived since the last pass are saved together, and only then confirmed.
+  // Reports that arrived since the last pass are saved together, and only then confirmed. Saves that keep failing, as on
+  // storage that failed, would have every node resend each report until its battery ran out, though each alert went to
+  // the NVR when it came: after CAM_CONFIRM_UNSAVED_MS of them, reports are confirmed unsaved, which loses only their
+  // replay after a restart of the hub.
   if (confirmCount_) {
     bool kept = persist();
-    for (int i = 0; kept && radio_->hasEspNow() && i < confirmCount_; i++)
+    if (kept)
+      unsavedSince_ = 0;
+    else if (!unsavedSince_)
+      unsavedSince_ = now ? now : 1;  // never later than now, which would make the elapsed time wrap
+    bool confirm = kept || now - unsavedSince_ >= confirmUnsavedMs_;
+    for (int i = 0; confirm && radio_->hasEspNow() && i < confirmCount_; i++)
       radio_->espNowSend(confirmations_[i], confirmations_[i] + 7, confirmations_[i][6]);
     confirmCount_ = 0;  // unconfirmed, the sensors resend, and each resend tries the save again
   }

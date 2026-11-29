@@ -38,8 +38,10 @@ static void onEspNow(const esp_now_recv_info_t* info, const uint8_t* data, int l
   if (xQueueSend(queue, &m, 0) != pdTRUE) dropped = dropped + 1;
 }
 
+// Called again from the loop while it has not started: a hub without it hears no node, so every one would go silent.
 bool espNowBegin() {
-  queue = xQueueCreate(32, sizeof(SensorMessage));
+  if (running) return true;
+  if (!queue) queue = xQueueCreate(32, sizeof(SensorMessage));
   running = queue && esp_now_init() == ESP_OK;
   if (running) esp_now_register_recv_cb(onEspNow);
   return running;

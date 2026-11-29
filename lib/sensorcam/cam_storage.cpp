@@ -246,6 +246,7 @@ size_t CamStorage::fileSize(const std::string& path) const {
 #ifdef CAM_TEST_HOOKS
 bool camStorageListsFail = false;
 bool camStorageStatsFail = false;
+bool camStorageWritesFail = false;
 #endif
 
 static int statEntry(const std::string& path, struct stat* st) {
@@ -334,6 +335,9 @@ bool CamStorage::writeNals(const std::string& path, const CamNal* parts, int cou
 }
 
 bool CamStorage::writeWith(const std::string& path, const std::function<bool(FILE*)>& write) const {
+#ifdef CAM_TEST_HOOKS
+  if (camStorageWritesFail) return false;
+#endif
   size_t slash = path.rfind('/');
   if (slash != std::string::npos && !makeDirs(path.substr(0, slash))) return false;
   // Written beside the target and renamed, so a failed upload leaves the old picture intact.
@@ -368,6 +372,9 @@ bool CamStorage::appendFile(const std::string& path, const char* data, size_t le
 }
 
 bool CamStorage::writeAt(const std::string& path, size_t offset, const char* data, size_t len) const {
+#ifdef CAM_TEST_HOOKS
+  if (camStorageWritesFail) return false;
+#endif
   std::string target = full(path);
   FILE* f = fopen(target.c_str(), "r+b");
   if (!f) f = fopen(target.c_str(), "w+b");

@@ -416,6 +416,12 @@ void loop() {
   runRadioTest();
   showStatus(connected);
 
+  // ESP-NOW that did not start, tried again now and then: without it no node is heard.
+  static uint32_t espNowTriedAt = 0;
+  if (!espNowRunning() && millis() - espNowTriedAt > 30000) {
+    espNowTriedAt = millis();
+    if (espNowBegin()) Serial.println("ESP-NOW started at a later try.");
+  }
   // Sensor messages first, so the server saves them together and then confirms them, in the same pass.
   espNowDeliver(*server);
   server->poll(20);
