@@ -13,6 +13,14 @@ before that, a new minor version may change settings or the messages.
 - CI runs the node project's mixed-versions check against each commit of the hub, for the node's two newest releases,
   so a hub that would leave released nodes unheard fails before it can be released.
 
+### Fixed
+
+- `tools/watch_hub.py` no longer stops on a reply cut short or garbled, from the hub or the notification service:
+  started again, it had counted from nought, so a hub always answering so was never told. Its "hub back" message now
+  gives the hub's last restart, which it never found, and says the hub restarted whenever its uptime is less than it
+  would be had it run on, not only when less than before. A reminder gives the whole silence, not the time since this
+  computer last woke.
+
 ## [0.10.2] - 2026-11-29
 
 Update the hub to this before any node set to Long Range goes to the node's v0.6.0.

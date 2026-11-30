@@ -92,14 +92,23 @@ class Notifier:
             c.request('POST', (u.path or '/') + ('?' + u.query if u.query else ''), body, headers)
             status = c.getresponse().status
             c.close()
-        except OSError as e:
-            log(f'could not send to {u.hostname}: {e}')
+        except (OSError, http.client.HTTPException) as e:  # a reply cut short is not an OSError
+            log(f'could not send to {u.hostname}: {e!r}')
             return False
         if status >= 300:
             log(f'{u.hostname} refused the notification: {status}')
             return False
         log(f'sent: {title}')
         return True
+
+
+def did_restart(uptime, last_uptime, last_answer, gone, now, slack=30):
+    """Whether the hub restarted while silent. Had it run on, its uptime now would be what it was at its last answer
+    and all the time since; less, by more than the slack of a slow answer and a coarse clock, and it restarted. With no
+    answer before, it restarted if it has been up for less time than it was silent."""
+    if last_uptime is None or last_answer is None:
+        return uptime + slack < gone
+    return uptime + slack < last_uptime + (now - last_answer)
 
 
 def load_state(path):
@@ -170,23 +179,32 @@ def main():
 
     log(f'watching {name}: a try every {args.every:g} s, telling after {args.after} unanswered')
     refresh_settings()
-    failures, silent_since, told_at, last_try, last_refresh = 0, None, None, time.monotonic(), time.monotonic()
-    last_uptime = None
+    failures, silent_since, told_at, last_refresh = 0, None, None, time.monotonic()
+    last_uptime, last_answer = None, None  # the hub's uptime when it last answered, and this PC's clock then
     while True:
+        # The sleep alone is timed, not the tries and notifications around it, and by both clocks: the wall clock
+        # surely runs on while the PC sleeps.
+        slept_from, wall_from = time.monotonic(), time.time()
         time.sleep(args.every)
         now = time.monotonic()
-        if now - last_try > args.every * 3 + 30:  # this PC slept: what went before says nothing of the hub now
-            log(f'this PC was away for {minutes(now - last_try)}; counting again')
+        away = max(now - slept_from, time.time() - wall_from)
+        if away > args.every * 2 + 30:  # this PC slept: what went before says nothing of the hub now
+            log(f'this PC was away for {minutes(away)}; counting again')
             failures = 0
-        last_try = now
+            if told_at is None:  # not yet told: the silence, if any, is timed afresh; once told, it runs on
+                silent_since = None
         try:
             uptime = hub.status()['uptime_s']
+            if not isinstance(uptime, (int, float)):
+                raise ValueError('uptime_s is not a number')
         except SystemExit:  # update_hub's Hub stops on a refused password: the hub answers, so it is not silent
             log('the hub refused the password; it answers, but check HUB_PASSWORD')
             uptime = None
-        except (OSError, ValueError, KeyError):
+        # A reply cut short or garbled is silence too, not a reason to stop: stopping, the watcher would start again
+        # with its count at nought, and a hub that always answered so would never be told.
+        except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
             failures += 1
-            if failures == 1:
+            if silent_since is None:
                 silent_since = time.time()
             if failures < args.after:
                 continue
@@ -206,20 +224,19 @@ def main():
         if told_at is not None:
             gone = time.time() - silent_since
             try:
-                restart = dict(hub.device()['rows']).get('Last restart', 'not known')
-            except (OSError, ValueError, KeyError, SystemExit):
+                restart = hub.device().get('Last restart', 'not known')
+            except (OSError, ValueError, KeyError, TypeError, SystemExit, http.client.HTTPException):
                 restart = 'not known'
-            # Restarted when its uptime went back: it is at least what it was before the silence, had it run on.
-            restarted = uptime is not None and (uptime < last_uptime if last_uptime is not None else uptime < gone)
+            restarted = uptime is not None and did_restart(uptime, last_uptime, last_answer, gone, time.time())
             started = f'it restarted {minutes(uptime)} ago; last restart: {restart}' if restarted else \
                 'it did not restart' if uptime is not None else 'whether it restarted is not known'
             notifier().send(f'{name}: hub back', 4, f'{name} answers again, after {minutes(gone)} silent; {started}.',
                             'hub back')
         elif failures:
             log(f'the hub answered again after {failures} unanswered')
-        failures, told_at = 0, None
+        failures, told_at, silent_since = 0, None, None
         if uptime is not None:
-            last_uptime = uptime
+            last_uptime, last_answer = uptime, time.time()
         if now - last_refresh > 3600:
             refresh_settings()
             last_refresh = now
