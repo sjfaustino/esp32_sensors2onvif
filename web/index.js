@@ -259,10 +259,27 @@
           "its storage could not be read, so it knows no sensors: restart it, and if that does not help, restore a backup",
         ),
       );
-    if (o.nvr.set && !o.nvr.listening) bad.push(tr("the NVR is not listening, so alerts are not recorded"));
+    if (o.nvr.set && !o.nvr.listening)
+      bad.push(
+        o.nvr.elsewhere
+          ? tr("the NVR is not listening, and its address {ip} is not on this Wi-Fi network, {net}", {
+              ip: o.nvr.ip,
+              net: o.network.joined,
+            })
+          : tr("the NVR is not listening, so alerts are not recorded"),
+      );
     if (o.mode == "disarmed") attention.push(tr("disarmed"));
     if (o.network && o.network.backup)
       attention.push(tr("on its backup Wi-Fi network, {name}", { name: o.network.name }));
+    // The fixed address, where the NVR looks for the hub, is kept for one network only: on another the hub has a
+    // different address.
+    if (o.network && o.network.fixedFor && o.network.joined && o.network.fixedFor != o.network.joined)
+      attention.push(
+        tr("its fixed address is for {fixed}, so on {net} it has another, where the NVR does not look", {
+          fixed: o.network.fixedFor,
+          net: o.network.joined,
+        }),
+      );
     if (o.problems.length) attention.push(trCount(o.problems.length, "{n} sensor problem", "{n} sensor problems"));
     const todo = readyItems(o).filter((i) => !i.ok).length;
     if (todo) attention.push(trCount(todo, "{n} setup step left", "{n} setup steps left"));

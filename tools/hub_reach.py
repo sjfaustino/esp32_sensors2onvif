@@ -96,8 +96,8 @@ def diagnose(host, port=80):
     text += ', as on its backup Wi-Fi network.'
     boards = usb_boards()
     if boards:
-        text += (f' A board is on this PC\'s USB at {", ".join(boards)}: read its serial log with DTR and RTS held low, '
-                 f'so as not to reset it; its heartbeat line gives its address and why it last restarted.')
+        text += (f' A board is on this PC\'s USB at {", ".join(boards)}: read its serial log with tools/hub_serial.py, '
+                 f'which does not restart it; its heartbeat line gives its address and why it last restarted.')
     elif boards is not None:
         text += (' No ESP32 board is on this PC\'s USB either: if the hub is normally plugged in here, it is unplugged or '
                  'has no power.')

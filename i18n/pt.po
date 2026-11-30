@@ -2327,6 +2327,9 @@ msgstr "A ouvir"
 msgid "Not listening: alerts are not reaching it"
 msgstr "Não está a ouvir: os alertas não lhe chegam"
 
+msgid "Not listening: its address {ip} is not on this Wi-Fi network, {net}"
+msgstr "Não está a ouvir: o seu endereço {ip} não está nesta rede Wi-Fi, {net}"
+
 msgid "Last message: {result}"
 msgstr "Última mensagem: {result}"
 
@@ -3989,6 +3992,12 @@ msgstr "{0} voltou à rede Wi-Fi principal, {1}"
 
 msgid "on its backup Wi-Fi network, {name}"
 msgstr "na rede Wi-Fi de reserva, {name}"
+
+msgid "its fixed address is for {fixed}, so on {net} it has another, where the NVR does not look"
+msgstr "o seu endereço fixo é para {fixed}, por isso em {net} tem outro, onde o NVR não procura"
+
+msgid "the NVR is not listening, and its address {ip} is not on this Wi-Fi network, {net}"
+msgstr "o NVR não está a ouvir, e o seu endereço {ip} não está nesta rede Wi-Fi, {net}"
 
 msgid "The hub moved between its main and backup Wi-Fi networks. On the backup it looks for the main network every few minutes and goes back once it is there."
 msgstr "A central mudou entre a rede Wi-Fi principal e a de reserva. Na de reserva, procura a principal a cada poucos minutos e volta a ela assim que estiver disponível."

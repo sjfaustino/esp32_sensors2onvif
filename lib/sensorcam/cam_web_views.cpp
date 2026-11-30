@@ -8,6 +8,7 @@
 #include <time.h>
 #include <new>
 #include "cam_auth.h"
+#include "cam_board_rules.h"
 #include "cam_frames.h"
 #include "cam_net.h"
 #include "cam_soap.h"
@@ -115,7 +116,14 @@ std::string CamWeb::overviewJson(uint32_t now) {
     for (int id = 1; id <= alarm_.board().count(); id++)
       if (table_.slotOf(id).used && alarm_.board().active(id))
         j.object().str("sensor", table_.slotName(id)).str("name", table_.slotOf(id).name).flag("past", alarm_.board().pastEvent(id)).end();
+    // Why an NVR may not listen that the hub can see: its address is not on the network the hub joined, as when the
+    // hub is on the wrong one; and the fixed address, which the NVR looks for, is saved for another network.
+    CamJoined where;
+    bool joined = radio_->joined(where);
+    uint32_t nvr = events_.nvrIp().empty() ? 0 : inet_addr(events_.nvrIp().c_str());
+    bool elsewhere = joined && nvr && !camSameNetwork(where.ip, where.mask, nvr);
     j.end().object("nvr").flag("set", !events_.nvrIp().empty()).flag("listening", nvrListening(now)).num("streams", video_.streamCount());
+    j.str("ip", events_.nvrIp()).flag("elsewhere", elsewhere);
     j.num("waiting", alarm_.waitingCount()).end();
     j.str("mqtt", mqtt_.state())
         .object("webhook")
@@ -190,7 +198,8 @@ std::string CamWeb::overviewJson(uint32_t now) {
     std::string backup;
     uint32_t backupS = 0;
     bool onBackup = radio_->onBackupNetwork(backup, backupS);
-    j.object("network").flag("backup", onBackup).str("name", backup).num("for_s", onBackup, backupS).end();
+    j.object("network").flag("backup", onBackup).str("name", backup).num("for_s", onBackup, backupS);
+    j.str("joined", where.network).str("fixedFor", where.fixedFor).end();
     // For the Overview's checklist: what must be right before the hub can be trusted.
     time_t t = chip_->wallTime(), lastTest = alarm_.lastTestAt();
     for (int n = 0; n < alarm_.log().count(); n++)

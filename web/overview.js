@@ -271,7 +271,15 @@
             ? chip(tr("No address set"), "warn")
             : o.nvr.listening
               ? chip(o.nvr.streams ? tr("Listening, watching the video") : tr("Listening"), "ok")
-              : chip(tr("Not listening: alerts are not reaching it"), "bad"),
+              : o.nvr.elsewhere
+                ? chip(
+                    tr("Not listening: its address {ip} is not on this Wi-Fi network, {net}", {
+                      ip: o.nvr.ip,
+                      net: o.network.joined,
+                    }),
+                    "bad",
+                  )
+                : chip(tr("Not listening: alerts are not reaching it"), "bad"),
         ],
         // Only while alerts wait: kept for it, as while it is away, and played to it once it listens again.
         ...(o.nvr.waiting ? [[tr("Waiting for the NVR"), waitingCell(o.nvr.waiting)]] : []),

@@ -77,10 +77,10 @@ bool swapNetworks() {
   return storeWifi();
 }
 
-// Looks for the main network in the background; the backup stays joined meanwhile. A scan the Wi-Fi page started
+// Looks for the other network in the background; the one joined stays joined meanwhile. A scan the Wi-Fi page started
 // earlier is dropped first, so its old list is not taken for this one.
 static bool scanAsked = false;
-static void scanForMain() {
+static void scanForOther() {
   WiFi.scanDelete();
   scanAsked = WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING;
 }
@@ -158,7 +158,8 @@ static int networkMove = 0;
 
 static void noteWhichNetwork(bool connected, uint32_t now) {
   if (!connected || !settings.wifiSsid[1].length()) return;
-  bool backup = WiFi.SSID() == settings.wifiSsid[1] && WiFi.SSID() != settings.wifiSsid[0];
+  // On the backup counts only away from home: the backup that has the NVR is where the hub belongs.
+  bool backup = WiFi.SSID() == settings.wifiSsid[1] && WiFi.SSID() != settings.wifiSsid[0] && plan.home(true) == 0;
   if (backup == onBackup) return;
   onBackup = backup;
   backupAt = now;
@@ -178,7 +179,7 @@ int takeNetworkMove() {
   return move;
 }
 
-bool keepOnNetwork(bool connected, bool justLost) {
+bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool nvrListening) {
   CamWifiPlan::Pass p;
   p.now = millis();
   p.connected = connected;
@@ -191,7 +192,10 @@ bool keepOnNetwork(bool connected, bool justLost) {
   if (scanAsked) {
     int16_t n = WiFi.scanComplete();
     p.scanDone = n != WIFI_SCAN_RUNNING;  // a scan that failed is done too, and saw nothing
-    for (int i = 0; i < n; i++) p.mainSeen = p.mainSeen || WiFi.SSID(i) == settings.wifiSsid[0];
+    for (int i = 0; i < n; i++) {
+      p.mainSeen = p.mainSeen || WiFi.SSID(i) == settings.wifiSsid[0];
+      p.backupSeen = p.backupSeen || (settings.wifiSsid[1].length() && WiFi.SSID(i) == settings.wifiSsid[1]);
+    }
     if (p.scanDone) scanAsked = false;
   } else {
     p.scanDone = true;  // the plan asked for one that could not start: done, having seen nothing
@@ -207,15 +211,27 @@ bool keepOnNetwork(bool connected, bool justLost) {
     p.setupOpen = false;
     Serial.println("The setup network's 15 minutes are up; press the button to open it again.");
   }
+  IPAddress nvr;
+  p.nvrSet = nvr.fromString(nvrIp.c_str()) && (uint32_t)nvr != 0;
+  p.nvrElsewhere = p.nvrSet && connected && !camSameNetwork((uint32_t)WiFi.localIP(), (uint32_t)WiFi.subnetMask(), (uint32_t)nvr);
+  p.nvrListening = nvrListening;
   noteWhichNetwork(connected, p.now);
+  String joined = connected ? WiFi.SSID() : String();
   int act = plan.step(p);
   if (act & CamWifiPlan::CLOSE_SETUP) closeSetup();
   if (act & CamWifiPlan::OPEN_SETUP) openSetup();
   if (act & CamWifiPlan::TRY_MAIN) tryNetwork(0);
   if (act & CamWifiPlan::TRY_BACKUP) tryNetwork(1);
   if (act & CamWifiPlan::STOP_TRYING) WiFi.disconnect(false);  // tries move the radio, which would drop whoever is on the setup network
-  if (act & CamWifiPlan::SCAN) scanForMain();
-  if (act & CamWifiPlan::TRY_MAIN && plan.trying() == 0 && connected) Serial.println("The main network is back; leaving the backup for it.");
+  if (act & CamWifiPlan::SCAN) scanForOther();
+  if ((act & (CamWifiPlan::TRY_MAIN | CamWifiPlan::TRY_BACKUP)) && connected) {
+    const char* to = settings.wifiSsid[plan.trying()].c_str();
+    if (plan.seekingNvr())
+      Serial.printf("The NVR's address %s is not on %s, and the NVR is not listening; trying %s, where it may be.\n", nvrIp.c_str(), joined.c_str(),
+                    to);
+    else
+      Serial.printf("%s, where the hub belongs, is back; leaving %s for it.\n", to, joined.c_str());
+  }
   return plan.guest();
 }
 
@@ -260,6 +276,15 @@ void networksInfo(CamJson& j) {
 bool saveWifi(const std::string& ssid, const std::string& password, bool backup) {
   if (!rememberWifi(ssid, password, backup)) return false;
   if (!backup || WiFi.status() != WL_CONNECTED) requestRestart(RESTART_NEW_WIFI);  // a new backup needs no restart while the main network is working
+  return true;
+}
+
+bool joinedInfo(CamJoined& j) {
+  if (!onNetwork()) return false;
+  j.ip = (uint32_t)WiFi.localIP();
+  j.mask = (uint32_t)WiFi.subnetMask();
+  j.network = WiFi.SSID().c_str();
+  j.fixedFor = settings.staticFor.c_str();
   return true;
 }
 

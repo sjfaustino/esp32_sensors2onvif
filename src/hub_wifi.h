@@ -7,8 +7,9 @@
 
 void wifiBegin();  // in setup(): the radio's settings, and the first try at the main network
 // Off the network: keep asking, on the main network then the backup, with the setup network open behind them. True while
-// someone is on the setup network. Once a pass; justLost: the connection went since the last pass.
-bool keepOnNetwork(bool connected, bool justLost);
+// someone is on the setup network. Once a pass; justLost: the connection went since the last pass. nvrIp, the NVR's
+// address (empty for none), and whether it listens, choose the network the hub belongs on (CamWifiPlan).
+bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool nvrListening);
 void serveSetupNetwork();  // once a pass: its name lookups, which send every name to the setup page
 
 bool onNetwork();  // joined, and with an address: joined without one counts as off
@@ -28,4 +29,5 @@ uint8_t wifiDropReason();  // the last drop's, as Wi-Fi gives it
 void networksInfo(CamJson& j);  // the setup page's: the saved networks and those in range
 bool saveWifi(const std::string& ssid, const std::string& password, bool backup);
 void addressInfo(CamJson& j);
+bool joinedInfo(CamJoined& j);  // see CamRadio::joined
 bool saveAddress(const CamAddress& a);

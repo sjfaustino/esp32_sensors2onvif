@@ -105,6 +105,14 @@ Each move is logged and sent with node problems, as **on backup network** and **
 top of every page says so while the hub is on the backup, and so does the daily check: the NVR is usually on the main
 network, and gets the hub's alerts only if it is on the backup too.
 
+The NVR decides over the order the networks were saved in. On each network it joins, the hub sees whether the NVR's
+address (**Network > NVR**) is on it. On one where it is not, while the NVR does not listen, it looks for the other
+network after 5 minutes and tries it; if the NVR's address is on that one, that is where the hub stays and returns to,
+and it is no longer counted as being on the backup. An NVR that listens from across a router keeps the hub where it
+is. So networks saved the wrong way round cannot keep the hub away from its NVR. While the NVR does not listen and its
+address is not on the network joined, the bar at the top of every page says so, with both; and when the fixed address
+is saved for another network, it says that too, as the NVR looks for the hub at that address.
+
 If neither works, or none is saved, the hub opens its own network, `esp-alarmhub-setup`, protected by the hub password.
 It uses WPA3, which phones from 2019 on and Windows 10 and macOS from that time on can join; an older device cannot.
 With WPA3, someone who records you joining cannot try passwords on their own computer, as they could with WPA2.
@@ -856,7 +864,8 @@ you to log in again with a new password. After changing the ONVIF port, set the 
 channel. The serial heartbeat always shows all three ports, and the address the hub has. A forgotten web password can only be cleared by erasing the board's
 settings over USB, which also erases its Wi-Fi networks. Typing `swap-networks` and Enter in a serial terminal on the
 board's USB port, at 115200 baud, swaps the main and backup networks and restarts the hub: for a hub that cannot be
-reached on the network it is on.
+reached on the network it is on. `python tools/hub_serial.py` reads the serial log without restarting the hub, as
+most serial terminals do on opening the port, and `--send swap-networks` sends that command.
 
 | Request | Effect |
 |---|---|

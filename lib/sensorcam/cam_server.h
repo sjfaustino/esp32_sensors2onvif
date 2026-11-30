@@ -53,6 +53,7 @@ class SensorCamServer : private CamAlarmOutside {
   bool alarmBusy() const { return alarm_.busy(); }                                          // see CamAlarm::busy
   time_t lastAlive() const { return alarm_.lastAlive(); }                                   // see CamAlarm::lastAlive
   bool nvrListeningNow() const { return nvrListening(millis_()); }                          // see CamOnvifEvents::nvrListening
+  const std::string& nvrIp() const { return events_.nvrIp(); }                              // empty when not set
   uint32_t memoryFailures() const { return failures_.count(); }  // times memory ran out and only that piece of work was dropped
   int webOpen() const { return web_.openCount(); }               // web connections open now
   int videoOpen() const { return video_.openCount(); }           // video connections open now

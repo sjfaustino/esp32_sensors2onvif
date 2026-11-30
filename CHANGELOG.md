@@ -13,6 +13,16 @@ before that, a new minor version may change settings or the messages.
 - CI runs the node project's mixed-versions check against each commit of the hub, for the node's two newest releases,
   so a hub that would leave released nodes unheard fails before it can be released.
 
+- The hub prefers the Wi-Fi network its NVR is on. On each network it joins it sees whether the NVR's address is on
+  it; on one where it is not, while the NVR does not listen, it looks for the other network after 5 minutes and tries
+  it, and stays on the one that has the NVR. Networks saved the wrong way round had kept a hub on the network without
+  its NVR for days, every alert missing it.
+- The top bar and the Overview say why the NVR does not listen when the hub can tell: its address is not on the Wi-Fi
+  network joined. The bar also says when the fixed address is saved for another network than the one joined, as the
+  NVR looks for the hub at that address.
+- `tools/hub_serial.py` reads the hub's serial log over USB without restarting it, and sends it a command such as
+  `swap-networks`.
+
 ### Fixed
 
 - `tools/watch_hub.py` no longer stops on a reply cut short or garbled, from the hub or the notification service:

@@ -173,6 +173,7 @@ class HubRadio : public CamRadio {
   }
   void espNowInfo(CamJson& j) override { j.str("mac", WiFi.macAddress().c_str()).num("channel", WiFi.channel()); }
   bool onBackupNetwork(std::string& name, uint32_t& forS) override { return backupNetworkInfo(name, forS); }
+  bool joined(CamJoined& j) override { return joinedInfo(j); }
   int wifiChannel() override { return (int)WiFi.channel(); }
   bool hasEspNow() override { return true; }
   void espNowSend(const uint8_t mac[6], const uint8_t* data, int len) override { sendToNode(mac, data, len); }
@@ -401,7 +402,8 @@ void loop() {
   bool justLost = !connected && wasConnected;
   if (connected && !wasConnected) onConnected();  // before keepOnNetwork, which forgets when the network went
   wasConnected = connected;
-  bool guest = keepOnNetwork(connected, justLost);
+  bool guest =
+      keepOnNetwork(connected, justLost, server ? server->nvrIp() : std::string(settings.nvrIp.c_str()), server && server->nvrListeningNow());
   if (int move = takeNetworkMove())  // logged and sent at once: off the main network, alerts may not reach the NVR
     if (server) server->backupNetwork(move > 0, (move > 0 ? settings.wifiSsid[1] : settings.wifiSsid[0]).c_str());
   serveSetupNetwork();

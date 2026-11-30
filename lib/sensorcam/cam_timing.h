@@ -80,6 +80,7 @@ const int64_t CAM_NTP_MOST_STEP_S = 300;                  // chosen
 const uint32_t CAM_WIFI_BACK_FIRST_MS = 2UL * 60 * 1000;  // chosen: on the backup, how soon the main network is first looked for
 const uint32_t CAM_WIFI_BACK_MOST_MS = 30UL * 60 * 1000;  // chosen: and the longest between looks, after tries that failed
 const uint32_t CAM_WIFI_TRY_MS = 30000;                   // chosen: how long each saved network gets before moving on to the next
+const uint32_t CAM_WIFI_NVR_AWAY_MS = 5UL * 60 * 1000;    // chosen: on a network without the NVR, how soon the other is first looked for
 // A router that still holds the hub's connection from before a restart turns it away for a moment (Wi-Fi's "comeback
 // time"): the same network is tried again this soon, this many times, before the next one.
 const uint32_t CAM_WIFI_SAME_AFTER_MS = 2000;   // chosen

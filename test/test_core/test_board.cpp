@@ -3,6 +3,7 @@
 // on its network or says why it restarted, and runs only on the board, so it is checked here.
 #include "tests.h"
 #include "cam_board_rules.h"
+#include "cam_net.h"
 #include "cam_timing.h"
 
 namespace {
@@ -240,6 +241,106 @@ static void the_scheduled_restart_minute_is_its_day_and_minute_with_the_clock_se
   TEST_ASSERT_FALSE(camScheduledMinute(s, 0, 240));
 }
 
+// ---- the NVR's network ----
+
+static void an_address_is_on_a_network_by_its_mask() {
+  const uint32_t mask = inet_addr("255.255.255.0");
+  TEST_ASSERT_TRUE(camSameNetwork(inet_addr("192.168.8.192"), mask, inet_addr("192.168.8.230")));
+  TEST_ASSERT_FALSE(camSameNetwork(inet_addr("192.168.1.236"), mask, inet_addr("192.168.8.230")));
+  TEST_ASSERT_TRUE(camSameNetwork(inet_addr("10.1.2.3"), inet_addr("255.0.0.0"), inet_addr("10.200.0.1")));
+  TEST_ASSERT_FALSE(camSameNetwork(0, mask, inet_addr("192.168.8.230")));  // no address: on no network
+  TEST_ASSERT_FALSE(camSameNetwork(inet_addr("192.168.8.192"), mask, 0));
+}
+
+namespace {
+// The hub joined to its main network, where the NVR's address is not, and the NVR not listening.
+struct NvrAway : Wifi {
+  uint32_t t = 2000;
+  NvrAway() {
+    p.connected = true;
+    p.nvrSet = p.nvrElsewhere = true;
+    at(t);
+  }
+};
+}  // namespace
+
+// The NVR's address on the backup, not the main network, as when the networks were saved the wrong way round: the hub
+// looks for the backup once the NVR has not listened for a while, moves there, and from then on it is the hub's home.
+static void the_hub_moves_to_the_network_the_nvr_is_on_and_stays() {
+  NvrAway w;
+  TEST_ASSERT_EQUAL(0, w.at(w.t + CAM_WIFI_NVR_AWAY_MS - 1));
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_NVR_AWAY_MS));
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));  // the scan still running
+  w.p.scanDone = w.p.backupSeen = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(w.t += 1000));
+  TEST_ASSERT_TRUE(w.plan.seekingNvr());
+  w.p.connected = false;  // leaving the main network for it is not losing it: the try goes on
+  w.p.justLost = true;
+  w.p.scanDone = w.p.backupSeen = false;
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 100));
+  w.p.connected = true;
+  w.p.nvrElsewhere = false;  // the NVR's address is on the backup
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 5000));
+  TEST_ASSERT_EQUAL(1, w.plan.home(true));
+  TEST_ASSERT_EQUAL(0, w.at(w.t += CAM_WIFI_BACK_MOST_MS));  // home: the main network is not looked for
+  TEST_ASSERT_EQUAL(0, w.at(w.t += CAM_WIFI_BACK_MOST_MS));
+  // Lost, its home is tried first, then the main network.
+  w.p.connected = false;
+  w.p.justLost = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(w.t += 1000));
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_MAIN, w.at(w.t += CAM_WIFI_TRY_MS + 1));
+  // Back on the main network after an outage of its home, it looks for the backup as away from home, without waiting
+  // for the NVR.
+  w.p.connected = true;
+  w.p.nvrElsewhere = true;
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_BACK_FIRST_MS));
+  w.p.scanDone = w.p.backupSeen = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(w.t += 1000));
+}
+
+// An NVR that listens across a router, its address on another network, keeps the hub where it is.
+static void an_nvr_that_listens_from_another_network_keeps_the_hub_where_it_is() {
+  NvrAway w;
+  w.p.nvrListening = true;
+  for (int i = 1; i <= 4; i++) TEST_ASSERT_EQUAL(0, w.at(w.t + i * CAM_WIFI_BACK_MOST_MS));
+}
+
+// The other network does not have the NVR either: the hub goes home, and does not look again.
+static void a_network_without_the_nvr_either_is_not_tried_again() {
+  NvrAway w;
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_NVR_AWAY_MS));
+  w.p.scanDone = w.p.backupSeen = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(w.t += 1000));
+  w.p.scanDone = w.p.backupSeen = false;
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 5000));  // joined the backup, where the NVR's address is not either
+  TEST_ASSERT_EQUAL(0, w.plan.home(true));
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_BACK_FIRST_MS));  // away from home: looks for it
+  w.p.scanDone = w.p.mainSeen = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_MAIN, w.at(w.t += 1000));
+  w.p.scanDone = w.p.mainSeen = false;
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 5000));  // home
+  for (int i = 1; i <= 4; i++) TEST_ASSERT_EQUAL(0, w.at(w.t + i * CAM_WIFI_BACK_MOST_MS));
+}
+
+// The other network was seen but would not take the hub: home again, with no setup network, and twice as long before
+// the next look.
+static void a_try_for_the_nvr_that_fails_goes_home_and_waits_longer() {
+  NvrAway w;
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_NVR_AWAY_MS));
+  w.p.scanDone = w.p.backupSeen = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(w.t += 1000));
+  w.p.connected = false;
+  w.p.scanDone = w.p.backupSeen = false;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_MAIN, w.at(w.t += CAM_WIFI_TRY_MS + 1));  // no OPEN_SETUP
+  TEST_ASSERT_FALSE(w.plan.seekingNvr());
+  w.p.connected = true;
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
+  uint32_t looked = w.t - 1000 - CAM_WIFI_TRY_MS - 1;  // when the last scan ended
+  TEST_ASSERT_EQUAL(0, w.at(looked + 2 * CAM_WIFI_NVR_AWAY_MS - 1));
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(looked + 2 * CAM_WIFI_NVR_AWAY_MS));
+}
+
 void runBoardTests() {
   RUN_TEST(the_hub_tries_the_main_network_then_the_backup_then_opens_the_setup_network);
   RUN_TEST(the_hub_goes_back_to_its_main_network_once_it_is_seen);
@@ -249,6 +350,11 @@ void runBoardTests() {
   RUN_TEST(a_hub_with_no_network_saved_opens_the_setup_network_and_tries_nothing);
   RUN_TEST(someone_on_the_setup_network_stops_the_tries_until_they_leave);
   RUN_TEST(a_lost_connection_tries_the_main_network_at_once);
+  RUN_TEST(an_address_is_on_a_network_by_its_mask);
+  RUN_TEST(the_hub_moves_to_the_network_the_nvr_is_on_and_stays);
+  RUN_TEST(an_nvr_that_listens_from_another_network_keeps_the_hub_where_it_is);
+  RUN_TEST(a_network_without_the_nvr_either_is_not_tried_again);
+  RUN_TEST(a_try_for_the_nvr_that_fails_goes_home_and_waits_longer);
   RUN_TEST(the_setup_network_password_is_the_compiled_one_or_the_hub_password_or_none);
   RUN_TEST(what_is_kept_through_a_restart_reads_back_only_when_this_layout_wrote_it);
   RUN_TEST(a_start_is_planned_only_after_the_hubs_own_restarts_that_someone_asked_for);

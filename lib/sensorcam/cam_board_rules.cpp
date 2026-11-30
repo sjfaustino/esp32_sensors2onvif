@@ -14,27 +14,66 @@ void CamWifiPlan::triedFromStart(uint32_t now) {
 
 int CamWifiPlan::step(const Pass& p) {
   int act = 0;
+  auto tryNetwork = [&](int i) {
+    act |= i ? TRY_BACKUP : TRY_MAIN;
+    trying_ = i;
+    tryAt_ = p.now;
+    sameTries_ = 0;
+  };
   if (p.connected) {
     hadGuest_ = false;
     sameTries_ = 0;
     if (p.setupOpen) act |= CLOSE_SETUP;
-    if (trying_ == 0 || !p.haveMain) {  // on the main network: back for good, so the next outage waits the least again
-      onBackup_ = scanning_ = returning_ = false;
+    if (!p.nvrSet) {
+      fits_[0] = fits_[1] = -1;
+    } else {
+      fits_[trying_] = p.nvrElsewhere ? 0 : 1;
+    }
+    seeking_ = false;  // joined: what it found is in fits_
+    int at = home(p.haveBackup);
+    if (trying_ == at || !p.haveMain || !p.haveBackup) {  // at home: back for good, so the next outage waits the least again
+      away_ = returning_ = false;
       backWait_ = CAM_WIFI_BACK_FIRST_MS;
+      // The NVR's address is not on this network and it does not listen: the other network may be where it is, unless
+      // it is known not to be.
+      if (!p.haveMain || !p.haveBackup || fits_[trying_] != 0 || fits_[1 - trying_] == 0 || p.nvrListening) {
+        nvrAway_ = scanning_ = false;
+        nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
+        return act;
+      }
+      if (!nvrAway_) {
+        nvrAway_ = true;
+        nvrSince_ = p.now;
+        scanning_ = false;
+      }
+      if (scanning_) {
+        if (!p.scanDone) return act;
+        scanning_ = false;
+        nvrSince_ = p.now;
+        if (trying_ == 0 ? p.backupSeen : p.mainSeen) {
+          tryNetwork(1 - trying_);
+          seeking_ = true;
+        }
+        return act;
+      }
+      if (p.now - nvrSince_ >= nvrWait_) {
+        act |= SCAN;
+        scanning_ = true;
+      }
       return act;
     }
-    if (!onBackup_) {
-      onBackup_ = true;
+    nvrAway_ = false;
+    if (!away_) {
+      away_ = true;
       backSince_ = p.now;
+      scanning_ = false;
     }
     if (scanning_) {
       if (!p.scanDone) return act;
       scanning_ = false;
       backSince_ = p.now;
-      if (p.mainSeen) {
-        act |= TRY_MAIN;
-        trying_ = 0;
-        tryAt_ = p.now;
+      if (at == 0 ? p.mainSeen : p.backupSeen) {
+        tryNetwork(at);
         returning_ = true;
       }
       return act;
@@ -45,15 +84,12 @@ int CamWifiPlan::step(const Pass& p) {
     }
     return act;
   }
-  onBackup_ = scanning_ = false;
-  auto tryNetwork = [&](int i) {
-    act |= i ? TRY_BACKUP : TRY_MAIN;
-    trying_ = i;
-    tryAt_ = p.now;
-    sameTries_ = 0;
-  };
+  away_ = scanning_ = false;
+  if (!seeking_) nvrAway_ = false;
+  int at = home(p.haveBackup);
   if (!p.haveMain && !p.setupOpen) act |= OPEN_SETUP;
-  if (p.justLost && p.haveMain) tryNetwork(0);
+  // Lost, home first; not when the hub left on purpose, for the other network, whose try then goes on.
+  if (p.justLost && p.haveMain && !seeking_ && !returning_) tryNetwork(at);
   bool guest = p.setupOpen && p.setupStations > 0;
   if (guest && !hadGuest_) act |= STOP_TRYING;
   hadGuest_ = guest;
@@ -65,19 +101,27 @@ int CamWifiPlan::step(const Pass& p) {
     sameTries_ = tries;
   }
   if (!guest && p.haveMain && p.now - tryAt_ > CAM_WIFI_TRY_MS) {
-    if (returning_) {  // the main network was seen but would not take the hub: the backup again, and longer before the next look
+    if (returning_) {  // home was seen but would not take the hub: the other again, and longer before the next look
       returning_ = false;
       backWait_ = backWait_ * 2 < CAM_WIFI_BACK_MOST_MS ? backWait_ * 2 : CAM_WIFI_BACK_MOST_MS;
     }
-    if (trying_ == 0 && p.haveBackup) {
-      tryNetwork(1);
+    if (seeking_) {  // the other network would not take the hub: home again, with no setup network, and longer before the next look
+      seeking_ = false;
+      nvrWait_ = nvrWait_ * 2 < CAM_WIFI_BACK_MOST_MS ? nvrWait_ * 2 : CAM_WIFI_BACK_MOST_MS;
+      tryNetwork(at);
+    } else if (trying_ == at && p.haveBackup) {
+      tryNetwork(1 - at);
     } else {  // neither network worked: open the setup network and keep trying behind it
       if (!p.setupOpen) act |= OPEN_SETUP;
-      tryNetwork(0);
+      tryNetwork(at);
     }
   }
   return act;
 }
+
+// ---- the NVR's network ----
+
+bool camSameNetwork(uint32_t a, uint32_t mask, uint32_t b) { return a && b && ((a ^ b) & mask) == 0; }
 
 // ---- the clock ----
 

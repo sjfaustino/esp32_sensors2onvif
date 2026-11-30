@@ -147,6 +147,13 @@ struct CamAddress {
   std::string ip, mask, gateway, dns;  // already validated; dns may be empty, meaning the gateway
 };
 
+// Where the hub is on the network it joined: its IPv4 address and mask, in inet_addr's byte order, the network's name,
+// and the network its fixed address is saved for, empty for none.
+struct CamJoined {
+  uint32_t ip = 0, mask = 0;
+  std::string network, fixedFor;
+};
+
 // What the board does for the hub, in three parts: the chip, its radio and network, and where settings are kept. Each
 // method's default is what a board without it does, so the feature it serves is refused or left out: a PC build or a
 // test overrides only what it uses, and a part left out of CamConfig is one with every default.
@@ -196,6 +203,7 @@ class CamRadio {
   virtual int wifiChannel() { return 0; }                                      // told to nodes in the pairing answer
   // On the backup Wi-Fi network: its name, and how many seconds since it was joined. False on the main one.
   virtual bool onBackupNetwork(std::string& name, uint32_t& forS) { return false; }
+  virtual bool joined(CamJoined& j) { return false; }  // false off the network
   virtual bool hasEspNow() { return false; }
   // Sends an ESP-NOW message, a confirmation, to a sensor node. Called from the task that calls poll().
   virtual void espNowSend(const uint8_t mac[6], const uint8_t* data, int len) {}

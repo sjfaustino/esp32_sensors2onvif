@@ -267,6 +267,12 @@ class TestRadio : public CamRadio {
     forS = 90;
     return true;
   }
+  bool joined(CamJoined& j) override {  // the loopback network, where the tests' NVR is
+    j.ip = inet_addr("127.0.0.1");
+    j.mask = inet_addr("255.0.0.0");
+    j.network = "test-net";
+    return true;
+  }
   bool setupActive() override { return setupOn; }
   void wifiNetworks(CamJson& j) override {  // a network name can hold any character, so the second one tests the escaping
     j.str("name", "hub.local").str("current", "").str("backup", "").flag("scanning", false).array("networks");
