@@ -16,6 +16,9 @@ import sys
 # USB vendor IDs of the chips an ESP32 board talks through: Espressif's own USB (the S3, C3, C6), WCH's CH34x,
 # Silicon Labs' CP210x and FTDI.
 USB_VENDORS = {0x303A: 'Espressif', 0x1A86: 'CH34x', 0x10C4: 'CP210x', 0x0403: 'FTDI'}
+# Run with no console of its own, as under pyw (tools/watch_hub.py's scheduled task), each command would otherwise
+# flash a window of its own on the desktop.
+QUIET = {'creationflags': subprocess.CREATE_NO_WINDOW} if sys.platform == 'win32' else {}
 
 
 def pings(host, tries=2):
@@ -23,7 +26,7 @@ def pings(host, tries=2):
     windows = sys.platform == 'win32'
     args = ['ping', '-n' if windows else '-c', str(tries), '-w' if windows else '-W', '1000' if windows else '1', host]
     try:
-        out = subprocess.run(args, capture_output=True, text=True, timeout=tries * 2 + 5).stdout
+        out = subprocess.run(args, capture_output=True, text=True, timeout=tries * 2 + 5, **QUIET).stdout
     except (OSError, subprocess.TimeoutExpired):
         return False
     return 'TTL=' in out.upper()
@@ -41,7 +44,8 @@ def gateway():
     """This PC's default gateway (IPv4), or None when it cannot be read."""
     try:
         if sys.platform == 'win32':
-            out = subprocess.run(['route', 'print', '-4', '0.0.0.0'], capture_output=True, text=True, timeout=10).stdout
+            out = subprocess.run(['route', 'print', '-4', '0.0.0.0'], capture_output=True, text=True, timeout=10,
+                                 **QUIET).stdout
             m = re.search(r'^\s*0\.0\.0\.0\s+0\.0\.0\.0\s+(\d+\.\d+\.\d+\.\d+)', out, re.M)
         else:
             out = subprocess.run(['ip', 'route', 'show', 'default'], capture_output=True, text=True, timeout=10).stdout
