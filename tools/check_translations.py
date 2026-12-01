@@ -171,6 +171,7 @@ HUB_WORDS = [
     ('lib/sensorcam/cam_sensors.cpp', r'const char\* camRestartName\(.*?\n}\n', 'all'),  # why a node restarted
     ('lib/sensorcam/cam_board_rules.cpp', r'RESTART_TEXT\[RESTART_CAUSES\] = \{.*?\};', 'all'),  # why the hub did
     ('lib/sensorcam/cam_alarm.cpp', r'.*', r'refusal = ' + STRING),  # why a message was refused
+    ('lib/sensorcam/cam_alarm_nodes.cpp', r'.*', r'refusal = ' + STRING),
     ('lib/sensorcam/cam_web_api_system.cpp', r'std::string update = [^;]*;', 'all'),  # a node's update
     ('lib/sensorcam/cam_alarm_arming.cpp', r'.*', r'setArmMode\([^;]*?' + STRING + r'\)'),  # who armed or disarmed
     ('src/main.cpp', r'.*', r'setArmMode\([^;]*?' + STRING + r'\)'),

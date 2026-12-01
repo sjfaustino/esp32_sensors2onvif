@@ -1,6 +1,7 @@
 // One sensor's own page, opened as #sensor:AA-BB-CC-DD-EE-01/1 from its name anywhere: how it is now, when it fired
 // over the last week, its battery over time, and its latest events, each explained.
 (() => {
+  const shortDay = (t) => new Date(t * 1000).toLocaleDateString([], { day: "numeric", month: "short" }); // on the graphs' axes
   // As the hub's history names them, not words for the page.
   const ALERT_EVENTS = [
     "alert",
@@ -165,9 +166,8 @@
       add("text", { x: 2, y: y(p) + 4 }, p + "%");
     }
     add("polyline", { points: points.map((p) => x(p[0]) + "," + y(p[1])).join(" "), class: "line" });
-    const day = (t) => new Date(t * 1000).toLocaleDateString([], { day: "numeric", month: "short" });
-    add("text", { x: 30, y: H - 2 }, day(t0));
-    add("text", { x: W - 10, y: H - 2, "text-anchor": "end" }, day(t1));
+    add("text", { x: 30, y: H - 2 }, shortDay(t0));
+    add("text", { x: W - 10, y: H - 2, "text-anchor": "end" }, shortDay(t1));
     box.replaceChildren(svg);
   }
 
@@ -221,9 +221,8 @@
       add("polyline", { points: run.map((p) => x(p[0]) + "," + y(p[2])).join(" "), class: "line faint" });
       add("polyline", { points: run.map((p) => x(p[0]) + "," + y(p[1])).join(" "), class: "line" });
     }
-    const day = (t) => new Date(t * 1000).toLocaleDateString([], { day: "numeric", month: "short" });
-    add("text", { x: 40, y: H - 2 }, day(t0));
-    add("text", { x: W - 10, y: H - 2, "text-anchor": "end" }, day(t1));
+    add("text", { x: 40, y: H - 2 }, shortDay(t0));
+    add("text", { x: W - 10, y: H - 2, "text-anchor": "end" }, shortDay(t1));
     box.replaceChildren(
       svg,
       el("p", {

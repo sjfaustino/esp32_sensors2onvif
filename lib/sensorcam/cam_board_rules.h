@@ -47,12 +47,12 @@ class CamWifiPlan {
     uint32_t nvrAddress = 0;
     bool nvrElsewhere = false, nvrListening = false;
   };
-  int step(const Pass& p);                      // the actions, as bits
-  void triedFromStart(uint32_t now);            // the board's first try, at the start
-  bool guest() const { return hadGuest_; }      // someone is on the setup network, whom a restart would throw off
-  int trying() const { return trying_; }        // 0 the main network, 1 the backup
-  bool seekingNvr() const { return seeking_; }  // trying the backup, as the NVR is not on the main network
-  void networksSwapped();                       // the board swapped them, as SWAP asked: the joined one is the main
+  int step(const Pass& p);                             // the actions, as bits
+  void triedFromStart(uint32_t now);                   // the board's first try, at the start
+  bool guest() const { return hadGuest_; }             // someone is on the setup network, whom a restart would throw off
+  int trying() const { return trying_; }               // 0 the main network, 1 the backup
+  bool seekingNvr() const { return nvrLook_.trying; }  // trying the backup, as the NVR is not on the main network
+  void networksSwapped();                              // the board swapped them, as SWAP asked: the joined one is the main
   // What it knows, in a line, for the serial command wifi-state: the network tried, where the NVR's address is and
   // where it listened, and whether the hub is looking for it.
   std::string describe(uint32_t now) const;
@@ -65,20 +65,31 @@ class CamWifiPlan {
   // The NVR listened while the hub was on each network: there it reaches the hub, across a router if not on it, so an
   // NVR off for a while there is not looked for elsewhere.
   bool heardOn_[2] = {false, false};
-  // On the main network without the NVR, which does not listen: since when, and the wait before looking for the backup,
-  // doubled by a try that fails, so a backup that is seen but will not take the hub is not tried over and over.
-  bool nvrAway_ = false;
-  uint32_t nvrSince_ = 0;
-  uint32_t nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
-  bool seeking_ = false;
-  // On the backup, the main network is looked for every backWait_, and tried once seen: the main network is where the
-  // hub belongs, with the NVR, so a moment's outage of it must not keep the hub away for good. A try that fails doubles
-  // the wait, so a main network that is seen but will not take the hub cannot keep it off the backup.
-  bool onBackup_ = false;
-  bool scanning_ = false;
-  bool returning_ = false;  // trying the main network again from the backup
-  uint32_t backSince_ = 0;
-  uint32_t backWait_ = CAM_WIFI_BACK_FIRST_MS;
+  // Looking for the other network now and then from the one joined, without leaving it, and trying it once seen: when
+  // its wait is up a scan, and once that is done, a try if it saw it. A try that fails doubles the wait, up to
+  // CAM_WIFI_BACK_MOST_MS, so a network that is seen but will not take the hub is not tried over and over.
+  struct Lookout {
+    enum { NOTHING, SCAN, TRY };
+    uint32_t first, wait, since = 0;
+    bool on = false, scanning = false, trying = false;
+    explicit Lookout(uint32_t firstWait) : first(firstWait), wait(firstWait) {}
+    int look(uint32_t now, bool scanDone, bool seen);  // one pass while it looks; its wait starts at the first
+    void off() { on = scanning = false; }
+    void home() {  // where it looked from is good again: it starts afresh next time
+      off();
+      trying = false;
+      wait = first;
+    }
+    void failed() {
+      trying = false;
+      wait = wait * 2 < CAM_WIFI_BACK_MOST_MS ? wait * 2 : CAM_WIFI_BACK_MOST_MS;
+    }
+  };
+  // On the backup, for the main network: where the hub belongs, with the NVR, so a moment's outage of it must not keep
+  // the hub away for good.
+  Lookout back_{CAM_WIFI_BACK_FIRST_MS};
+  // On the main network without the NVR, which does not listen, for the backup, where the NVR may be.
+  Lookout nvrLook_{CAM_WIFI_NVR_AWAY_MS};
   int sameTries_ = 0;  // the network being tried, tried again after turning the hub away
   uint32_t tryAt_ = 0;
   bool hadGuest_ = false;

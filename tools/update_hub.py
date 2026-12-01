@@ -21,7 +21,6 @@ if it went back. The hub's password is read from HUB_PASSWORD, or else include/s
 """
 import argparse
 import hashlib
-import http.client
 import json
 import os
 import re
@@ -31,7 +30,7 @@ import sys
 import tempfile
 import time
 
-from hub_login import DigestLogin, send
+from hub_login import DigestLogin, hub_password, send
 from hub_reach import diagnose
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,17 +48,10 @@ def git(*args):
 
 
 def password():
-    if os.environ.get('HUB_PASSWORD'):
-        return os.environ['HUB_PASSWORD']
     try:
-        text = open(os.path.join(ROOT, 'include', 'secrets.h'), encoding='utf-8').read()
-    except OSError:
-        fail('no HUB_PASSWORD, and no include/secrets.h to read it from')
-    for name in ('WEB_PASSWORD', 'SETUP_AP_PASSWORD'):  # the web password, or the setup one the hub starts with
-        m = re.search(r'^\s*#define\s+' + name + r'\s+"([^"]*)"', text, re.M)
-        if m and m.group(1):
-            return m.group(1)
-    fail('no password in HUB_PASSWORD or include/secrets.h')
+        return hub_password(os.path.join(ROOT, 'include', 'secrets.h'))
+    except ValueError as e:
+        fail(str(e))
 
 
 class Hub:

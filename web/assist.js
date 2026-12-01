@@ -3,7 +3,6 @@
 // address, and waits for its first report.
 (() => {
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  const eventKey = (e) => e.received + " " + e.sensor + " " + e.event;
 
   function dialog(title, ...body) {
     const d = el("dialog", { className: "guide" }, el("h2", { textContent: title }), ...body);

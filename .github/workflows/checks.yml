@@ -99,6 +99,12 @@ jobs:
           path: node/.pio/versions
           key: node-releases-${{ runner.os }}-${{ steps.releases.outputs.tags }}
 
+      # The node keeps a copy of the login helper, as its hub submodule may be from before it: the two stay the same.
+      - name: The node's copy of the login helper is the hub's
+        shell: bash
+        run: |
+          python -c "import sys; h = open('tools/hub_login.py', encoding='utf-8').read(); n = open('node/tools/hub_login.py', encoding='utf-8').read(); sys.exit(0 if n.split(chr(10) * 2, 1)[1] == h[3:] else 'node/tools/hub_login.py is not the same as tools/hub_login.py: copy it again')"
+
       - name: The node's releases against this hub
         shell: bash
         run: |

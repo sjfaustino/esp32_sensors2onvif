@@ -139,7 +139,6 @@
   let walkTimer = 0,
     walkSeen = null;
   const walkFired = new Map();
-  const eventKey = (e) => e.received + " " + e.sensor + " " + e.event;
   async function walkTick() {
     try {
       const [events, esp] = await Promise.all([call("GET", "/api/events"), call("GET", "/api/espnow")]);

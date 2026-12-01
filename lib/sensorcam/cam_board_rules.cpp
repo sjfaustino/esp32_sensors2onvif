@@ -12,6 +12,23 @@ void CamWifiPlan::triedFromStart(uint32_t now) {
   tryAt_ = now;
 }
 
+int CamWifiPlan::Lookout::look(uint32_t now, bool scanDone, bool seen) {
+  if (!on) {
+    on = true;
+    since = now;
+    scanning = false;
+  }
+  if (scanning) {
+    if (!scanDone) return NOTHING;
+    scanning = false;
+    since = now;
+    return seen ? TRY : NOTHING;
+  }
+  if (now - since < wait) return NOTHING;
+  scanning = true;
+  return SCAN;
+}
+
 void CamWifiPlan::networksSwapped() {
   trying_ = 1 - trying_;
   int8_t f = fits_[0];
@@ -20,9 +37,8 @@ void CamWifiPlan::networksSwapped() {
   bool h = heardOn_[0];
   heardOn_[0] = heardOn_[1];
   heardOn_[1] = h;
-  onBackup_ = scanning_ = returning_ = nvrAway_ = seeking_ = false;
-  backWait_ = CAM_WIFI_BACK_FIRST_MS;
-  nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
+  back_.home();
+  nvrLook_.home();
 }
 
 int CamWifiPlan::step(const Pass& p) {
@@ -32,6 +48,16 @@ int CamWifiPlan::step(const Pass& p) {
     trying_ = i;
     tryAt_ = p.now;
     sameTries_ = 0;
+  };
+  // One pass of a lookout: a scan, or a try at the other network once seen.
+  auto look = [&](Lookout& l, bool seen, int other) {
+    int what = l.look(p.now, p.scanDone, seen);
+    if (what == Lookout::SCAN) act |= SCAN;
+    if (what == Lookout::TRY) {
+      tryNetwork(other);
+      l.trying = true;
+    }
+    return act;
   };
   if (p.connected) {
     hadGuest_ = false;
@@ -48,67 +74,27 @@ int CamWifiPlan::step(const Pass& p) {
     }
     // On the backup it went to for the NVR, and the NVR's address is there: the backup is where the hub belongs. Only
     // then, never for an outage, which once made a backup the main network for good.
-    bool found = seeking_ && trying_ == 1 && fits_[1] == 1 && fits_[0] == 0;
-    seeking_ = false;
+    bool found = nvrLook_.trying && trying_ == 1 && fits_[1] == 1 && fits_[0] == 0;
+    nvrLook_.trying = false;
     if (found) return act | SWAP;
     if (trying_ == 0 || !p.haveMain || !p.haveBackup) {  // on the main network: back for good, so the next outage waits the least again
-      onBackup_ = returning_ = false;
-      backWait_ = CAM_WIFI_BACK_FIRST_MS;
+      back_.home();
       // The NVR's address is not on this network and it does not listen: the backup may be where it is, unless it is
       // known not to be.
       if (trying_ != 0 || !p.haveMain || !p.haveBackup || fits_[0] != 0 || fits_[1] == 0 || p.nvrListening || heardOn_[0]) {
-        nvrAway_ = scanning_ = false;
-        nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
+        nvrLook_.home();
         return act;
       }
-      if (!nvrAway_) {
-        nvrAway_ = true;
-        nvrSince_ = p.now;
-        scanning_ = false;
-      }
-      if (scanning_) {
-        if (!p.scanDone) return act;
-        scanning_ = false;
-        nvrSince_ = p.now;
-        if (p.backupSeen) {
-          tryNetwork(1);
-          seeking_ = true;
-        }
-        return act;
-      }
-      if (p.now - nvrSince_ >= nvrWait_) {
-        act |= SCAN;
-        scanning_ = true;
-      }
-      return act;
+      return look(nvrLook_, p.backupSeen, 1);
     }
-    nvrAway_ = false;
-    if (!onBackup_) {
-      onBackup_ = true;
-      backSince_ = p.now;
-      scanning_ = false;
-    }
-    if (scanning_) {
-      if (!p.scanDone) return act;
-      scanning_ = false;
-      backSince_ = p.now;
-      if (p.mainSeen) {
-        tryNetwork(0);
-        returning_ = true;
-      }
-      return act;
-    }
-    if (p.now - backSince_ >= backWait_) {
-      act |= SCAN;
-      scanning_ = true;
-    }
-    return act;
+    nvrLook_.off();
+    return look(back_, p.mainSeen, 0);
   }
-  onBackup_ = scanning_ = false;
-  if (!seeking_) nvrAway_ = false;
+  back_.off();
+  if (!nvrLook_.trying) nvrLook_.off();
   if (!p.haveMain && !p.setupOpen) act |= OPEN_SETUP;
   // Lost, the main network first; not when the hub left on purpose, for the other network, whose try then goes on.
-  if (p.justLost && p.haveMain && !seeking_ && !returning_) tryNetwork(0);
+  if (p.justLost && p.haveMain && !nvrLook_.trying && !back_.trying) tryNetwork(0);
   bool guest = p.setupOpen && p.setupStations > 0;
   if (guest && !hadGuest_) act |= STOP_TRYING;
   hadGuest_ = guest;
@@ -120,13 +106,9 @@ int CamWifiPlan::step(const Pass& p) {
     sameTries_ = tries;
   }
   if (!guest && p.haveMain && p.now - tryAt_ > CAM_WIFI_TRY_MS) {
-    if (returning_) {  // the main network was seen but would not take the hub: the backup again, and longer before the next look
-      returning_ = false;
-      backWait_ = backWait_ * 2 < CAM_WIFI_BACK_MOST_MS ? backWait_ * 2 : CAM_WIFI_BACK_MOST_MS;
-    }
-    if (seeking_) {  // the backup would not take the hub: the main network again, with no setup network, and longer before the next look
-      seeking_ = false;
-      nvrWait_ = nvrWait_ * 2 < CAM_WIFI_BACK_MOST_MS ? nvrWait_ * 2 : CAM_WIFI_BACK_MOST_MS;
+    if (back_.trying) back_.failed();  // the main network was seen but would not take the hub: the backup again
+    if (nvrLook_.trying) {             // the backup would not take the hub: the main network again, with no setup network
+      nvrLook_.failed();
       tryNetwork(0);
     } else if (trying_ == 0 && p.haveBackup) {
       tryNetwork(1);
@@ -144,10 +126,10 @@ std::string CamWifiPlan::describe(uint32_t now) const {
   if (!nvr_) return s + "; no NVR address";
   s += std::string("; the NVR's address on the main network: ") + known(fits_[0]) + ", on the backup: " + known(fits_[1]);
   s += std::string("; it listened on the main network: ") + (heardOn_[0] ? "yes" : "no") + ", on the backup: " + (heardOn_[1] ? "yes" : "no");
-  if (seeking_) s += "; trying the backup for the NVR";
-  if (nvrAway_)
-    s += "; the NVR away for " + std::to_string((now - nvrSince_) / 1000) + " s, the backup looked for after " + std::to_string(nvrWait_ / 1000) +
-         " s";
+  if (nvrLook_.trying) s += "; trying the backup for the NVR";
+  if (nvrLook_.on)
+    s += "; the NVR away for " + std::to_string((now - nvrLook_.since) / 1000) + " s, the backup looked for after " +
+         std::to_string(nvrLook_.wait / 1000) + " s";
   return s;
 }
 

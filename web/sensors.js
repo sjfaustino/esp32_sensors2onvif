@@ -82,6 +82,8 @@ function say(t, err) {
 }
 // opts.timeout: ms after which it is given up, for the requests asked again and again, so one left hanging by a hub that
 // has gone cannot hold back the next.
+// What tells one event in the history from another, as the pages compare lists of them.
+const eventKey = (e) => e.received + " " + e.sensor + " " + e.event;
 async function call(method, url, body, opts) {
   const signal = opts && opts.timeout && AbortSignal.timeout ? AbortSignal.timeout(opts.timeout) : undefined;
   const r = await fetch(url, { method, body, signal });

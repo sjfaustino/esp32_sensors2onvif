@@ -1,4 +1,5 @@
 #include "cam_sensors.h"
+#include <functional>
 #include "cam_number.h"
 #include <algorithm>
 #include <stdlib.h>
@@ -378,8 +379,9 @@ bool camQuiet(const CamSensorSettings& s, int minute) {
   return minute >= s.quietFrom || minute < s.quietTo;  // across midnight
 }
 
-bool camParseBatteryLog(const std::string& text, std::vector<CamBatteryPoint>& out) {
-  std::vector<CamBatteryPoint> points;
+// A node's log on storage: a line for each point, its time and then n whole numbers, each from lo to hi, given to take.
+// False for a line that is not, as storage damaged or a restore changed it.
+static bool camReadPointLines(const std::string& text, int n, long lo, long hi, const std::function<void(int64_t, const long*)>& take) {
   for (size_t at = 0; at < text.size();) {
     size_t end = text.find('\n', at);
     if (end == std::string::npos) end = text.size();
@@ -387,13 +389,22 @@ bool camParseBatteryLog(const std::string& text, std::vector<CamBatteryPoint>& o
     at = end + 1;
     if (line.empty()) continue;
     char* rest = nullptr;
-    CamBatteryPoint p;
-    p.t = strtoll(line.c_str(), &rest, 10);
-    long percent = rest && *rest == ' ' ? strtol(rest + 1, &rest, 10) : -1;
-    if (!rest || *rest || percent < 0 || percent > 100 || p.t <= 0) return false;
-    p.percent = (uint8_t)percent;
-    points.push_back(p);
+    int64_t t = strtoll(line.c_str(), &rest, 10);
+    long v[2];
+    for (int i = 0; i < n; i++) {
+      if (!rest || *rest != ' ') return false;
+      v[i] = strtol(rest + 1, &rest, 10);
+      if (v[i] < lo || v[i] > hi) return false;
+    }
+    if (!rest || *rest || t <= 0) return false;
+    take(t, v);
   }
+  return true;
+}
+
+bool camParseBatteryLog(const std::string& text, std::vector<CamBatteryPoint>& out) {
+  std::vector<CamBatteryPoint> points;
+  if (!camReadPointLines(text, 1, 0, 100, [&](int64_t t, const long* v) { points.push_back(CamBatteryPoint{t, (uint8_t)v[0]}); })) return false;
   out = points;
   return true;
 }
@@ -418,22 +429,8 @@ bool camAddBatteryPoint(std::vector<CamBatteryPoint>& points, int64_t t, uint8_t
 
 bool camParseSignalLog(const std::string& text, std::vector<CamSignalPoint>& out) {
   std::vector<CamSignalPoint> points;
-  for (size_t at = 0; at < text.size();) {
-    size_t end = text.find('\n', at);
-    if (end == std::string::npos) end = text.size();
-    std::string line = text.substr(at, end - at);
-    at = end + 1;
-    if (line.empty()) continue;
-    char* rest = nullptr;
-    CamSignalPoint p;
-    p.t = strtoll(line.c_str(), &rest, 10);
-    long average = rest && *rest == ' ' ? strtol(rest + 1, &rest, 10) : 1;
-    long weakest = rest && *rest == ' ' ? strtol(rest + 1, &rest, 10) : 1;
-    if (!rest || *rest || p.t <= 0 || average > 0 || average < -127 || weakest > 0 || weakest < -127) return false;
-    p.average = (int8_t)average;
-    p.weakest = (int8_t)weakest;
-    points.push_back(p);
-  }
+  if (!camReadPointLines(text, 2, -127, 0, [&](int64_t t, const long* v) { points.push_back(CamSignalPoint{t, (int8_t)v[0], (int8_t)v[1]}); }))
+    return false;
   out = points;
   return true;
 }
