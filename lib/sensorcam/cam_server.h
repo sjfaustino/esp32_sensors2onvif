@@ -1,6 +1,5 @@
-// The hub in one non-blocking loop: sensor alerts in, over ESP-NOW and HTTP, and out to the NVR as ONVIF motion events
-// and RTSP video, with the web pages, Home Assistant over MQTT, and a webhook. Each of those is its own part; this owns
-// them, runs them, and passes on what one asks of another.
+// The hub in one non-blocking loop: alerts in over ESP-NOW and HTTP, out to the NVR as ONVIF events and RTSP video, plus
+// the web pages, MQTT and a webhook. This owns the parts and passes on what one asks of another.
 //
 //   CamAlarm          the sensors, their reports and health, arming, the event history, and that each alert reached the NVR
 //   CamNodes          pairing nodes, and the firmware files they update from

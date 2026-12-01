@@ -21,9 +21,8 @@ static std::atomic<uint32_t> drops{0};
 static std::atomic<uint8_t> dropReason{0};
 static uint32_t dropsAtTry = 0;  // so a drop since the last try can be told from one before it
 
-// A router that answers nothing looks, from the hub, just as a wrong fixed address does: a router restarting, or out
-// of order, would have had a right address erased. So a start after that restart takes DHCP for as long as it runs and
-// keeps the setting: a wrong address still cannot keep the hub unreachable, and a router outage cannot lose a right one.
+// A silent router looks like a wrong fixed address, so after that restart the hub runs on DHCP but keeps the setting:
+// a wrong address cannot keep it unreachable, nor a router outage lose a right one.
 static bool heldBack = false;
 bool fixedAddressHeldBack() { return heldBack; }
 
@@ -33,9 +32,7 @@ static void tryNetwork(int i) {
   IPAddress ip, mask, gateway, dns;
   usingStatic = !heldBack && settings.staticFor.length() && settings.staticFor == settings.wifiSsid[i] && ip.fromString(settings.staticIp) &&
                 mask.fromString(settings.staticMask) && gateway.fromString(settings.staticGateway);
-  // DHCP is asked for with the empty address, 0.0.0.0. Not INADDR_NONE: after the network headers that is lwIP's,
-  // 255.255.255.255, which Wi-Fi took as a fixed address, so the hub joined a network without one and was never given
-  // an address.
+  // DHCP is 0.0.0.0, not INADDR_NONE, which lwIP makes 255.255.255.255 and Wi-Fi takes as a fixed address.
   if (usingStatic)
     WiFi.config(ip, gateway, mask, dns.fromString(settings.staticDns) ? dns : gateway);
   else
@@ -68,8 +65,7 @@ void wifiBegin() {
   }
 }
 
-// The two saved networks the other way round: the main one becomes the backup. Asked for over the USB cable, as a
-// recovery: an older firmware made the backup the main network after a single outage. Restarts to take it.
+// Swaps the main and backup networks and restarts; a recovery command over USB.
 bool swapNetworks() {
   if (!settings.wifiSsid[1].length()) return false;
   std::swap(settings.wifiSsid[0], settings.wifiSsid[1]);
@@ -77,18 +73,15 @@ bool swapNetworks() {
   return storeWifi();
 }
 
-// Looks for the other network in the background; the one joined stays joined meanwhile. A scan the Wi-Fi page started
-// earlier is dropped first, so its old list is not taken for this one.
+// Scans in the background, staying joined. A scan the Wi-Fi page started is dropped first, so its list is not mistaken.
 static bool scanAsked = false;
 static void scanForOther() {
   WiFi.scanDelete();
   scanAsked = WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING;
 }
 
-// WPA3 only, with protected management frames as WPA3 requires. Under WPA2, anyone who records a device joining could try
-// passwords offline, as fast as their computer allows, and this password is usually the hub password. WPA3 lets them
-// try only by asking the hub, one guess at a time. Should WPA3 not start, WPA2 is better than no setup network, as it
-// is the way back onto the network.
+// WPA3 with protected management frames: under WPA2 a recorded join could be guessed offline, and this is usually the
+// hub password. Should WPA3 fail to start, WPA2 is better than no way back onto the network.
 static void startSetupNetwork(const std::string& password) {
   if (password.empty()) {
     WiFi.softAP(SETUP_AP_NAME);
@@ -121,8 +114,7 @@ static void watchButton(uint32_t now) {
 #endif
 }
 
-// The setup network's password, from camSetupKey: open on a blank hub, whose setup page asks for a password first, and
-// then only after its button (camSetupMayOpen).
+// The setup network, with camSetupKey's password; open on a blank hub, then only after its button (camSetupMayOpen).
 static void openSetup() {
   std::string password;
   CamSetupKey key = camSetupKey(SETUP_AP_PASSWORD, settings.webPassword.c_str(), password);
@@ -232,9 +224,7 @@ void serveSetupNetwork() {
   if (setupOpen) dnsServer.processNextRequest();
 }
 
-// Joined, and with an address to be reached at. Joined without one, the hub can reach neither the NVR nor anything
-// else, so it counts as off the network: the plan then tries the backup and opens the setup network, as for a network
-// that cannot be joined.
+// Joined and with an address; joined without one counts as off the network.
 bool onNetwork() {
   static bool told = false;
   if (WiFi.status() != WL_CONNECTED) {

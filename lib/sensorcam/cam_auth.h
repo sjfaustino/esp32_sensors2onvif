@@ -8,8 +8,7 @@
 std::string camSha1(const std::string& data);                              // the raw 20 bytes
 std::string camHmacSha1(const std::string& key, const std::string& data);  // the raw 20 bytes
 
-// SHA-1 fed in pieces, and HMAC-SHA1 over a then b, without using the heap, so an alert can be checked when memory has
-// run out. From the library shared with the nodes.
+// SHA-1 and HMAC-SHA1 from the shared library, without the heap, so an alert can be checked when memory has run out.
 using CamSha1 = S2oSha1;
 inline void camHmacSha1(const uint8_t* key, size_t keyLen, const uint8_t* a, size_t aLen, const uint8_t* b, size_t bLen, uint8_t out[20]) {
   s2oHmacSha1(key, keyLen, a, aLen, b, bLen, out);
@@ -28,13 +27,10 @@ bool camBasicValid(const std::string& authorization, const std::string& user, co
 
 // ---- the web pages' login: HTTP Digest ----
 //
-// RFC 7616 Digest with MD5 and qop=auth, which browsers speak by themselves, so the password never crosses the network,
-// as it did with Basic. A nonce is the hub's own, made and checked with no list: its number, the time it was made and
-// an HMAC of both under a secret drawn at each start. It lasts CAM_DIGEST_NONCE_MS; after that, or after a restart, the
-// browser is told it is stale and takes a new one without asking the person. Each nonce in use keeps the request counts
-// (nc) it has had, so a request recorded on the network cannot be sent again, nor its login with another body. A nonce
-// gets that memory only once a request with it carries the right password, so nobody without it can push another's
-// out; one pushed out by newer ones is stale, never good again.
+// RFC 7616 Digest, MD5, qop=auth, so the password never crosses the network. A nonce is stateless: a number, its time
+// and an HMAC of both under a secret drawn at each start. Expired (CAM_DIGEST_NONCE_MS) or from before a restart, it is
+// answered as stale, which browsers renew silently. Each nonce in use remembers its request counts (nc) against replay;
+// it gets that slot only after the right password, and one pushed out of the table is stale for good.
 enum CamDigestResult {
   CAM_DIGEST_NONE,  // no Digest login: not a wrong password
   CAM_DIGEST_OK,
@@ -66,29 +62,23 @@ class CamDigestLogin {
   Kept kept_[KEPT];
 };
 
-// A value derived from the password and a secret kept on the hub, for a snapshot address that a client can fetch
-// without logging in again.
+// From the password and a secret on the hub: a snapshot address a client can fetch without logging in.
 std::string camSnapshotToken(const std::string& secret, const std::string& password);
 
 // Whether two texts are equal, in a time that does not depend on where they differ.
 bool camSameText(const std::string& a, const std::string& b);
 
-// Whether a Host header names this hub: its IP address, its name alone or with .local or a home router's usual ending,
-// the setup address, or one of the extra names set on the HTTP page (comma-separated). An empty header passes, for simple
-// HTTP sensors; a browser always sends one. Anything else is a site that pointed its own name at the hub.
+// Whether a Host header names this hub: its IP, its name (alone, .local or a router's usual suffix), the setup address,
+// or an extra name (comma-separated). An empty header passes, for simple HTTP sensors.
 bool camKnownHost(const std::string& hostHeader, const std::string& ip, const std::string& hubName, const std::string& setupHost,
                   const std::string& extraNames);
 // Up to 4 names, comma-separated, each of letters, digits, dots and hyphens, not starting or ending with a dot or hyphen.
 bool camHostListValid(const std::string& names);
 
-// Wrong passwords, counted per address. Ten in a row shut the address out for a minute, even with the right password.
-// Each wrong one after that, possible only once a lock has run out, doubles the lock, up to 15 minutes. The count is
-// kept for a day after the last wrong password, and cleared by a right one. So guessing in quick bursts and guessing
-// slowly both get at most about 100 tries a day.
-// An address that has used up its free tries keeps its entry for that day. Once every entry holds one, any other address
-// is counted in one entry they all share, so taking more addresses than there are entries does not start the count again.
-// But the NVR's address always gets an entry of its own, taking the quietest: in the shared one, others' wrong passwords
-// would shut the NVR out, and its alerts would stop.
+// Wrong passwords per address: ten in a row lock it out for a minute, even with the right password; each later wrong
+// one doubles the lock, up to 15 minutes. Kept a day after the last, cleared by a right one: about 100 tries a day at
+// most. When the table is full, other addresses share one entry, but the NVR always gets its own, so others' guesses
+// never shut it out.
 class CamLoginGuard {
  public:
   void protect(uint32_t peer) { protected_ = peer; }  // the NVR's address, 0 for none

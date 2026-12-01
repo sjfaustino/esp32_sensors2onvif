@@ -1,5 +1,4 @@
-// The hub's two status LEDs, green and red, for someone standing by it without a phone: whether it is protecting,
-// whether it is armed, and whether a sensor is firing now.
+// The hub's two status LEDs, green and red:
 //
 //   red, flashing fast     a sensor is firing
 //   red, steady            not protecting: off Wi-Fi, or the NVR not set or not listening, so alerts are not recorded
@@ -8,22 +7,16 @@
 //   green, steady          armed away
 //   green, blinking slowly armed home
 //   green, a short flash   disarmed: running, but not raising alerts
-// Green is off while red is steady, so the hub never looks fine while it is not. An RGB LED shows the same in one
-// light: red while red is lit, otherwise green while green is.
-//
-// The LEDs are a choice: none is lit until the page is told which pins they are on, from a list of pins the board can
-// spare (camLedPinChoices).
+// Green is off while red is steady, so the hub never looks fine while it is not. An RGB LED shows red over green.
+// None is lit until their pins are set on the page (camLedPinChoices).
 #pragma once
 #include <stdint.h>
 #include <string>
 #include "cam_config.h"
 
-// The pins the page offers for an LED, on the board named as its release files are (CamConfig::board). Left out: the
-// pins the chip reads as it starts, the flash's and the PSRAM's, USB's, the serial port's, and those that only read.
-// On an ESP32: not 0, 2, 5, 12 and 15 (read at start), 6 to 11 (flash), 16 and 17 (PSRAM on some boards), 1 and 3
-// (serial), 34 to 39 (input only). On an ESP32-S3: not 0, 3, 45 and 46 (read at start), 19 and 20 (USB), 26 to 37
-// (flash and octal PSRAM), 43 and 44 (serial).
-// The RGB LED may also be on the last two of the ESP32-S3's, 47 and 48, as boards put theirs on 48 or 38.
+// The pins offered for an LED on this board (CamConfig::board). ESP32: not 0, 2, 5, 12, 15 (strapping), 6-11 (flash),
+// 16-17 (PSRAM), 1, 3 (serial), 34-39 (input only). ESP32-S3: not 0, 3, 45, 46 (strapping), 19-20 (USB), 26-37 (flash,
+// PSRAM), 43-44 (serial). The RGB LED may also be on the S3's 47 and 48, where boards put theirs.
 struct CamPinList {
   const int* pins = nullptr;
   int count = 0;  // 0 for a board this does not know: no LEDs, rather than a guess

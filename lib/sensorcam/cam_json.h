@@ -66,8 +66,7 @@ class CamJson {
 
   CamJson& end() {  // closes the innermost object or array
     if (open_.empty()) {
-      // More ends than opens is a mistake in the code that writes this reply. The PC build stops so a test finds it;
-      // the board leaves the extra end out, so the reply is still valid JSON.
+      // More ends than opens is a bug: the PC build stops so a test finds it; the board drops the extra end.
 #ifndef ARDUINO
       fprintf(stderr, "CamJson: end() with nothing open, after: %s\n", out_.c_str());
       abort();
@@ -79,8 +78,7 @@ class CamJson {
     comma_ = true;
     return *this;
   }
-  // Closes whatever is still open, on purpose: a reply can end with its last arrays and objects unclosed. Then ends it
-  // with a line break.
+  // Closes whatever is still open, then adds a line break.
   void finish() {
     while (!open_.empty()) end();
     out_ += '\n';

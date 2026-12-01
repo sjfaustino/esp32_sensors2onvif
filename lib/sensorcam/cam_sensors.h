@@ -10,33 +10,26 @@
 const int CAM_MAX_SENSORS = 32;  // the hub's sensor table
 inline uint8_t camBatteryPercent(int value) { return value >= 0 && value <= 100 ? (uint8_t)value : S2O_BATTERY_UNKNOWN; }
 
-// One report from a device, as the library shared with the nodes reads it (s2o_messages.h).
+// The hub keeps each key as text; the shared library takes it as this.
+inline S2oKey camKey(const std::string& key) { return {(const uint8_t*)key.data(), key.size()}; }
 
-// A report on the air is signed as s2o_messages.h says. parseSensorPacket reads it without checking the signature;
-// camCheckPacket checks it too. One opened from a sealed message (sealed) has no signature: the seal proved it already.
+// Reports (s2o_messages.h). parseSensorPacket skips the signature; camCheckPacket checks it too, except for one opened
+// from a sealed message, which the seal proved.
 bool parseSensorPacket(const uint8_t* data, int len, S2oReport& out);
 enum CamPacketCheck { CAM_PACKET_INVALID, CAM_PACKET_SIGNED, CAM_PACKET_BAD_SIGNATURE };
 CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, S2oReport& out, bool sealed = false);
 // The signature for a message of len bytes, without its own signature. For senders and tests.
 std::string camPacketSignature(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key);
 
-// What the hub sends back once it has accepted a report, so the sensor can stop resending, and what it has for the node.
-// The layout is in s2o_messages.h.
-// Its length: one more to a node that takes more (S2oForNode::more).
-// The hub keeps each key as text; the shared library takes it as this.
-inline S2oKey camKey(const std::string& key) { return {(const uint8_t*)key.data(), key.size()}; }
-// Without using the heap. out gets the body and its signature.
-// Its length, with the signature.
+// The signed confirmation of an accepted report, so the node stops resending (s2o_messages.h). Its length; no heap.
 int camConfirmationInto(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key,
                         uint8_t out[S2O_CONFIRMATION_LEN_MAX]);
 
-// A sealed message hides what a report says from anyone listening; see s2o_messages.h.
-// The message inside, without a signature, as the seal proved it: its length, 0 for one that is not a sealed message,
-// or -1 for one that is not genuine. mac is always the node's. Without using the heap.
+// Sealed messages (s2o_messages.h). The message inside, unsigned: its length, 0 for one that is not sealed, -1 for one
+// that is not genuine. mac is always the node's. No heap.
 int camOpenSealed(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax,
-                  bool* old = nullptr);  // old: it came in the form from before (s2o_messages.h)
-// The sealed form of inner, which has no signature: its length, at most S2O_SEALED_EXTRA + innerLen + S2O_SIG_LEN.
-// old: in the form from before, for a node that still sends it.
+                  bool* old = nullptr);  // old: in the older form
+// The sealed form of inner: its length, at most S2O_SEALED_EXTRA + innerLen + S2O_SIG_LEN. old: in the older form.
 int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int innerLen, const std::string& key, bool fromHub, uint8_t* out,
             bool old = false);
 
@@ -47,15 +40,15 @@ struct CamFirmwareAsk {
 };
 CamPacketCheck camCheckFirmwareAsk(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamFirmwareAsk& out);
 
-// A node firmware file put on the hub: an ESP32 app image, with its chip in the header and its version after the text
-// S2O_NODE_IMAGE_MARK, as the node's firmware has it. Its number is the FNV-1a hash of the whole file, never 0.
 const uint32_t CAM_PILOT_S = 86400;  // a day
+// A node firmware file on the hub: an ESP32 app image, its chip in the header and its version after S2O_NODE_IMAGE_MARK.
+// Its number is the FNV-1a hash of the whole file, never 0.
 struct CamNodeImage {
   uint16_t chip = 0;
   std::string version;
   uint32_t number = 0, size = 0;
-  // Tried on one node first: offered to the others only once that node has run it for CAM_PILOT_S, on the hub's clock,
-  // so a bad update cannot take every node out at once. pilot is its folder, empty for every node at once.
+  // Tried on the pilot node's folder first, offered to the others once it has run it for CAM_PILOT_S, so a bad update
+  // cannot take every node out at once. Empty: every node at once.
   std::string pilot;
   uint32_t pilotRan = 0;  // when the hub first heard the pilot run it; 0 not yet
   bool passed(uint32_t now) const { return pilot.empty() || (pilotRan && now >= pilotRan + CAM_PILOT_S); }
@@ -65,14 +58,11 @@ const uint32_t CAM_MAX_NODE_IMAGE = 3 * 1024 * 1024;
 bool camCheckNodeImage(const std::function<bool(size_t, char*, size_t)>& read, size_t size, CamNodeImage& out);
 std::string camChipName(uint16_t chip);  // "ESP32-C6", or a number for one this hub does not name
 
-// The files the hub keeps for its sensors and nodes are lines of "key=value". Calls line for each that is not empty, a
-// carriage return before its end dropped, with the key and what follows the first "=" (empty without one); false as soon
-// as line says so, for a key or value it does not take.
+// Calls line for each non-empty "key=value" line (CR dropped; value empty without "="). False as soon as line returns false.
 bool camKeyLines(const std::string& text, const std::function<bool(const std::string& key, const std::string& value)>& line);
 
-// Per-sensor settings, kept in sensor.txt in the sensor's folder (cam_node_files.h): "hold=SECONDS", "quiet=FROM-TO" and "zone=interior"
-// lines, FROM and TO being minutes after local midnight. During quiet hours an alert is logged but not sent to the NVR,
-// and so is an interior sensor's while the hub is armed home.
+// sensor.txt in the sensor's folder: "hold=SECONDS", "quiet=FROM-TO" (minutes after local midnight), "zone=interior",
+// "camera=NAME". In quiet hours, and for an interior sensor while armed home, an alert is logged but not sent to the NVR.
 struct CamSensorSettings {
   uint32_t holdS = 0;  // how long an alert stays active; 0 uses the hub's default
   int quietFrom = -1;  // -1 for no quiet hours
@@ -87,12 +77,10 @@ bool camParseSensorSettings(const std::string& text, CamSensorSettings& out);  /
 std::string camSensorSettingsText(const CamSensorSettings& s);
 bool camQuiet(const CamSensorSettings& s, int localMinute);  // localMinute -1, an unknown clock, is never quiet
 
-// Per-node settings, kept in node.txt in the node's folder, as "late=SECONDS", "silent=SECONDS", "every=SECONDS"
-// and "repeat=SECONDS" lines. An alert the node reports as having happened longer ago than late is a past event: it gets
-// the past-event picture and its own NVR record. A node not heard from for silent is reported silent, which may mean it
-// was disabled. every and repeat go to the node with each confirmation: how often it reports with nothing to report, and
-// how often while a sensor stays on. "hw=NUMBER,SENSOR,SENSORPIN,TAMPERPIN,BATTERYPIN,CELL" is its hardware, as set on
-// the Sensors page (S2oHardware; 255 for no pin), which the node fetches when it runs other settings.
+// node.txt in the node's folder: "late=", "silent=", "every=", "repeat=" (seconds) and
+// "hw=NUMBER,SENSOR,SENSORPIN,TAMPERPIN,BATTERYPIN,CELL" (255 for no pin). An alert older than late is a past event with
+// its own NVR record; a node unheard for silent is reported silent. every and repeat go to the node with each
+// confirmation: its report interval when idle and while a sensor stays on.
 enum : uint8_t { CAM_LONG_RANGE_OFF, CAM_LONG_RANGE_ALWAYS, CAM_LONG_RANGE_AUTO };
 struct CamNodeSettings {
   uint32_t lateS = 0;    // 0 uses the hub's default
@@ -101,8 +89,7 @@ struct CamNodeSettings {
   uint32_t repeatS = 0;  // the same
   bool hwSet = false;    // hardware settings made on the hub
   S2oHardware hw;
-  // ESP-NOW's Long Range mode, for a node too far for the usual one: never; always, answered in it; or by itself, while
-  // the usual mode struggles, which the hub hears too.
+  // ESP-NOW Long Range for a distant node: off, always, or auto (the node switches while the usual mode struggles).
   uint8_t longRange = CAM_LONG_RANGE_OFF;
 };
 const uint32_t CAM_MAX_LATE_S = 86400;
@@ -112,13 +99,7 @@ const uint32_t CAM_MIN_SILENT_S = 60, CAM_MAX_SILENT_S = 7 * 86400;
 bool camParseNodeSettings(const std::string& text, CamNodeSettings& out);  // false for anything the page would refuse
 std::string camNodeSettingsText(const CamNodeSettings& s);
 
-// What a node says about itself. It sends this with its regular reports, so the hub learns it again after any change; the
-// hub keeps it in node.txt in the node's folder. On the air: S2O_INFO, how often it reports in seconds (u32, 0 when
-// it does not say), flags (bit 0: saving its battery, so reporting less often), why it last restarted (CamNodeRestart),
-// how many times it has restarted (u16), how long its last alert took to be confirmed in milliseconds (u16, 0xFFFF for
-// none), its chip as in its firmware's header (u16, 0xFFFF unknown), the firmware update it refused because it was
-// undone (u32, 0 for none), the length (0 to 24) and text of its sensor's kind, the same for its firmware version, then a
-// report's 8-byte signature. Texts are printable ASCII.
+// What a node says about itself (S2O_INFO, s2o_messages.h), sent with its regular reports and kept in its node.txt.
 enum CamNodeRestart {
   CAM_RESTART_UNKNOWN,
   CAM_RESTART_POWER,
@@ -142,13 +123,13 @@ struct CamNodeInfo {
   uint16_t chip = S2O_CHIP_UNKNOWN;
   uint32_t refused = 0;
   std::string sensor, version;
-  bool hasHardware = false;  // what the node says it runs; a node from before hardware settings says nothing
+  bool hasHardware = false;  // what the node says it runs
   S2oHardware hardware;
   bool hasFresh = false;  // the hub's number, in this message only; not kept
   uint32_t fresh = 0;
   bool sendsFresh = false;  // kept: once a node has sent the number, info without it is a recording
   uint8_t sends = 0;        // how many sends its last alert took, 0 unknown; not kept, as it changes with every alert
-  bool hasExtras = false;   // it said its extras, which a hub from before refused: sends and lost; not kept
+  bool hasExtras = false;   // it said sends and lost; not kept
   uint16_t lost = 0;        // alerts it held unconfirmed when it lost power, since it was set up; kept
   bool longRange = false;   // it sends in ESP-NOW's Long Range mode, as asked; kept
   bool takesMore = false;   // from v0.6.0 on: a second sensor, the confirmation's second byte of flags; kept
@@ -170,18 +151,15 @@ CamPacketCheck camCheckHardwareAsk(const uint8_t mac[6], const uint8_t* data, in
 // Its length; more: with the second sensor, for a node that takes it.
 int camHardwareMessage(const uint8_t mac[6], const S2oHardware& hw, const std::string& key, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more);
 bool camParseHardware(const std::string& text, S2oHardware& out);
-// The silent time worked out from how often a node reports: a quarter longer, and at least 10 minutes longer, so one late
-// report is not enough. 0 when the node does not say. Its own setting on the Sensors page comes first.
+// Silent time from the report interval: a quarter longer, at least 10 minutes longer; 0 when unknown. A node's own
+// setting comes first.
 uint32_t camAutoSilentS(uint32_t everyS);
 
-// A node is overdue once its regular report is a fifth of its time late, and a minute more: sooner than silent, which
-// waits long enough to be sure. Only for the jamming check below.
+// Overdue: a regular report a fifth of its interval plus a minute late. Sooner than silent; only for jamming.
 uint32_t camOverdueMs(uint32_t everyS);
 
-// Batteries run out one node at a time. Several nodes that stop reporting together, after reporting steadily, point to
-// something stopping them all, such as a jammer on 2.4 GHz. Each pass gives every node's state by its position; two or
-// more becoming overdue within CAM_JAM_WINDOW_MS of each other are reported once, until no node is overdue that
-// recently. How soon it can tell is set by how often the nodes report.
+// Several steady nodes going quiet together point to a jammer, as batteries run out one at a time. Two or more becoming
+// overdue within CAM_JAM_WINDOW_MS are reported once, until none is overdue that recently.
 class CamJamWatch {
  public:
   // Returns how many nodes went quiet together when that is to be reported now, else 0. together(n) then says which.
@@ -195,9 +173,8 @@ class CamJamWatch {
   bool reported_ = false;
 };
 
-// A sensor that fires many times an hour is more likely faulty or badly aimed than watching that many intruders, and its
-// alerts bury the real ones. Counted over an hour from its first alert; reported once, and again only after an hour with
-// fewer than a quarter as many. Every alert still goes through: this only says something may be wrong.
+// A sensor firing many times an hour is likely faulty or badly aimed. Counted over an hour from its first alert; reported
+// once, and again only after an hour with under a quarter as many. Alerts still go through.
 struct CamBusyCount {
   bool started = false, reported = false;
   uint32_t from = 0;
@@ -205,8 +182,7 @@ struct CamBusyCount {
   bool note(uint32_t now, int limit);  // one new alert; true when it should be reported now
 };
 
-// A node's battery readings, a few a day, kept as battery.txt in its folder as "SECONDS PERCENT" lines, the time since
-// 1970 UTC, so the hub can tell how long the battery will last.
+// A node's battery readings, a few a day, in its battery.txt as "SECONDS PERCENT" lines (UTC), to forecast its life.
 struct CamBatteryPoint {
   int64_t t = 0;
   uint8_t percent = 0;
@@ -215,16 +191,13 @@ const int CAM_BATTERY_POINTS = 90;
 const int64_t CAM_BATTERY_POINT_EVERY_S = 6 * 3600;
 bool camParseBatteryLog(const std::string& text, std::vector<CamBatteryPoint>& out);
 std::string camBatteryLogText(const std::vector<CamBatteryPoint>& points);
-// Adds a reading when the last is at least CAM_BATTERY_POINT_EVERY_S old. A rise of 10 points or more is a new or
-// recharged battery, so the readings before it go. True when the log changed.
+// Adds a reading when the last is CAM_BATTERY_POINT_EVERY_S old; a rise of 10 points (a new battery) drops the earlier
+// ones. True when the log changed.
 bool camAddBatteryPoint(std::vector<CamBatteryPoint>& points, int64_t t, uint8_t percent);
-// Days until the battery is empty, from a straight line through the readings of the last 30 days: -1 while that cannot
-// be told, as with fewer than 4 readings, or over less than 3 days, or a battery that has not fallen by 3 points.
+// Days left, from a line through the last 30 days: -1 with fewer than 4 readings, under 3 days, or a fall under 3 points.
 int camBatteryDaysLeft(const std::vector<CamBatteryPoint>& points);
 
-// A node's signal, an hour at a time, kept as signal.txt in its folder as "SECONDS AVERAGE WEAKEST" lines: the hour's
-// start since 1970 UTC, then its reports' average and weakest signal in dBm. A week of them, so a signal that drops at
-// some hours, as when a car is parked in the way, shows.
+// A node's hourly signal, a week of it, in its signal.txt as "SECONDS AVERAGE WEAKEST" lines (hour start UTC, dBm).
 struct CamSignalPoint {
   int64_t t = 0;
   int8_t average = 0, weakest = 0;
@@ -233,11 +206,9 @@ const int CAM_SIGNAL_POINTS = 7 * 24;
 const int64_t CAM_SIGNAL_HOUR_S = 3600;
 bool camParseSignalLog(const std::string& text, std::vector<CamSignalPoint>& out);
 std::string camSignalLogText(const std::vector<CamSignalPoint>& points);
-// Adds an hour, and lets go of hours more than a week before it, or beyond CAM_SIGNAL_POINTS. One at the same time or
-// earlier than the last, as after the clock was set back, starts the log again.
+// Adds an hour, dropping those over a week old or beyond CAM_SIGNAL_POINTS. One not after the last restarts the log.
 void camAddSignalPoint(std::vector<CamSignalPoint>& points, const CamSignalPoint& p);
-// The signal a node is held to: the median hourly average of the hours before its newest, from at least a day of them;
-// 0 while there are fewer. An hour this far below it is a drop, and one back within CAM_SIGNAL_BACK_DB ends it.
+// The median hourly average of the hours before the newest, from at least a day of them; 0 before that.
 int camSignalUsual(const std::vector<CamSignalPoint>& points);
 const int CAM_SIGNAL_DROP_DB = 12, CAM_SIGNAL_BACK_DB = 6, CAM_SIGNAL_DROP_HOURS = 2;
 
@@ -275,8 +246,7 @@ class SensorBoard {
   std::vector<Entry> sensors_;
 };
 
-// Past events waiting for their own NVR records, oldest first. Kept by device and input, because a deleted sensor's
-// table position can pass to a new one.
+// Past events waiting for their own NVR records, oldest first. By MAC and input, as a deleted sensor's slot can be reused.
 struct CamDelayed {
   uint8_t mac[6] = {0, 0, 0, 0, 0, 0};
   uint8_t input = 0;
@@ -290,9 +260,8 @@ struct CamDelayed {
 class CamDelayedQueue {
  public:
   static const int SIZE = 16;
-  // A late alert from one sensor within holdMs of a waiting one from that sensor joins it, as it would have live.
-  // When the queue is full it joins a waiting one from that sensor, or else the newest waiting record, which then
-  // stands for several sensors. So every alert gets a record, and the count never passes SIZE.
+  // Joins a waiting alert from the same sensor within holdMs, as live. When full, joins one from that sensor or else the
+  // newest, which then stands for several. Every alert gets a record and the count never passes SIZE.
   void add(const uint8_t mac[6], uint8_t input, uint8_t direction, bool timeKnown, uint32_t happenedAt, uint32_t holdMs, bool several = false,
            bool replay = false);
   bool take(CamDelayed& out);  // the oldest; false when none is waiting
@@ -305,9 +274,8 @@ class CamDelayedQueue {
   int head_ = 0, count_ = 0;
 };
 
-// Decides when a motion notification goes out: on every change, and repeatedly while active.
-// The NVR ends its event about 2 s after a "true" regardless of later messages, so a long
-// trigger must keep sending "true" more often than that.
+// When a motion notification goes out: on every change, and repeatedly while active, since the NVR ends its event about
+// 2 s after a "true".
 class MotionSignal {
  public:
   explicit MotionSignal(uint32_t repeatMs) : repeatMs_(repeatMs) {}

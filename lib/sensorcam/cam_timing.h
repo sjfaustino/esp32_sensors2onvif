@@ -32,14 +32,12 @@ const uint32_t CAM_PICTURE_TURN_MS = 2000;               // chosen: with several
 
 // ---- connections ----
 const uint32_t CAM_HTTP_STALL_MS = 10000;  // chosen: a web connection that moves nothing for this long is closed
-// chosen: a refused request's body is read and dropped for at most this long from the refusal, so the reply carries the
-// reason, while a client trickling the body cannot keep the connection, one of the few the NVR also needs
+// chosen: how long a refused request's body is drained, so the browser shows the reason, without a trickle holding the slot
 const uint32_t CAM_HTTP_DRAIN_MS = 60000;
 const uint32_t CAM_RTSP_IDLE_MS = 120000;  // chosen: a video connection not yet playing
 const uint32_t CAM_RTSP_STALL_MS = 30000;  // chosen: a playing video connection that takes nothing
 const uint32_t CAM_HOOK_WAIT_MS = 5000;    // chosen: for the webhook to connect, and again for its reply
-// A notification its server did not take, as while Home Assistant restarts, is sent again this soon, this many times in
-// all, before it is dropped; the ones after it wait their turn.
+// A notification its server did not take is retried this soon, this many times, before it is dropped.
 const uint32_t CAM_HOOK_RETRY_MS = 10000;                  // chosen
 const int CAM_HOOK_TRIES = 3;                              // chosen: for a note, such as armed or the daily check
 const int CAM_HOOK_URGENT_TRIES = 8;                       // chosen: for an alert or a problem, three times further apart each time
@@ -79,15 +77,13 @@ const uint32_t CAM_LOGIN_LONGEST_LOCK_MS = 15UL * 60000;  // chosen
 const uint32_t CAM_LOGIN_FORGET_MS = 24UL * 3600 * 1000;  // chosen: how long wrong ones are remembered
 
 // ---- the hub's network, in src/main.cpp ----
-// An NTP reading that would move a set clock by more than this is refused, so a faked time server cannot shift quiet
-// hours, the scheduled restart or the re-arm timer. The board's clock drifts a second or so a day, far less.
+// An NTP reading moving a set clock further is refused, so a faked server cannot shift quiet hours or timers.
 const int64_t CAM_NTP_MOST_STEP_S = 300;                  // chosen
 const uint32_t CAM_WIFI_BACK_FIRST_MS = 2UL * 60 * 1000;  // chosen: on the backup, how soon the main network is first looked for
 const uint32_t CAM_WIFI_BACK_MOST_MS = 30UL * 60 * 1000;  // chosen: and the longest between looks, after tries that failed
 const uint32_t CAM_WIFI_TRY_MS = 30000;                   // chosen: how long each saved network gets before moving on to the next
 const uint32_t CAM_WIFI_NVR_AWAY_MS = 5UL * 60 * 1000;    // chosen: on a network without the NVR, how soon the other is first looked for
-// A router that still holds the hub's connection from before a restart turns it away for a moment (Wi-Fi's "comeback
-// time"): the same network is tried again this soon, this many times, before the next one.
+// A router still holding the old connection turns the hub away briefly ("comeback time"): retried this soon, this often.
 const uint32_t CAM_WIFI_SAME_AFTER_MS = 2000;   // chosen
 const int CAM_WIFI_SAME_TRIES = 3;              // chosen
 const uint32_t CAM_ROUTER_PING_MS = 20000;      // chosen: how often the router is pinged, to tell a dead network from a quiet one

@@ -46,8 +46,7 @@ void CamAlarm::begin() {
   uint32_t used = 0, total = 0;
   if (chip_->storageUsage(used, total)) log_.setFileMax(camLogFileMax(total, HISTORY_ROOM));  // a smaller history on small storage
   log_.load();
-  // The NVR not listening when the hub stopped, as the history's last word on it says, is so still until it listens:
-  // so that is logged, as it would have been had the hub not restarted, and not its going again.
+  // The history's last word on the NVR still holds: if it was gone, only its return is logged next.
   for (int n = 0; n < log_.count(); n++) {
     uint8_t kind = log_.recent(n).kind;
     if (kind == CAM_EVENT_NVR_GONE || kind == CAM_EVENT_NVR_BACK) {
@@ -89,10 +88,8 @@ void CamAlarm::tick(uint32_t now) {
       nodeEvent(id, CAM_EVENT_NODE_UPDATE_STOPPED, true);
     }
   }
-  // Reports that arrived since the last pass are saved together, and only then confirmed. Saves that keep failing, as on
-  // storage that failed, would have every node resend each report until its battery ran out, though each alert went to
-  // the NVR when it came: after CAM_CONFIRM_UNSAVED_MS of them, reports are confirmed unsaved, which loses only their
-  // replay after a restart of the hub.
+  // Reports since the last pass are saved together, then confirmed. If saves keep failing, they are confirmed unsaved after
+  // CAM_CONFIRM_UNSAVED_MS, so nodes do not resend until their batteries die; only their replay after a restart is lost.
   if (confirmCount_) {
     bool kept = persist();
     if (kept)
@@ -109,8 +106,8 @@ void CamAlarm::tick(uint32_t now) {
     }
     confirmCount_ = 0;  // unconfirmed, the sensors resend, and each resend tries the save again
   }
-  if (log_.waiting()) log_.save(outside_.downloadingHistory());  // events from anything else: an addition to the log is cheap
-  if (waitingDirty_) saveWaiting();                              // small, and it is what a restart would replay
+  if (log_.waiting()) log_.save(outside_.downloadingHistory());
+  if (waitingDirty_) saveWaiting();
   if (!startNoted_) noteHubStart(now);
   if (!heardRestored_ && chip_->wallTime() >= CAM_CLOCK_VALID_AFTER) restoreHeard(now);          // before the first write, which would forget it
   if (startNoted_ && (!aliveWritten_ || now - aliveAt_ >= CAM_ALIVE_EVERY_MS)) writeAlive(now);  // after the start is noted, which reads the old time
@@ -120,8 +117,7 @@ void CamAlarm::tick(uint32_t now) {
 
 int CamAlarm::webReport(const uint8_t mac[6], uint8_t input, const S2oReport& r) {
   int id = table_.findSlot(mac, input);
-  // A paired node proves it is there with its own key and the hub's number, and HTTP carries neither: its alert counts,
-  // but not as the node being there, or anyone with the shared token could keep a stolen node looking alive.
+  // HTTP carries neither a paired node's key nor the hub's number: its alert counts, but does not show the node is there.
   bool present = id && !table_.nodeOf(id).paired;
   if (!applyReport(id, r, millis_(), present)) return 404;
   if (present && r.battery != S2O_BATTERY_UNKNOWN) noteBattery(id, r.battery);
@@ -148,8 +144,7 @@ void CamAlarm::hubEvent(CamEventKind kind, const std::string& detail, uint32_t o
   outside_.notifyHubHook(kind, detail, message);
 }
 
-// Once the clock is set, each at the time it happened, by how long ago that was; or, should the clock not come, as
-// "hub started" waits for it, without one.
+// Events from before the clock was set, back-dated once it is, or undated if it never comes.
 void CamAlarm::logEarly(uint32_t now) {
   if (early_.empty()) return;
   time_t t = chip_->wallTime();
@@ -180,8 +175,7 @@ void CamAlarm::addEvent(const char* sensor, const char* text, const S2oReport& r
   log_.add(e);
 }
 
-// Before a planned restart. The alerts waiting for an NVR record are written as they are: one whose delivery has been
-// checked since it was saved would otherwise play again after the restart, as a past event.
+// Before a planned restart, so an alert checked since the last save does not replay after it.
 void CamAlarm::saveNow() {
   log_.save(outside_.downloadingHistory());
   saveWaiting();
@@ -195,11 +189,9 @@ bool CamAlarm::persist() {
   return events && !waitingSaveFailed_;
 }
 
-// Alerts that still need an NVR record: the past events waiting their turn, then the alerts whose recording has not yet
-// been checked. After a restart they all play back as past events, because the NVR may never have got them.
-// waiting.bin: "WAIT", version 1, the count, then 9 bytes each: MAC address, input, direction, and flags: 1 if it stands
-// for several sensors, 2 if the NVR missed it and it waits for the NVR to listen again, 4 if it was logged as missed
-// already.
+// Alerts still owed an NVR record (waiting past events, then unchecked alerts), replayed as past events after a restart.
+// waiting.bin: "WAIT", version 1, the count, then 9 bytes each: MAC, input, direction, flags (1 several sensors, 2 missed
+// by the NVR and waiting for it to listen, 4 already logged as missed).
 void CamAlarm::saveWaiting() {
   std::string out = "WAIT";
   auto add = [&](const uint8_t mac[6], uint8_t input, uint8_t direction, bool several, bool missed, bool replay) {
@@ -265,10 +257,8 @@ void CamAlarm::writeAlive(uint32_t now) {
   }
 }
 
-// A restart forgot when each sensor last reported, and counted its silence from the start: a node that died, or was
-// taken, while updates kept restarting the hub was never told silent, and showed as well. Its last report, as last
-// written, is taken back once the clock is set, less the time between writes, so a sensor is never told silent early;
-// and whether it was told silent, so it is not told again at each restart. One heard since the start keeps what it has.
+// Each sensor's last report and whether it was told silent, so silence counts across restarts. Less the time between
+// writes, so none is told silent early; a sensor heard since the start keeps what it has.
 void CamAlarm::restoreHeard(uint32_t now) {
   heardRestored_ = true;
   std::string text;
@@ -298,7 +288,7 @@ void CamAlarm::restoreHeard(uint32_t now) {
   }
 }
 
-// While the hub is off its network, nothing reaches the NVR. Someone may be keeping it off on purpose.
+// Off its network, nothing reaches the NVR, and someone may be keeping it off.
 void CamAlarm::networkLost(uint32_t seconds) {
   hubEvent(CAM_EVENT_NETWORK_LOST, "", seconds, camEventMessage(CAM_EVENT_NETWORK_LOST, cfg_.hostName, "", seconds, false));
 }
@@ -342,9 +332,8 @@ void CamAlarm::noteHubStart(uint32_t now) {
   startNoted_ = true;
   bool offKnown = clockOk && lastAlive_ >= CAM_CLOCK_VALID_AFTER && t >= lastAlive_ && (int64_t)(t - lastAlive_) < (int64_t)S2O_AGE_UNKNOWN;
   uint32_t off = offKnown ? (uint32_t)(t - lastAlive_) : S2O_AGE_UNKNOWN;
-  // The detail, kept in the history in English and translated where it is shown: why, and the firmware it runs now if
-  // that changed. The message says what it ran before too, and how many notifications the restart lost, which nothing
-  // else would show.
+  // The detail (English, translated where shown): why, and the new firmware if it changed. The message adds the firmware
+  // before and any notifications the restart lost.
   std::string reason = cfg_.startReason.empty() ? std::string("unknown") : cfg_.startReason;
   if (cfg_.firmwareChanged && !cfg_.firmwareVersion.empty()) reason = camStartDetail(reason, cfg_.firmwareVersion);
   std::string message = camEventMessage(CAM_EVENT_HUB_STARTED, cfg_.hostName, reason, off, false);
@@ -352,8 +341,7 @@ void CamAlarm::noteHubStart(uint32_t now) {
   if (cfg_.notificationsLost)
     message += camText("; {0} notifications waiting to be sent were lost with the restart", {std::to_string(cfg_.notificationsLost)});
   hubEvent(CAM_EVENT_HUB_STARTED, reason, off, message, !cfg_.startPlanned);
-  // A crash loop otherwise shows only as the hub missing for a moment now and then. The starts are counted from the
-  // history, so it needs the clock.
+  // A crash loop otherwise shows only as brief gaps. Counted from the history, so it needs the clock.
   if (cfg_.startPlanned || !clockOk) return;
   int starts = 0;
   for (int n = 0; n < log_.count(); n++) {
@@ -373,8 +361,8 @@ void CamAlarm::setNvrGoneMs(uint32_t ms) {
 }
 #endif
 
-// A pending check is saved with the report that started its alert, not on its own, so an alert costs one write. One
-// cleared since is still in the file; after a power cut it replays, which is a false alert rather than a missed one.
+// Saved with the report that started the alert, so an alert costs one write. One cleared since may replay after a power
+// cut: a false alert rather than a missed one.
 void CamAlarm::startAlert(int id, bool delayed, uint32_t now, bool replay) {
   if (!cfg_.watchNvr) return;  // nothing would check it
   delivery_.started(id, table_.slotOf(id).mac, table_.slotOf(id).input, delayed, sensors_.several(id), replay, holdFor(id), now);
@@ -428,8 +416,8 @@ uint32_t CamAlarm::holdFor(int id) const {
 
 bool CamAlarm::quietNow(int id) const { return camQuiet(table_.slotOf(id).settings, chip_->localMinute()); }
 
-// present: the report shows the sensor is there now. One that may have been recorded and played back still raises its
-// alert, as a false alert is better than a missed one, but says nothing of the node being there or of its battery.
+// present: the report proves the node is there now. One possibly played back still raises its alert, but says nothing
+// of the node being there or of its battery.
 bool CamAlarm::applyReport(int id, const S2oReport& r, uint32_t now, bool present) {
   if (id < 1 || id > sensors_.count()) return false;
   Health& h = table_.healthOf(id);
@@ -466,10 +454,8 @@ bool CamAlarm::applyReport(int id, const S2oReport& r, uint32_t now, bool presen
     sensors_.trigger(id, now, reportDirection(r), false, holdFor(id));
     if (!wasActive) startAlert(id, false, now);
   }
-  // A clear report does not end the alert early, for the same reason: the alert ends when its hold runs out.
-  // Repeats and heartbeats that change nothing would push real events out of the log.
-  // An activation is logged unless it only repeats one whose alert is still running; a sensor that never reports clear
-  // still has each new alert logged.
+  // A clear report does not end the alert early: it ends when its hold runs out. An activation is logged unless it
+  // repeats one whose alert is still running; unchanged repeats and heartbeats would push real events out of the log.
   if (late || (r.active ? !wasReported || !wasActive : wasReported))
     logEvent(id, r, late, quiet ? CAM_EVENT_QUIET_ALERT : disarmed ? heldKind : CAM_EVENT_REPORT);
   if (r.active && !held && (late || !wasActive)) outside_.notifyHook(id, CAM_EVENT_REPORT, late);
@@ -482,8 +468,7 @@ bool CamAlarm::applyReport(int id, const S2oReport& r, uint32_t now, bool presen
   return true;
 }
 
-// A live alert must not share its NVR record with a past event, which would weave a stale picture into the recording of
-// something happening now. The past event stops and goes back in the queue, to play in full once the live one is over.
+// A live alert must not share an NVR record with a past event: the past event stops and goes back in the queue.
 void CamAlarm::interruptPastEvent(uint32_t now) {
   int id = playingId_;
   playingId_ = 0;
@@ -537,20 +522,17 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     return;
   }
   Health& h = table_.healthOf(id);
-  // The report number is never a reason to refuse a correctly signed report: a sensor that restarts its count must
-  // not lose an alert.
+  // Never refused for its report number: a sensor that restarts its count must not lose an alert.
   if (check == CAM_PACKET_BAD_SIGNATURE) return refuseSignature(id);
   noteSignal(id, rssi);
   node->sealed = sealed != 0;
-  // A report recorded and played back would otherwise keep a stolen node looking alive. A paired node echoes the number
-  // from the hub's last confirmation; one that does not is asked to prove it is there, with a new number. Nodes on the
-  // shared key are taken at their word, as they have no such number.
+  // A paired node echoes the number from the hub's last confirmation, so a report played back cannot keep a stolen node
+  // looking alive; one that does not is asked to prove it is there. Nodes on the shared key have no such number.
   bool present = !node->paired || (r.fresh && (r.fresh == node->fresh || r.fresh == node->freshBefore));
-  // A resend repeats the report a moment later, and the hub ignores it. Only a short while, so a restarted sensor that
-  // happens to reuse the last number is still heard.
+  // A resend is ignored, only within a short window, so a restarted sensor reusing the last number is still heard.
   uint32_t now = millis_();
   bool resend = h.counterSeen && h.counter == r.counter && h.counterActive == r.active && now - h.counterAt < CAM_RESEND_WINDOW_MS;
-  // Asked to blink: a report with the number sent along with that shows the node got it, and blinked.
+  // A report with the number sent with the blink request shows the node blinked.
   if (node->findAsked && node->findSent && r.fresh && r.fresh == node->findFresh) {
     node->findAsked = false;
     node->found = true;
@@ -560,8 +542,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     node->alertTimeDue = true;
     node->alertAt = now;
   }
-  // The test alert the node was asked for: it carries the number sent with that ask, and goes as the hub's own test
-  // alert does, logged and sent as a test, and checked as delivered.
+  // The test alert the node was asked for carries that ask's number, and is handled as the hub's own test alert.
   bool test = node->testSent && r.active && r.fresh && r.fresh == node->testFresh;
   if (resend && h.resends < 255) h.resends++;
   if (!resend) {
@@ -583,10 +564,8 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
       node->fresh = freshNumber();
     }
   }
-  // Confirmed once it is on storage, so a power cut cannot lose an alert its sensor has stopped resending. Again for a
-  // resend, whose sender evidently missed the first confirmation. poll() saves all that arrived together, then sends.
-  // A sealed report is confirmed sealed, as the confirmation repeats what it said, and in the form it came in, so a node
-  // from before the present form can read it.
+  // Confirmed once saved (tick() saves the batch, then sends), so a power cut cannot lose an alert the node stopped
+  // resending; a resend is confirmed again. A sealed report is confirmed sealed, in the form it came in.
   if (confirmCount_ < MAX_CONFIRMATIONS) {
     Confirmation& slot = confirmations_[confirmCount_++];
     memcpy(slot.mac, mac, 6);
@@ -612,8 +591,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
         node->foundAt = now;
       }
     }
-    // Without a number saved as reserved, the confirmation goes signed instead, which every node takes too: it shows
-    // what the report said, but a number used twice would show far more.
+    // Without a reserved number it goes signed: that shows the report, but a reused number would show far more.
     uint32_t number = 0;
     if (sealed && takeSeal(number)) {
       uint8_t body[S2O_CONFIRMATION_BODY_MAX];
@@ -648,8 +626,7 @@ void CamAlarm::nodeEvent(int id, CamEventKind kind, bool send) {
   if (send) outside_.notifyHook(id, kind, false);
 }
 
-// See CamJamWatch. Only nodes that say how often they report, or are told to, that have reported since the hub started,
-// and that are not silent already, which a node gone for longer is.
+// See CamJamWatch. Only nodes with a report interval, heard since the start and not already silent.
 void CamAlarm::checkJamming(uint32_t now) {
   const int count = CAM_MAX_SENSORS;
   bool heard[CAM_MAX_SENSORS] = {false}, silent[CAM_MAX_SENSORS], overdue[CAM_MAX_SENSORS] = {false};
@@ -705,8 +682,7 @@ void CamAlarm::serviceDelayed(uint32_t now) {
   // The flag keeps the comparison valid: an old timestamp alone would look like the future after 24.8 days.
   if (delayedGap_ && (int32_t)(now - nextDelayedAt_) >= 0) delayedGap_ = false;
   CamDelayed d;
-  // Played to an NVR that is not listening, one would only be logged as missed and wait again: after a power cut that
-  // is every one, as the hub is back before the NVR reconnects.
+  // Not while the NVR is not listening, as after a power cut: it would only be logged as missed and wait again.
   if (cfg_.watchNvr && !outside_.nvrListening(now)) return;
   if (sensors_.anyActive() || delayedGap_ || !delayed_.take(d)) return;
   waitingDirty_ = true;
@@ -742,10 +718,8 @@ void CamAlarm::rescan() {
   }
 }
 
-// The next number for a sealed message, which seals one message for good: used twice under a node's key, it would show
-// both messages and let others be forged. So a number is used only once the block it is in is saved as reserved, and a
-// start goes on after the last block saved. When a block cannot be saved, there is no number: the caller sends the
-// message signed instead, and each later message tries the save again.
+// A sealed-message number, used only once its block is saved as reserved: reused under a node's key, it would expose
+// both messages and allow forgeries. False when the block cannot be saved; the caller signs instead.
 bool CamAlarm::takeSeal(uint32_t& number) {
   if (!sealKept_ || sealNumber_ == sealReserved_) {
     if (!store_->sealReserve(sealNumber_ + CAM_SEAL_BLOCK)) {

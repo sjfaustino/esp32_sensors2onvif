@@ -1,7 +1,5 @@
-// The board: what it gives the hub's library (the chip, the radio and where settings are kept), setup() and loop().
-// Each part with state of its own is in a file of its own: hub_wifi (the networks and the setup network), hub_router
-// (whether the router answers), hub_espnow (messages to and from the nodes), hub_time (the clock), hub_restart (why
-// and when the hub restarts, and keeping a new firmware), hub_radio_test, and hub_settings (what is kept in flash).
+// The board: the chip, radio and store the hub's library uses, setup() and loop(). Parts with their own state are in
+// hub_wifi, hub_router, hub_espnow, hub_time, hub_restart, hub_radio_test and hub_settings.
 #include <Arduino.h>
 #include <ESPmDNS.h>
 #include <LittleFS.h>
@@ -22,17 +20,15 @@
 #include "hub_time.h"
 #include "hub_wifi.h"
 
-// The main loop serves every request and takes every alert. Its 8 KB default came within 1.1 KB of running out on the
-// S3, measured with Device info's least free stack, and an overflow restarts the hub. 16 KB costs 8 KB of the 220 KB
-// free, and leaves room for what is added later; see loopStackLeast.
+// The default 8 KB came within 1.1 KB of overflowing (Device info's least free stack; see loopStackLeast).
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 static SensorCamServer* server = nullptr;
 static std::string localIp() { return WiFi.localIP().toString().c_str(); }
 static uint32_t nowMs() { return millis(); }
 
-// Changes from the web page. hub_settings.cpp stores them; the restart a change needs is decided here. A new password
-// or other names, which the page server applies at once, go into the settings in memory too, for the setup network.
+// Changes from the web page: hub_settings.cpp stores them; the restart they need is decided here. A new password or
+// other names, applied at once, also go into the settings in memory, for the setup network.
 static bool saveSettings(const CamSettings& s) {
   bool ok = storeSettings(s);
   if (!ok) return false;
@@ -60,10 +56,8 @@ static bool maintenance(const std::string& action) {
   return ok;
 }
 
-// Formats only a blank partition, as a new board has. Storage that will not mount otherwise holds the nodes' keys, the
-// sensors, the history and the alerts waiting for the NVR: formatting it, as LittleFS.begin(true) would after any
-// failure, would erase all that, and the nodes' alerts would then be ignored as from unknown senders. So it is left as
-// it is, for a restart or a person to recover, and the hub runs on its built-in pictures and says so.
+// Formats only a blank partition. Storage that will not mount otherwise holds the nodes' keys, sensors and history, so
+// it is left for recovery rather than erased, and the hub runs on its built-in pictures and says so.
 static bool storageMounted = false;
 static bool storageBegin() {
   for (int i = 0; i < 3; i++) {
@@ -323,9 +317,8 @@ static void printHeartbeat() {
       (unsigned)lastRestartCause(), (unsigned)pingReplies(), (unsigned)pingLost(), setupIsOpen() ? "open" : "off", server->debugLine().c_str());
 }
 
-// The status LEDs, if the page says where they are, set ten times a second from what the hub is doing; see
-// cam_status_leds.h. A pin the page moves an LED off is let go, as an input, for whatever else is wired to it. The RGB
-// LED is sent its colour only when it changes, as each sending takes the RMT peripheral a moment.
+// The status LEDs (cam_status_leds.h), ten times a second. A pin an LED moves off is released as an input; the RGB LED
+// is sent its colour only when it changes.
 static void showStatus(bool connected) {
   static uint32_t shownAt = 0;
   static CamLedPins driven;  // none at first
@@ -358,9 +351,7 @@ static void showStatus(bool connected) {
   colour = c;
 }
 
-// Commands over the USB cable, to put the hub right when it cannot be reached over the network: swap-networks swaps
-// the main and backup networks and restarts. Whoever holds the cable can put any firmware on the board anyway, so
-// this gives nothing more. A line is read a character a pass, never waited for.
+// Recovery commands over USB, read a character a pass (the cable can flash any firmware anyway, so they grant nothing).
 static void serialCommands() {
   static std::string line;
   while (Serial.available()) {

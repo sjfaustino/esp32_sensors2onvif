@@ -1,10 +1,8 @@
 // Whether each alert reached the NVR, and the alerts it missed, kept until it listens again.
 //
-// An alert that starts a new NVR record counts as delivered once the NVR has been shown an alert on since it started: a
-// push saying so that got there, or a pull answered while it was on. That the NVR was listening a moment before says
-// nothing of this alert, whose own push may still be under way or about to fail. Not shown within CHECK_MS, the alert
-// is kept as missed, and once the NVR listens again the hub plays it as a past event. A replay the NVR misses too is
-// kept again, but is not logged a second time.
+// An alert counts as delivered once the NVR has been shown an alert on since it started (a push that got there, or a
+// pull answered while it was on). Not shown within CHECK_MS, it is kept as missed and replayed as a past event once the
+// NVR listens again; a replay missed too is kept again, but not logged twice.
 #pragma once
 #include <stdint.h>
 #include <functional>
@@ -33,8 +31,7 @@ class CamDeliveryWatch {
   };
 
   void started(int id, const uint8_t mac[6], uint8_t input, bool delayed, bool several, bool replay, uint32_t holdMs, uint32_t now);
-  // Settles each alert the NVR has been shown since it started, told(at); those still not shown CHECK_MS after they
-  // started are kept as missed and added to missed.
+  // Settles each alert told(at) says was shown; those not shown within CHECK_MS are kept and added to missed.
   void check(uint32_t now, const std::function<bool(uint32_t at)>& told, std::vector<Missed>& missed);
   bool takeMissed(CamDelayed& out) { return missed_.take(out); }  // the oldest, to replay while the NVR listens
   void keepMissed(const uint8_t mac[6], uint8_t input, bool several, uint32_t holdMs, uint32_t now) {

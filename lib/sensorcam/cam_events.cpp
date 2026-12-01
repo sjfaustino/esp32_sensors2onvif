@@ -75,8 +75,7 @@ static long long leadingNumber(const std::string& s) {
   return i ? n : -1;
 }
 
-// Where an arm or a disarm came from, and for how long, as the hub keeps it: "the web page", or "the web page, for 1 h",
-// as camMinutesText says the time. In the message's language.
+// Where an arm or disarm came from, and for how long: "the web page, for 1 h", in the message's language.
 static std::string fromText(const std::string& detail) {
   size_t comma = detail.find(", for ");
   if (comma == std::string::npos) return camText(detail.c_str());
@@ -324,8 +323,7 @@ bool camEventDecode(const uint8_t in[CAM_EVENT_RECORD], CamEvent& out) {
   return true;
 }
 
-// Quoted when it holds a comma, quote or line break; a leading = + - @, tab or carriage return is kept from being read
-// as a formula.
+// Quoted when it holds a comma, quote or line break; a leading = + - @, tab or CR is defused against formula injection.
 static std::string csvText(const std::string& s) {
   std::string out = !s.empty() && s[0] && strchr("=+-@\t\r", s[0]) ? "'" + s : s;
   if (out.find_first_of(",\"\r\n") == std::string::npos) return out;
@@ -376,8 +374,7 @@ void CamEventLog::remember(const CamEvent& e) {
   added_++;
 }
 
-// The older firmware kept its newest 64 events as a copy of its memory, in CamLegacyEvent's layout. The oldest firmware
-// had no offS, so each record is read into the start of one.
+// Older firmware kept its newest 64 events in CamLegacyEvent's layout (the oldest without offS, so read into its start).
 static void convertLegacy(const CamStorage& storage) {
   static const size_t OLD_SIZE = (offsetof(CamLegacyEvent, offS) + alignof(CamLegacyEvent) - 1) / alignof(CamLegacyEvent) * alignof(CamLegacyEvent);
   static_assert(OLD_SIZE != sizeof(CamLegacyEvent), "the saved size must tell the two layouts apart");
@@ -412,9 +409,8 @@ static void convertLegacy(const CamStorage& storage) {
       camEventEncode(e, r);
       records.append((const char*)r, sizeof(r));
     }
-    // Added after whatever the log holds: a file found beside the log was written by the older firmware after a failed
-    // update was undone, so its events are newer. Removed only once converted. An unreadable file is left alone: it
-    // is the user's data, and is tried again at the next start.
+    // Appended: beside a log, it comes from an undone update, so it is newer. Removed only once converted; an unreadable
+    // one is left for the next start.
     size_t logSize = storage.fileSize(LOG);
     if (ok && storage.writeAt(LOG, logSize - logSize % CAM_EVENT_RECORD, records.data(), records.size())) storage.removeTree(LEGACY_BIN);
   }
@@ -445,8 +441,7 @@ size_t camLogFileMax(size_t total, size_t keep) {
   return room > least ? room : least;
 }
 
-// Never throws: it is part of raising an alert, which must finish even when memory has run out. Past the room kept, the
-// waiting records grow while storage refuses them; when they cannot, the oldest goes, as it does at PENDING_MAX.
+// Never throws, as part of raising an alert. While storage refuses, waiting records grow; when they cannot, the oldest goes.
 void CamEventLog::add(const CamEvent& e) {
   uint8_t r[CAM_EVENT_RECORD];
   camEventEncode(e, r);
@@ -472,8 +467,7 @@ bool CamEventLog::save(bool downloading) {
     rotations_++;
   }
   saveFailed_ = !storage_.writeAt(LOG, curBytes_, pending_.data(), pending_.size());
-  // Refused, as by full storage: the older log goes for room, as it would at the next new log anyway, since a report
-  // that cannot be saved cannot be confirmed. Not during a download, which reads both.
+  // Refused, as by full storage: the older log goes for room (not during a download, which reads both).
   if (saveFailed_ && !downloading && curBytes_ && storage_.renameFile(LOG, LOG_OLD)) {
     oldBytes_ = curBytes_;
     curBytes_ = 0;
@@ -560,8 +554,7 @@ void CamEventLog::csvBegin(const std::string& sensor, time_t since) {
   csvSensor_ = sensor;
   csvSince_ = since;
   chunk_.clear();
-  // The records are in the order received. One saved before the clock was set counts as late, so halving never skips
-  // past a later one that is wanted; it is left out below anyway.
+  // Records are in order received; an undated one counts as late, so halving never skips a wanted one.
   size_t lo = 0, hi = allRecords_;
   while (since && lo < hi) {
     size_t mid = lo + (hi - lo) / 2;

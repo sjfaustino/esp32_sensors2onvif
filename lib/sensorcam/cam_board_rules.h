@@ -1,7 +1,5 @@
-// The board's own decisions, kept here, away from the radio and the chip, so the unit tests can drive them: which Wi-Fi
-// network to try and when the setup network opens, what that network's password is, what is kept through a restart and
-// why the hub last started, and the clock's time zone and restart minute. src/ carries out what they decide. Every time
-// is in cam_timing.h.
+// The board's decisions, apart from the radio and chip so unit tests can drive them: Wi-Fi, the setup network, what is
+// kept through a restart, and the clock. src/ carries them out; the times are in cam_timing.h.
 #pragma once
 #include <stdint.h>
 #include <functional>
@@ -11,14 +9,11 @@
 
 // ---- Wi-Fi ----
 
-// Off the network, the hub tries the main network, then the backup, each for CAM_WIFI_TRY_MS, with the setup network
-// open behind them once neither worked or none is saved; it closes once the hub is back on. Someone on the setup network
-// stops the tries, as they move the radio and would drop that person.
+// Off the network, the hub tries the main network, then the backup, each for CAM_WIFI_TRY_MS, opening the setup network
+// once neither worked; it closes once back on. Someone on the setup network stops the tries, which would drop them.
 //
-// The NVR decides, over the order the networks were saved in: the hub learns, on each network it joins, whether the
-// NVR's address is on it. On the main network without it, while the NVR does not listen, it looks for the backup now
-// and then and tries it, as an NVR that cannot reach the hub records nothing; should the NVR's address be on the backup,
-// the backup becomes the main network, saved (SWAP), so every start and outage after goes to it first. An NVR that
+// The NVR outranks the saved order: on the main network without the NVR's address, while the NVR does not listen, the
+// hub looks for the backup now and then; if the NVR's address is there, the networks are swapped (SWAP). An NVR that
 // listens across a router keeps the hub where it is.
 class CamWifiPlan {
  public:
@@ -42,8 +37,8 @@ class CamWifiPlan {
     bool scanDone = false;    // the scan SCAN asked for has ended
     bool mainSeen = false;    // and found the main network
     bool backupSeen = false;  // or the backup
-    // The NVR: its address, 0 for none; on the network joined, whether it is not on it, and whether the NVR listens.
-    // What was learnt of it is forgotten when its address changes, as that is another NVR, or the same one elsewhere.
+    // The NVR's address (0 for none), whether it is off the joined network, and whether it listens. What was learnt is
+    // forgotten when the address changes.
     uint32_t nvrAddress = 0;
     bool nvrElsewhere = false, nvrListening = false;
   };
@@ -53,8 +48,7 @@ class CamWifiPlan {
   int trying() const { return trying_; }               // 0 the main network, 1 the backup
   bool seekingNvr() const { return nvrLook_.trying; }  // trying the backup, as the NVR is not on the main network
   void networksSwapped();                              // the board swapped them, as SWAP asked: the joined one is the main
-  // What it knows, in a line, for the serial command wifi-state: the network tried, where the NVR's address is and
-  // where it listened, and whether the hub is looking for it.
+  // One line for the serial command wifi-state.
   std::string describe(uint32_t now) const;
 
  private:
@@ -62,12 +56,10 @@ class CamWifiPlan {
   uint32_t nvr_ = 0;  // the NVR address what follows was learnt for
   // Whether the NVR's address is on each network, as last joined: -1 not known, 0 no, 1 yes.
   int8_t fits_[2] = {-1, -1};
-  // The NVR listened while the hub was on each network: there it reaches the hub, across a router if not on it, so an
-  // NVR off for a while there is not looked for elsewhere.
+  // The NVR listened while the hub was on each network, so a later outage there is not a reason to look elsewhere.
   bool heardOn_[2] = {false, false};
-  // Looking for the other network now and then from the one joined, without leaving it, and trying it once seen: when
-  // its wait is up a scan, and once that is done, a try if it saw it. A try that fails doubles the wait, up to
-  // CAM_WIFI_BACK_MOST_MS, so a network that is seen but will not take the hub is not tried over and over.
+  // Scans for the other network now and then without leaving the joined one, and tries it once seen. A failed try
+  // doubles the wait, up to CAM_WIFI_BACK_MOST_MS.
   struct Lookout {
     enum { NOTHING, SCAN, TRY };
     uint32_t first, wait, since = 0;
@@ -85,8 +77,7 @@ class CamWifiPlan {
       wait = wait * 2 < CAM_WIFI_BACK_MOST_MS ? wait * 2 : CAM_WIFI_BACK_MOST_MS;
     }
   };
-  // On the backup, for the main network: where the hub belongs, with the NVR, so a moment's outage of it must not keep
-  // the hub away for good.
+  // On the backup, for the main network, so a moment's outage there does not keep the hub away for good.
   Lookout back_{CAM_WIFI_BACK_FIRST_MS};
   // On the main network without the NVR, which does not listen, for the backup, where the NVR may be.
   Lookout nvrLook_{CAM_WIFI_NVR_AWAY_MS};
@@ -95,13 +86,11 @@ class CamWifiPlan {
   bool hadGuest_ = false;
 };
 
-// The plan as the board carries it out, every decision but the radio's and the flash's own: the plan's step, the
-// swap it asks for, and which network the hub is on, noted after both, so a swap is never told as a move onto the
-// backup; and when the joined network's name is read, which is a copy on the board, so only once it may have changed.
+// The plan as the board carries it out: the step, the swap, and which network the hub is on, noted after both so a swap
+// is never told as a move onto the backup. The joined name is read only when it may have changed.
 class CamWifiKeeper {
  public:
-  // One pass. savedName(0 or 1) is a saved network's name, as the swap leaves it; joinedName() reads the joined one's;
-  // swap() swaps the saved networks, saved, and says whether it did. The actions left for the board: the plan's, without SWAP.
+  // One pass; returns the plan's actions without SWAP, which swap() carries out. savedName(0 or 1) as the swap leaves them.
   int step(const CamWifiPlan::Pass& p, const std::function<std::string(int)>& savedName, const std::function<std::string()>& joinedName,
            const std::function<bool()>& swap);
   CamWifiPlan& plan() { return plan_; }
@@ -123,16 +112,13 @@ class CamWifiKeeper {
 
 // ---- the clock ----
 
-// Whether an NTP reading is taken: always when told to trust the next one, as after the Time page saves NTP. While the
-// clock is not set, as after a start, any reading no earlier than notBefore, the last time the hub knew it was running
-// (0 when not known), give or take CAM_NTP_MOST_STEP_S: time does not go back, and after a power cut someone may answer
-// the hub's NTP. Otherwise only one within CAM_NTP_MOST_STEP_S of the clock.
+// Whether an NTP reading is taken: always with trustNext; while the clock is not set, any no earlier than notBefore (the
+// hub's last known running time, 0 unknown) less CAM_NTP_MOST_STEP_S; otherwise within CAM_NTP_MOST_STEP_S of the clock.
 bool camNtpTaken(int64_t clockNow, int64_t reading, bool trustNext, int64_t notBefore = 0);
 
 // ---- the NVR's network ----
 
-// Whether address b is on the network of address a with the mask, all three in the same byte order, as inet_addr and
-// the board's Wi-Fi give them. False when either address is none (0).
+// Whether b is on a's network with the mask, all in one byte order. False when either is 0.
 bool camSameNetwork(uint32_t a, uint32_t mask, uint32_t b);
 
 // ---- the setup network's password ----
@@ -145,9 +131,9 @@ enum CamSetupKey {
 // The one from secrets.h when it has 8 characters or more, else the hub password.
 CamSetupKey camSetupKey(const std::string& compiled, const std::string& hubPassword, std::string& out);
 
-// A blank hub's setup network has no password, so anyone in range could set the hub up as their own before its owner
-// does. It opens only after someone presses the hub's button, and stays open CAM_OPEN_SETUP_MS after the last press,
-// and while someone is on it. A setup network with a password opens as ever. A board with no button opens it as ever.
+// A blank hub's open setup network appears only after its button is pressed, so no one in range claims it first. It
+// stays open CAM_OPEN_SETUP_MS after the last press and while someone is on it. Without a button, or with a password,
+// it opens as usual.
 const uint32_t CAM_OPEN_SETUP_MS = 15 * 60 * 1000;
 struct CamSetupButton {
   bool fitted = true;    // the board has a button for it
@@ -158,7 +144,7 @@ bool camSetupMayOpen(CamSetupKey key, const CamSetupButton& b, uint32_t now, int
 
 // ---- what is kept through a restart ----
 
-// Why the hub restarted itself. New causes go at the end, so a cause kept by the firmware before means the same.
+// Why the hub restarted itself. New causes go at the end, as firmwares read each other's.
 enum RestartCause : uint32_t {
   RESTART_UNKNOWN,
   RESTART_WIFI_LOST,
@@ -181,9 +167,9 @@ const char* camRestartText(uint32_t cause);  // as Device Info shows it
 // Asked for by someone, not a crash, a watchdog, a power cut or one of the hub's own restarts for a fault.
 bool camStartPlanned(bool softwareReset, uint32_t cause);
 
-// Kept in the memory a restart leaves alone: why the hub restarted itself, and, set as an update starts, whether the NVR
-// was listening then, so the new firmware must get it listening again before it is kept. Written by one firmware and
-// read by the next, so its layout is fixed: changing it fails the build until CAM_KEPT_MARK changes too.
+// In memory a restart leaves alone: why the hub restarted, and, set as an update starts, whether the NVR was listening,
+// which the new firmware must restore before it is kept. Read across firmwares, so changing the layout fails the build
+// until CAM_KEPT_MARK changes too.
 struct CamKept {
   uint32_t mark;
   uint32_t cause;  // a RestartCause
@@ -194,16 +180,13 @@ struct CamKept {
 const uint32_t CAM_KEPT_MARK = 0x4B505432;     // "KPT2": the layout above
 const uint32_t CAM_KEPT_MARK_V1 = 0x4B505431;  // "KPT1": the same without notificationsWaiting, read as its start
 const uint32_t CAM_UPDATE_MARK = 0x50524F46;   // "PROF"
-// At the start: reads why the hub last started, and leaves kept ready for this firmware. What this firmware's layout
-// did not write, after a power cut or from a firmware that kept these elsewhere, reads as an unknown cause and no
-// update to prove.
-// lost: the notifications waiting when the hub stopped, from any restart the memory survives, not a power cut.
+// At the start: why the hub last started, leaving kept ready for this firmware. Anything not in this layout (a power cut)
+// reads as an unknown cause. lost: the notifications waiting when it stopped.
 uint32_t camReadKept(CamKept& kept, bool softwareReset, uint32_t* lost = nullptr);
 void camKeepCause(CamKept& kept, uint32_t cause);
 void camKeepUpdate(CamKept& kept, bool nvrListening);
 bool camUpdateNeedsNvr(const CamKept& kept);
-// Why the hub started, once it knows whether its firmware changed: a software restart that left no cause, onto another
-// firmware, is an update, as when the firmware before kept its cause where this one does not look.
+// Why the hub started: a software restart onto another firmware that left no cause is an update.
 uint32_t camStartCause(uint32_t kept, bool softwareReset, bool firmwareChanged);
 void camForgetUpdate(CamKept& kept);
 

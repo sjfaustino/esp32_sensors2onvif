@@ -1,10 +1,8 @@
 // CamNodes: pairing sensor nodes with public keys (cam_pairing.h), and their firmware updates.
 //
-// A node says hello with its public key on each channel until the hub answers. While pairing is open, the hub lists it
-// for approval with its key's fingerprint, which the person compares with the node's label before approving. Approval
-// works out the node's own key from the two public keys and the hub's private key, writes it to pairing.txt in the
-// node's folder, and makes a folder for each of its inputs. From then on the hub answers the node's hello signed with
-// that key, and accepts its reports only when signed with it.
+// A node says hello with its public key on each channel until answered. While pairing is open, it is listed with its
+// fingerprint, which the person checks against the node's label. Approval derives the node's key into pairing.txt and
+// makes a folder for each input; from then on only that key is accepted from it.
 #include <stdlib.h>
 #include <string.h>
 #include <memory>
@@ -65,9 +63,7 @@ bool CamNodes::approve(const uint8_t mac[6], const std::string& fingerprint, std
     error = "that node is not waiting for approval";
     return false;
   }
-  // The key approved is the one whose fingerprint the person checked. A hello from the same address with another key,
-  // as anyone in radio range could send between the page showing the node and the press of Approve, replaces the one
-  // waiting; approved by address alone, it would pair a stranger's key in the node's place.
+  // Approve the key whose fingerprint was checked: anyone in range could send a hello with another key from that address.
   if (fingerprint != camKeyFingerprint(request->publicKey)) {
     error = "that node's key changed since the page showed it: check its fingerprint again before approving";
     return false;
@@ -159,8 +155,7 @@ void CamNodes::firmwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
   if (!f) return;
   const CamNodeImage& image = *f;
   uint8_t out[S2O_PART_LEN_MAX];
-  // Only asking what the update is does not make a node updating: it may find it already runs that version, and it
-  // would then show as stalled.
+  // Asking what the update is does not count as updating: the node may already run it, and would show as stalled.
   if (ask.offset == S2O_DESCRIBE || ask.image != image.number) {  // a node asking for another image learns of this one
     int n = s2oPart(camKey(key), mac, image.number, image.size, S2O_DESCRIBE, (const uint8_t*)image.version.data(), (int)image.version.size(), out);
     radio_->espNowSend(mac, out, n);
@@ -170,8 +165,7 @@ void CamNodes::firmwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
   // As big as the node takes, up to what ESP-NOW carries: a node that says nothing takes the small ones.
   uint32_t part = ask.partMax < S2O_PART_MAX ? S2O_PART_MAX : ask.partMax > S2O_PART_BIG_MAX ? S2O_PART_BIG_MAX : ask.partMax;
   uint32_t length = image.size - ask.offset < S2O_WINDOW * part ? image.size - ask.offset : S2O_WINDOW * part;
-  // On the heap, as a window of big parts would take too much of the loop's stack, and read in one go, as each read opens
-  // the file. Without the memory nothing is sent, and the node asks again.
+  // On the heap (too big for the loop's stack), read in one go. Without the memory nothing is sent; the node asks again.
   std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[length + S2O_PART_HEAD + part + S2O_SIG_LEN]);
   if (!buf) return;
   uint8_t *window = buf.get(), *message = buf.get() + length;

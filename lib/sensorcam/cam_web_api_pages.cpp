@@ -1,5 +1,4 @@
-// The API's pages and files: the hub's page and the setup page, the Wi-Fi networks, the Sensors page's tree, the live
-// picture, and the files on storage.
+// The API's pages and files: the hub and setup pages, Wi-Fi, the Sensors tree, the live picture and stored files.
 #include "cam_web_server.h"
 #include "cam_node_files.h"
 #include "cam_number.h"
@@ -21,8 +20,7 @@ static bool camEndsWith(const std::string& text, const char* end) {
   return text.size() >= n && text.compare(text.size() - n, n, end) == 0;
 }
 
-// Pictures may use the storage only up to what the event history still needs: its full size, both CSV files, and room
-// to rewrite the saved files. Without that room no report could be saved, and so none could be confirmed.
+// Storage kept from pictures for the history (both logs, CSVs, rewrites), without which no report could be confirmed.
 size_t CamWeb::historyRoom() const {
   size_t logs = alarm_.log().bytesOnStorage();
   return HISTORY_ROOM + (logs < 2 * alarm_.log().fileMax() ? 2 * alarm_.log().fileMax() - logs : 0);
@@ -41,8 +39,7 @@ static bool hasFile(const std::vector<CamFsEntry>& items, const std::string& nam
   return false;
 }
 
-// Built as one string that grows only when the memory for it is there, and is never copied.
-// Empty when the hub is too short of memory to build it.
+// Built in one string, never copied; empty when memory is short.
 std::string CamWeb::treeJson() {
   uint32_t used = 0, total = 0;
   chip_->storageUsage(used, total);
@@ -159,8 +156,7 @@ void CamWeb::getWifiScan(const ApiRequest& r) {
 void CamWeb::postWifi(const ApiRequest& r) {
   HttpConn& c = r.c;
   {
-    // A blank hub's setup network is open, so whoever sets it up chooses the hub password in the same step. It then
-    // guards the pages, ONVIF, the video and the setup network itself.
+    // A blank hub's setup network is open, so the hub password is chosen in the same step.
     std::string ssid = r.field("ssid"), password = r.field("password"), hubPassword = r.field("hubpw");
     bool needPassword = webPassword_.empty();
     if (ssid.empty() || ssid.size() > 32 || (!password.empty() && (password.size() < 8 || password.size() > 63)))
@@ -203,8 +199,7 @@ void CamWeb::getLive(const ApiRequest& r) {
 
 void CamWeb::getLiveFrame(const ApiRequest& r) {
   HttpConn& c = r.c;
-  // Read from the picture as it is sent, each NAL after a start code. If the picture is replaced meanwhile, the reply
-  // stops short and the page asks again.
+  // Streamed from the picture, each NAL after a start code; if it is replaced meanwhile, the page asks again.
   const CamFrame* frame = &video_.current(millis_());
   size_t size = 0;
   for (int i = 0; i < frame->count; i++) size += 4 + frame->nals[i].len;
@@ -250,9 +245,8 @@ void CamWeb::apiFiles(const ApiRequest& r) {
     c.out = jsonFail(400, "invalid path");
     return;
   }
-  // A node's key leaves the hub only sealed, in a full backup: read, anyone with the hub's login, which crosses the
-  // network as it does, could forge the node's reports. Written only where there is none, as an older backup puts one
-  // back; over one, it would silence the node, whose reports would then fail their signature.
+  // A node's key leaves the hub only sealed, in a full backup, or anyone with the login could forge its reports. Written
+  // only where there is none (an older backup), as overwriting one would silence the node.
   if (fileRoute && camEndsWith(path, "/pairing.txt")) {
     if (method == "GET") {
       c.out = jsonFail(403, "a node's key is never sent; it leaves the hub only sealed, in a full backup");
@@ -283,8 +277,7 @@ void CamWeb::apiFiles(const ApiRequest& r) {
   } else if (fileRoute && method == "GET" && (isFile || isText || isPreview)) {
     if (!sendFile(c, path, isText ? JSON_TYPE : isPreview ? "image/jpeg" : "video/h264")) c.out = jsonFail(404, "no such file");
   } else if (fileRoute && method == "PUT" && isText) {
-    // The plan holds a place for each of up to 32 sensors; a node's battery and signal logs, as the hub reads them, up to
-    // 8 KB, which a full backup carries and so must put back.
+    // The plan holds up to 32 sensors; a node's battery and signal logs, which a backup restores, up to 8 KB.
     size_t most = path == "plan.json" ? 2048u : camEndsWith(path, "/battery.txt") || camEndsWith(path, "/signal.txt") ? 8192u : 1024u;
     if (bodyLen > most) {
       c.out = jsonFail(413, "text is too long");

@@ -2,11 +2,9 @@
 // and hub passwords, the keys, and each paired node's key. A file of text:
 //   "sensorcam-backup sealed 2 pbkdf2-sha256 ROUNDS SALT\n", SALT 16 bytes in hex, then the base64 of nonce (24 bytes),
 //   tag (16) and the sealed backup, then "\n"
-// The key is PBKDF2-HMAC-SHA256 of the passphrase and the salt, ROUNDS rounds, 32 bytes, worked out by the browser: so
-// the slow part never runs on the hub, whose loop must keep taking alerts, and it can be slower than the hub could afford.
-// The sealing is XChaCha20-Poly1305 (Monocypher), with the first line as associated data, so its numbers cannot be
-// changed. Inside is the plain backup: the settings as the board writes them ("sensorcam-backup 1" and its lines), then
-// a "pairing.MAC=" line for each paired node, with its public key and its key in hex, as its pairing.txt holds them.
+// The key is PBKDF2-HMAC-SHA256 (passphrase, salt, ROUNDS, 32 bytes), worked out by the browser so the hub's loop never
+// stalls. Sealed with XChaCha20-Poly1305, the first line as associated data. Inside: the plain backup
+// ("sensorcam-backup 1" and its lines), then a "pairing.MAC=" line per paired node, as its pairing.txt holds it.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -16,9 +14,8 @@ const uint32_t CAM_BACKUP_ROUNDS = 600000;  // what the page uses, as OWASP advi
 const uint32_t CAM_BACKUP_MIN_ROUNDS = 100000, CAM_BACKUP_MAX_ROUNDS = 10000000;
 const size_t CAM_BACKUP_KEY = 32, CAM_BACKUP_SALT = 16;
 
-// A value as a plain backup's line holds it: letters, digits and .-_ as they are, every other byte as %XX, so a value
-// can hold an = or a line break. Unescaping takes either, as backups before wrote every byte as %XX; false for a
-// broken %XX or a byte that should have been one.
+// A plain backup's value: letters, digits and .-_ as they are, other bytes as %XX. Unescaping also takes all-%XX (older
+// backups); false for a broken %XX or a byte that should have been one.
 std::string camBackupEscape(const std::string& value);
 bool camBackupUnescape(const std::string& text, std::string& value);
 

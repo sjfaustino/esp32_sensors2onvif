@@ -1,5 +1,4 @@
-// The video the NVR records: the RTSP connections that carry it, and the picture they send, chosen from the folders on
-// storage by which alert is on. SensorCamServer owns one, waits on its sockets, and serves the picture on the web pages.
+// The video the NVR records: the RTSP connections, and the picture they send, chosen by which alert is on.
 #pragma once
 #include <stdint.h>
 #include <functional>
@@ -15,8 +14,7 @@
 
 class CamVideo {
  public:
-  // cfg holds the start-up settings, which never change; it and the others outlive the video. A viewer heard from tells
-  // events, as it keeps the NVR's subscription alive.
+  // The parts outlive the video. A viewer heard from tells events, as it keeps the NVR's subscription alive.
   CamVideo(const CamConfig& cfg, CamChip& chip, CamStorage& storage, const CamAlarm& alarm, const CamSensorTable& table, CamLoginGuard& logins,
            CamOnvifEvents& events, CamMemoryFailures& failures, std::function<uint32_t()> millisFn)
       : cfg_(cfg),
@@ -47,19 +45,15 @@ class CamVideo {
   // ---- the picture ----
   const CamFrame& current(uint32_t now) { return frame_ ? *frame_ : show(now); }
   const std::string& file() const { return frameFile_; }  // the file behind it; empty for a built-in picture
-  // Changes whenever what is sent changes, so the Live page fetches only new pictures: a moving picture's every frame,
-  // which the Live page, asking once a second, shows every other one of.
+  // Changes whenever what is sent changes, so the Live page fetches only new pictures.
   uint32_t seq() const { return liveSeq_; }
-  // Changes whenever the loaded picture is about to be overwritten, so a reply reading it stops. Only a loaded picture
-  // changes; the built-in ones never do.
+  // Changes whenever the loaded picture is about to be overwritten, so a reply reading it stops.
   uint32_t gen() const { return pictureGen_; }
   bool isLoaded(const CamFrame* f) const { return f >= frames_ && f < frames_ + frameCount_; }
   int frames() const { return frame_ && isLoaded(frame_) ? frameCount_ : 1; }  // of the picture shown
   void changed() { frameKey_.clear(); }  // the sensors or their pictures changed: chosen again for the next frame
-  // A picture upload borrows the one picture buffer, so it never needs a second block that size. The built-in pictures
-  // are shown meanwhile.
-  // The picture buffer's room, as reserved at boot: CamConfig::pictureMax, or a single frame's if that much could not be
-  // had. Every limit on a picture is this, never the setting, so nothing larger is let in only to grow the buffer.
+  // The picture buffer's room, as reserved at boot (CamConfig::pictureMax, or one frame's). Every picture limit is this.
+  // An upload borrows the buffer; the built-in pictures show meanwhile.
   size_t room() const { return room_; }
   int framesHeld() const { return room_ >= CAM_MAX_PICTURE ? CAM_MAX_FRAMES : 1; }
   bool lent() const { return lent_; }
@@ -70,8 +64,7 @@ class CamVideo {
     frameKey_.clear();
   }
   void setOnvifPassword(const std::string& password) { onvifPassword_ = password; }  // for the PC tests
-  // The NVR's address, 0 for none: it always gets a video connection, in place of the oldest that is not its own, as
-  // without the video it records nothing at an alert.
+  // The NVR's address, 0 for none: it always gets a video connection, closing the oldest other one if needed.
   void setNvr(uint32_t peer) { nvr_ = peer; }
   void setStallMs(uint32_t ms) { stallMs_ = ms; }  // for the PC tests
   uint32_t nvrLetIn() const { return nvrLetIn_; }
@@ -128,8 +121,7 @@ class CamVideo {
   size_t room_ = CAM_MAX_FRAME;
   uint32_t pictureGen_ = 0;
   bool lent_ = false;
-  // The loaded picture: its SPS, then each frame's PPS and IDR, pointing into frameData_; and for each frame, SPS, PPS
-  // and its IDR, which is what is sent, as a still picture's are, so every frame stands alone.
+  // The loaded picture (camParsePicture), pointing into frameData_; each frame is sent as SPS, PPS, IDR, standing alone.
   CamNal pictureNals_[1 + 2 * CAM_MAX_FRAMES];
   CamNal frameNals_[CAM_MAX_FRAMES][3];
   CamFrame frames_[CAM_MAX_FRAMES];

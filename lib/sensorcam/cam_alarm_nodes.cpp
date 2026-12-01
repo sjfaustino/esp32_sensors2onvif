@@ -1,5 +1,5 @@
-// CamAlarm: each node's upkeep, beside its alerts. Its signal and battery over time, what it says of itself, what goes
-// back with each confirmation, its firmware update, and asking it to blink, be placed or send a test alert.
+// CamAlarm: each node's upkeep: signal and battery over time, its info, what goes with each confirmation, its firmware
+// update, and asking it to blink, be placed or send a test alert.
 #include "cam_alarm.h"
 #include "cam_confirm_rules.h"
 #include "cam_node_files.h"
@@ -18,8 +18,7 @@
 #include "cam_text.h"
 #include "cam_server_internal.h"
 
-// Its signal over each hour, and at the first report of a later hour, the hour before goes to signal.txt in its folder.
-// Needs the clock. Anything that runs out of memory here only loses that hour.
+// Averages the signal over each hour into signal.txt. Needs the clock; out of memory loses only that hour.
 void CamAlarm::noteSignalHour(int id, int8_t rssi) {
   time_t t = chip_->wallTime();
   if (t < CAM_CLOCK_VALID_AFTER) return;
@@ -37,8 +36,7 @@ void CamAlarm::noteSignalHour(int id, int8_t rssi) {
       camAddSignalPoint(points, p);
       text = camSignalLogText(points);
       storage_.writeFile(path, text.data(), text.size());
-      // Far below its own usual for hours in a row: something new in the way, or the node moved. Its alerts may then
-      // not get through, so it is sent, once, until the signal is back near its usual.
+      // Far below its usual for hours in a row (something in the way, or the node moved): told once, until it recovers.
       int usual = camSignalUsual(points);
       node.signalUsual = (int8_t)usual;
       node.signalLowHours = usual && p.average <= usual - CAM_SIGNAL_DROP_DB ? (uint8_t)(node.signalLowHours + 1) : 0;
@@ -133,8 +131,7 @@ void CamAlarm::refuseSignature(int id) {
   table_.healthOf(id).refusal = "wrong signature";
 }
 
-// From the chip's random source. Where there is none, as in the unit tests, a count and the time, mixed: not secret,
-// but never the same twice in a row, which is what proves a report is not a recording.
+// From the chip's random source, else a count mixed with the time: not secret, but never repeated, which is what matters.
 uint32_t CamAlarm::freshNumber() {
   uint32_t x;
   if (chip_->random32(x) && x) return x;
@@ -145,8 +142,7 @@ uint32_t CamAlarm::freshNumber() {
   return x ? x : 1;  // 0 means none
 }
 
-// What a node gets with each confirmation: the hub's time, its settings from the page, a walk test, and whether a
-// firmware update is ready. No heap, as it is part of confirming an alert.
+// What goes to a node with each confirmation. No heap: it is part of confirming an alert.
 S2oForNode CamAlarm::forNode(int id) const {
   const Slot& s = table_.slotOf(id);
   const Node& node = table_.nodeOf(id);
@@ -154,8 +150,7 @@ S2oForNode CamAlarm::forNode(int id) const {
   time_t t = chip_->wallTime();
   if (t >= CAM_CLOCK_VALID_AFTER) e.hubTime = (uint32_t)t;
   e.everyS = node.settings.everyS;
-  // Repeats must come more often than the alert lasts, or the alert would lapse between them: below the shortest hold
-  // of the node's sensors.
+  // Repeats must come within the shortest hold of the node's sensors, or the alert lapses between them.
   uint32_t repeat = node.settings.repeatS;
   for (int i = 0; repeat && i < CAM_MAX_SENSORS; i++) {
     if (!table_.slotOf(i + 1).used || memcmp(table_.slotOf(i + 1).mac, s.mac, 6) != 0) continue;
@@ -165,8 +160,7 @@ S2oForNode CamAlarm::forNode(int id) const {
   e.repeatS = (uint16_t)repeat;
   e.walkUntil = e.hubTime && node.walkUntil > e.hubTime ? node.walkUntil : 0;
   e.update = updateReady(id);
-  // Hardware set on the page that the node does not run yet. Only to a node that says what it runs: one from before
-  // hardware settings would not know to ask.
+  // Hardware set on the page that the node does not run yet, if it says what it runs.
   e.hardware = node.settings.hwSet && node.info.hasHardware && !(node.info.hardware == node.settings.hw);
   e.place = placingLeftS(node) > 0;
   e.find = node.findAsked;
@@ -179,8 +173,7 @@ S2oForNode CamAlarm::forNode(int id) const {
   return e;
 }
 
-// Offered while the node runs another version, unless it already tried this one and had it undone, or is saving its
-// battery: an update keeps it awake for a minute or so.
+// Offered while the node runs another version, unless it undid this one or is saving its battery.
 bool CamAlarm::updateReady(int id) const {
   const CamNodeInfo& info = table_.nodeOf(id).info;
   const CamNodeImage* f = images_.forChip(info.chip);
@@ -191,8 +184,7 @@ bool CamAlarm::updateReady(int id) const {
   return f->passed(t >= CAM_CLOCK_VALID_AFTER ? (uint32_t)t : 0) && !pilotTrouble(*f);
 }
 
-// The day alone says nothing of the pilot: one the firmware broke goes silent, and a day later every node would get it.
-// So it must still be on the hub, still run it, not have had it undone, and be heard, not silent, as the others go on.
+// A pilot the firmware broke goes silent, so the day alone proves nothing: it must still exist, run it, and be heard.
 const char* CamAlarm::pilotTrouble(const CamNodeImage& f) const {
   uint8_t mac[6];
   if (f.pilot.empty()) return nullptr;
@@ -212,8 +204,7 @@ const char* CamAlarm::pilotTrouble(const CamNodeImage& f) const {
   return silent ? "silent" : !heard ? "not-heard" : nullptr;
 }
 
-// A reading every few hours goes to battery.txt in the node's folder, and from those comes how long the battery will last.
-// Needs the clock. Anything that runs out of memory here only skips this reading.
+// A reading every few hours goes to battery.txt. Needs the clock; out of memory skips only this reading.
 void CamAlarm::noteBattery(int id, uint8_t percent) {
   time_t t = chip_->wallTime();
   Node& node = table_.nodeOf(id);
@@ -245,8 +236,7 @@ void CamAlarm::noteBattery(int id, uint8_t percent) {
   }
 }
 
-// Kept on storage only when it changes, so the silent time it sets survives a restart of the hub. A restart for a fault,
-// such as a brownout from a weak battery or a bad wire, is logged, as it shows a node failing before it goes silent.
+// Saved only when it changes. A node's restart for a fault, such as a brownout, is logged: it shows a node failing early.
 void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len, bool sealed) {
   int id = table_.findNode(mac);
   if (!id) return;
@@ -255,9 +245,8 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
   CamPacketCheck check = camCheckNodeInfo(mac, data, len, table_.keyFor(&node), info, sealed);
   if (check == CAM_PACKET_INVALID) return;
   if (check == CAM_PACKET_BAD_SIGNATURE) return refuseSignature(id);
-  // Played back later, info could tell the hub the node reports only every few hours, buying a thief that long before
-  // the node is missed. A paired node's info carries the number from the hub's last confirmation, which changes with
-  // each report; once a node has sent it, info without it, or with an old one, is a recording and ignored.
+  // Played back, info could claim a long report interval and delay the node being missed. Once a paired node has sent
+  // the hub's number, info without the current one is ignored.
   if (node.paired) {
     bool current = info.hasFresh && info.fresh && (info.fresh == node.fresh || info.fresh == node.freshBefore);
     if (info.hasFresh ? !current : node.info.sendsFresh) return;

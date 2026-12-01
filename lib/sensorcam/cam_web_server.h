@@ -1,6 +1,5 @@
-// The hub's HTTP side: the ONVIF requests on the ONVIF port, and on the web port the pages, their API, sensor reports,
-// snapshots, file and firmware uploads, and the setup network's pages. SensorCamServer owns one, waits on its sockets,
-// and gives it the hub's other parts, which the API shows and changes.
+// The hub's HTTP side: ONVIF on the ONVIF port; on the web port the pages, their API, sensor reports, snapshots,
+// uploads and the setup pages. SensorCamServer owns one and gives it the other parts.
 #pragma once
 #include <stdint.h>
 #include <functional>
@@ -55,8 +54,7 @@ class CamWeb {
   void ledTest(uint32_t now, CamLeds& l);  // while the page's Test is on, lights that LED alone
   void servicePolls(uint32_t now);         // answers each held PullMessages once there is news or its wait is over
   int sharedSockets() const;               // web connections, event pushes, the webhook and MQTT
-  // The network stack has 16 sockets, and a browser alone opens six: when an event push finds none, the oldest web
-  // connection that is not the NVR's, and not an upload, is closed for it, as an alert outranks a page. True if one was.
+  // When a push finds no socket, closes the oldest web connection that is neither the NVR's nor an upload. True if one was.
   bool makeRoomForPush(uint32_t now);
   bool updating() const { return firmwareOwner_ != nullptr; }  // a firmware upload is under way
   bool downloadingHistory() const;
@@ -67,8 +65,7 @@ class CamWeb {
   uint32_t pushRoom() const { return pushRoom_; }  // web connections closed for an event push; see makeRoomForPush
   void setOnvifPassword(const std::string& password) { onvifPassword_ = password; }  // for the PC tests
   void setDrainMs(uint32_t ms) { drainMs_ = ms; }                                    // for the PC tests
-  // A blank hub's first password, from its setup page: it guards the pages, ONVIF and the video at once, rather than
-  // after the restart that follows, which a failed Wi-Fi save would not bring.
+  // A blank hub's first password, from its setup page, applied at once rather than after a restart.
   void setPassword(const std::string& password);
   std::string routesText();  // each route as "METHOD path login|setup|logout", separated by ";", for the PC tests
 
@@ -99,8 +96,7 @@ class CamWeb {
     uint32_t pollUntil = 0;
     uint32_t pollSub = 0;
     std::string pollHost;
-    // The subscription whose last answered state this reply changed, and the state before, put back if memory runs out
-    // before the reply is ready: otherwise the NVR would never hear of that change.
+    // The subscription state this reply changed, restored if memory runs out first, so the NVR still hears of it.
     uint32_t undoSub = 0;
     int undoState = 0;
     bool undoTold = false;  // and whether it had been shown an alert, and when: see CamSub::told
@@ -142,16 +138,14 @@ class CamWeb {
   void readyLogin();
   bool knownHost(const std::string& hostHeader) const;
   static void sendBody(HttpConn& c, const char* type, const char* data, size_t len, const std::string& extraHeaders = std::string());
-  // One of the built-in pages, with its tag, or 304 when the browser has that one already, so a page opened again
-  // costs the hub a few bytes, not the whole page from flash.
+  // A built-in page with its ETag, or 304 when the browser has it.
   static void sendPage(const ApiRequest& r, const uint8_t* page, size_t len, const char* tag, const char* type);
   static void reply(HttpConn& c, int status, const char* type, std::string body, const std::string& extraHeaders = std::string());
   bool sendFile(HttpConn& c, const std::string& path, const char* type);  // false when there is no such file
   void shortOfMemory(HttpConn& c);
   void undoPull(HttpConn& c);  // see HttpConn::undoSub
   void feedFirmware(HttpConn& c, const char* data, size_t n, uint32_t now);
-  // now: the pass's own clock reading, which serviceHttp holds the drain to; a later one would make its elapsed time wrap,
-  // and the connection close at once with the refused body unread, which resets it before the answer is read.
+  // now: the pass's own clock reading; a later one would wrap the drain's elapsed time and reset the connection.
   void finishFirmware(HttpConn& c, bool ok, uint32_t now);
   void serveSnapshot(HttpConn& c);
 
@@ -270,9 +264,8 @@ class CamWeb {
   uint32_t accepted_ = 0;
   uint32_t refused_ = 0;
   uint32_t nvrLetIn_ = 0;
-  // The one-time codes (nonce and time) of the last ONVIF logins, hashed, and how often one came again. A login whose
-  // code came before is a replay, or a client that does not make a new one each time; counted only, until the NVR's
-  // own logins are known never to repeat, as refusing them would keep it out.
+  // Hashes of the last ONVIF logins' nonce and time, and how often one repeated. Counted only, until the NVR's own logins
+  // are known never to repeat, as refusing them would keep it out.
   uint64_t onvifCodes_[64] = {};
   int onvifCodeNext_ = 0;
   uint32_t onvifRepeats_ = 0;

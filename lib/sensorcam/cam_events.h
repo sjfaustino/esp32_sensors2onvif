@@ -1,5 +1,4 @@
-// The event history: one log on storage, added to and never rewritten, which the Events page, the CSV download and the
-// restart all read.
+// The event history: an append-only log on storage, read by the Events page, the CSV download and the restart.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -51,11 +50,9 @@ const char* camEventName(uint8_t kind, bool active, bool delayed);
 // Every name camEventName can give, each once, in the order of the kinds: what Home Assistant is told to expect.
 std::vector<const char*> camEventNames();
 
-// The one wording of each event's notification. who is the sensor, as "Gate (AA-BB-CC-DD-EE-01/1)", or for the hub's own
-// events the hub's name. detail and offS are those of a hub event.
+// Each event's notification text. who: "Gate (AA-BB-CC-DD-EE-01/1)", or the hub's name for its own events.
 std::string camEventMessage(uint8_t kind, const std::string& who, const std::string& detail, uint32_t offS, bool delayed);
-// The detail of a start on another firmware: "Firmware update: v0.10.3", or only "now v0.10.3" when both are too
-// long for an event's detail.
+// "Firmware update: v0.10.3", or "now v0.10.3" when that is too long for the detail.
 std::string camStartDetail(const std::string& reason, const std::string& version);
 
 // The daily check Notifications can send: one message saying the system works, whose absence says it does not.
@@ -98,8 +95,7 @@ struct CamEvent {
   time_t received = 0;
   uint32_t age = 0;      // how long ago it happened, as the sensor said
   char sensor[22] = "";  // AA-BB-CC-DD-EE-FF/255, or "hub" for the hub's own events
-  // A sensor event's sensor name, or a hub event's detail, such as why the hub started and the firmware it runs now.
-  // Sent as "name" or "detail". 40 bytes, of which a firmware before took 26, reading the rest as unused.
+  // A sensor event's name, or a hub event's detail. Older firmware read only the first 26 bytes.
   char text[40] = "";
   uint8_t kind = CAM_EVENT_REPORT;  // a CamEventKind
   bool active = false;
@@ -110,8 +106,7 @@ struct CamEvent {
   uint32_t offS = S2O_AGE_UNKNOWN;  // how long the hub was off or off the network, at most, for those events
 };
 
-// An event as the older firmware kept it, as a copy of its memory, before the history was a file of records: the layout
-// CamEvent had then, its detail 26 bytes. Kept as it was, to read such a copy; CamEvent has changed since.
+// CamEvent's old in-memory layout, which older firmware saved as is: kept to read such a history.
 struct CamLegacyEvent {
   time_t received;
   uint32_t age;
@@ -126,19 +121,16 @@ struct CamLegacyEvent {
   uint32_t offS;
 };
 
-// One event on storage: 96 bytes, little-endian, the same on every machine, with a checksum so a record cut short by a
-// power cut is found and skipped.
+// One event on storage: 96 bytes, little-endian, with a checksum so a record torn by a power cut is skipped.
 const size_t CAM_EVENT_RECORD = 96;
 void camEventEncode(const CamEvent& e, uint8_t out[CAM_EVENT_RECORD]);
 bool camEventDecode(const uint8_t in[CAM_EVENT_RECORD], CamEvent& out);  // false for a damaged record
 std::string camEventCsvLine(const CamEvent& e);                          // with its line break
-// The size at which the log becomes the older log, for storage of total bytes of which keep must stay free for other
-// files: CamEventLog::FILE_MAX, or on small storage, such as a 4 MB board's, a quarter of the rest, so both logs fit in
-// it with room for some pictures. Whole records, and never below 64 of them.
+// The size at which the log rolls over: CamEventLog::FILE_MAX, or on small storage a quarter of what keep leaves free.
+// Whole records, never under 64.
 size_t camLogFileMax(size_t total, size_t keep);
 
-// A read of the history from a time back, newest first, done a few records at a time, so the hub's loop is never held
-// for long. See CamEventLog::scanStep.
+// A newest-first read of the history, a few records a pass so the loop is never held long. See CamEventLog::scanStep.
 struct CamHistoryScan {
   time_t since = 0;
   size_t most = 0, seen = 0;
@@ -159,9 +151,8 @@ class CamEventLog {
   // Reads the newest events. Converts the history of firmware from before this log, once.
   void load();
   void add(const CamEvent& e);  // kept in memory until save()
-  // Adds what is waiting to the log. Starting a new log is put off while a download reads the old one. When storage
-  // refuses, as when it is full, the older log is given up for room and the save tried once more. False when it still
-  // refused, in which case the events stay waiting and the next save tries again.
+  // Adds what is waiting to the log; no roll-over while downloading. When storage refuses, the older log is dropped and
+  // the save retried once. False if it still fails: the events stay waiting.
   bool save(bool downloading);
   bool waiting() const { return !pending_.empty(); }
   bool saveFailed() const { return saveFailed_; }
@@ -170,19 +161,14 @@ class CamEventLog {
   const CamEvent& recent(int n) const { return ring_[(next_ - 1 - n + 2 * RECENT) % RECENT]; }  // 0 is the newest
   size_t bytesOnStorage() const { return oldBytes_ + curBytes_; }
 
-  // The whole history as CSV: after csvBegin, csvRead hands it out piece by piece, in order or repeating a piece, and
-  // gives fewer bytes than asked only at the end. Events added meanwhile are left for the next download. With a sensor,
-  // only its events; with since, only those received from then on, found by halving, and without the history of older
-  // firmware. One download at a time, as there is one place it has got to.
+  // The history as CSV: after csvBegin, csvRead gives it piece by piece (repeating a piece is fine), short only at the
+  // end. Optionally one sensor's, or since a time (by halving, without older firmware's history). One at a time.
   void csvBegin(const std::string& sensor = std::string(), time_t since = 0);
-  // Hands each event received since then to each, newest first: those waiting to be saved, then the logs on storage, a
-  // few records at a time. Stops after most of them. True when it reached an older event, so every one since then was
-  // handed out; false when the history kept ends first, most was reached or storage could not be read. Events from
-  // before the clock was set are skipped, as their time is not known.
+  // Each event since then, newest first, at most most of them, skipping undated ones. True when it reached an older event,
+  // so none was missed; false when the history ended, most was reached or storage failed.
   bool eachSince(time_t since, size_t most, const std::function<void(const CamEvent&)>& each) const;
-  // The same in steps: scanBegin, then scanStep on each pass, each reading up to records more, until it is over. A new
-  // log begun meanwhile moves the current one to the older one under the scan; it follows, and when the older log it was
-  // reading is gone it stops there, not complete.
+  // The same in steps: scanBegin, then scanStep each pass. It follows a roll-over, and stops incomplete when the log it
+  // was reading is gone.
   void scanBegin(CamHistoryScan& s, time_t since, size_t most) const;
   bool scanStep(CamHistoryScan& s, size_t records, const std::function<void(const CamEvent&)>& each) const;
   size_t csvRead(size_t offset, char* out, size_t len);

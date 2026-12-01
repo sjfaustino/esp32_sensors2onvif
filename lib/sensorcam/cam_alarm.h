@@ -1,6 +1,5 @@
-// The alarm: the sensor table, what each sensor reports and how it is doing, arming, the event history, the alerts
-// waiting for an NVR record, and the check that each alert reached the NVR. It decides; SensorCamServer owns one and
-// connects it to the network: the NVR, the web pages, the webhook and Home Assistant.
+// The alarm: sensors, their reports and health, arming, the history, alerts waiting for an NVR record, and the check that
+// each reached the NVR. It decides; SensorCamServer connects it to the network.
 #pragma once
 #include <stdint.h>
 #include <time.h>
@@ -49,23 +48,20 @@ class CamAlarm {
   void backupNetwork(bool on, const std::string& name);  // joined the backup network, or the main one again: name is that network
   void networksSwapped(const std::string& main);         // the backup became the main network, named, as the NVR is on it
   void timeRefused(int64_t stepS);                       // an NTP reading that would have moved the clock this far was refused
-  // The alerts waiting for an NVR record, such as test alerts the NVR was away for, dropped and logged as such: how many,
-  // or -1 while an alert is on, whose record would then go unchecked.
+  // Drops and logs the alerts waiting for an NVR record: how many, or -1 while an alert is on.
   int clearWaiting();
   void saveNow();  // writes any events not yet saved; before a restart
-  // A report, node info, or a sealed one of those, from ESP-NOW; anything else is left alone. From the task that calls tick().
-  // sealed: how it came, inside a sealed message: S2O_SEALED_AEAD, S2O_SEALED, or 0 as it is.
+  // A report or node info from ESP-NOW, plain or sealed; from the task that calls tick(). sealed: the form it was opened
+  // from (S2O_SEALED_AEAD, S2O_SEALED), or 0.
   void espNowReport(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi, uint8_t sealed = 0);
-  // A report over HTTP, whose reply is its confirmation: 200 once it is on storage, 404 for no such sensor, 507 when it
-  // could not be saved.
+  // A report over HTTP: 200 once saved, 404 for no such sensor, 507 when it could not be saved.
   int webReport(const uint8_t mac[6], uint8_t input, const S2oReport& r);
 
   // ---- arming: cam_alarm_arming.cpp ----
   bool armed() const { return armMode_ != CAM_DISARMED; }
   CamArmMode armMode() const { return armMode_; }
   int64_t disarmedUntil() const { return disarmedUntil_; }  // see camTimedDisarmOver; 0 for a disarm without an end
-  // Arms away or home, or disarms for minutes (0 until armed again), saved first; from says where, for the history.
-  // False when it could not be saved.
+  // Arms away or home, or disarms for minutes (0 until armed); from is for the history. False when it could not be saved.
   bool setArmMode(CamArmMode mode, const std::string& from, uint32_t minutes = 0);
   // An alert from sensor id that takes the whole path, whatever the arm mode, and is logged as a test. False for no such sensor.
   bool testAlert(int id);
@@ -75,8 +71,7 @@ class CamAlarm {
   // ---- the sensors, as CamSensorTable holds them. A sensor's id runs from 1, as 0 means none. ----
   void rescan();                   // reads the table again from the folders on storage, and lets go of sensors gone
   bool updateReady(int id) const;  // a firmware update waits for this sensor's node
-  // Why a firmware tried on a pilot node is held from the others, whatever its day says: "gone", "undone", "not-running",
-  // "silent" or "not-heard" (since the hub started); nullptr when nothing holds it.
+  // Why a pilot's firmware is held from the others: "gone", "undone", "not-running", "silent" or "not-heard"; or nullptr.
   const char* pilotTrouble(const CamNodeImage& f) const;
   void refuseSignature(int id);              // a message from this sensor's node had the wrong signature
   void noteSignalHour(int id, int8_t rssi);  // a report's signal, for the node's hour in signal.txt
@@ -86,8 +81,7 @@ class CamAlarm {
   bool setPlacing(const uint8_t mac[6], bool on);
   // Asks the node to blink at its next report, so someone can find it, or no longer. False likewise.
   bool setFinding(const uint8_t mac[6], bool on);
-  // Asks the node to send a test alert itself at its next report, or no longer: the whole way, from where it is mounted.
-  // False for a node without a folder.
+  // Asks the node to send a test alert at its next report, or no longer. False for a node without a folder.
   bool setNodeTest(const uint8_t mac[6], bool on);
   void setConfirmUnsavedMs(uint32_t ms) { confirmUnsavedMs_ = ms; }  // for the PC tests
   int placingLeftS(const CamSensorTable::Node& node) const;          // seconds of placing left, 0 when not
@@ -107,8 +101,7 @@ class CamAlarm {
   int delayedCount() const { return delayed_.count(); }  // past events waiting their turn
   // Records still owed to the NVR: past events waiting their turn, and alerts it missed, to replay once it listens.
   int waitingCount() const { return delayed_.count() + delivery_.missed().count(); }
-  // An alert is on, live or a past event playing: a planned restart now would cut its NVR record short. Past events
-  // still waiting do not count, as waiting.bin keeps them through a restart.
+  // An alert is on, which a planned restart would cut short. Waiting past events survive a restart in waiting.bin.
   bool busy() const { return sensors_.anyActive(); }
 
 #ifdef CAM_TEST_HOOKS  // only in the PC builds, for the tests
@@ -126,9 +119,8 @@ class CamAlarm {
   void logEvent(int id, const S2oReport& report, bool delayed, CamEventKind kind = CAM_EVENT_REPORT);
   void addEvent(const char* sensor, const char* text, const S2oReport& report, bool delayed, CamEventKind kind, uint32_t offS = S2O_AGE_UNKNOWN,
                 time_t received = 0);  // 0: now
-  // The hub's own events from before the clock is set, as in its first seconds after a start: kept back, and logged
-  // with their times once it is, rather than with none for good. Only the hub's: a sensor's must be on storage before
-  // its report is confirmed. Sent at once all the same.
+  // The hub's own events from before the clock is set, logged back-dated once it is (and sent at once). Not sensors':
+  // theirs must be saved before their report is confirmed.
   struct EarlyEvent {
     std::string detail;
     bool flag;
@@ -221,8 +213,7 @@ class CamAlarm {
   int busyAlerts_ = CAM_BUSY_ALERTS;  // a test may change these two
   uint32_t overdueMs_ = 0;
 
-  // Disarmed, alerts are logged but not sent to the NVR or the webhook, as in quiet hours. Armed home, interior sensors
-  // are logged but not sent to the NVR. Kept across restarts.
+  // See CamConfig::armMode.
   CamArmMode armMode_;
   int64_t disarmedUntil_;
   bool healthAlarm_;

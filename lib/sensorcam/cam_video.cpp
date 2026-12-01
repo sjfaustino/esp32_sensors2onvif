@@ -63,8 +63,7 @@ void CamVideo::viewers(CamJson& j) const {
     if (c.fd >= 0 && c.playing) j.str(netAddressText(c.peer));
 }
 
-// Sends what the connection can take: the rest of the packet under way, then any RTSP reply, then the frame's next
-// packets. A reply never goes between the parts of a packet, which would break the stream's framing.
+// Sends the rest of the packet under way, then any RTSP reply, then the next packets: a reply never splits a packet.
 void CamVideo::flush(RtspConn& c, uint32_t now) {
   for (;;) {
     bool inPacket = c.packetPos < c.packetLen;
@@ -104,8 +103,7 @@ void CamVideo::request(RtspConn& c, const std::string& text, uint32_t now) {
   CamRtspRequest q = camParseRtsp(text);
   const std::string& method = q.method;
   const std::string& cseq = q.cseq;
-  // Each connection is its own session, so the ID, the same for all, only fills the header clients expect; it is not
-  // checked, and grants nothing: the login is the connection's.
+  // One session per connection: the ID only fills the header clients expect, and grants nothing.
   static const char SESSION[] = "53454E53";
   std::string head = "RTSP/1.0 200 OK\r\nCSeq: " + cseq + "\r\nServer: SensorCam\r\n";
   events_.subs().heard(c.peer, now);
@@ -183,8 +181,7 @@ void CamVideo::serviceConn(RtspConn& c, bool readable, bool writable, uint32_t n
           c.in.erase(0, 4 + size);
           continue;
         }
-        // A client sending requests without reading the replies would pile them up in memory, and needs no login for
-        // that. The rest waits until it reads; should it go on sending, the requests grow past MAX_HEADERS and it is closed.
+        // A client not reading replies would pile them up: the rest waits, and past MAX_HEADERS it is closed.
         if (c.out.size() - c.outPos > MAX_UNREAD_REPLIES) break;
         size_t end = c.in.find("\r\n\r\n");
         if (end == std::string::npos) break;
@@ -204,12 +201,10 @@ void CamVideo::serviceConn(RtspConn& c, bool readable, bool writable, uint32_t n
     }
   }
   if (c.fd >= 0 && (writable || !c.out.empty())) flush(c, now);  // a new reply is tried at once
-  // A playing connection stalls only while something waits to go to it: so an NVR that lost power, whose connection
-  // goes silent rather than closing, is found, and not one that had nothing, as while the hub skips frames short of
-  // network buffers, which would count against the NVR (CamOnvifEvents::nvrListening).
+  // A playing connection stalls only while something waits to go to it, so an NVR that lost power is found, but not one
+  // the hub had nothing to send (CamOnvifEvents::nvrListening).
   if (c.fd >= 0 && c.playing && c.packetPos >= c.packetLen && c.outPos >= c.out.size() && !c.video.frame) c.activityAt = now;
-  // Not playing, a connection's time runs from its opening, not from what it last sent: anyone could otherwise keep
-  // both by sending a request now and then without the password, and keep the NVR's video out.
+  // Not playing, its time runs from its opening, so requests without the password cannot hold a slot from the NVR.
   if (c.fd >= 0 && (c.playing ? now - c.activityAt > stallMs_ : now - c.openedAt > CAM_RTSP_IDLE_MS)) closeConn(c);
 }
 
@@ -218,8 +213,7 @@ void CamVideo::tick(uint32_t now) {
   nextFrameAt_ = now + 1000 / CAM_FPS;
   uint32_t seq = liveSeq_;
   show(now);
-  // A moving picture's next frame, unless it was chosen just now and starts at its first. Its frames are keyframes, at
-  // the same rate as a still picture's, so the NVR gets what it always has, only changing.
+  // A moving picture's next frame, unless it was chosen just now and starts at its first.
   if (seq == liveSeq_ && frame_ && isLoaded(frame_) && frameCount_ > 1) {
     frameAt_ = (frameAt_ + 1) % frameCount_;
     frame_ = &frames_[frameAt_];
@@ -304,8 +298,7 @@ const CamFrame& CamVideo::show(uint32_t now) {
   return *frame_;
 }
 
-// Streams partway through the loaded picture drop the rest of that frame; each frame stands alone, so the next one plays
-// as normal. A download of it stops, and the page asks again.
+// Streams drop the rest of the current frame; the next plays as normal. A download stops, and the page asks again.
 void CamVideo::releasePicture() {
   pictureGen_++;
   for (RtspConn& c : rtsp_)

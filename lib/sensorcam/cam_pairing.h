@@ -1,14 +1,5 @@
-// Pairing sensor nodes over ESP-NOW, with public keys, so a node gets a key of its own without any secret crossing the
-// air. The messages are described in docs/protocol.md, under "Pairing a node".
-//
-//   hello  (node to hub, 34 bytes):  4, the number of inputs (1-16), the node's X25519 public key (32)
-//   answer (hub to node, 43 bytes):  5, the state (0 waiting for approval, 1 paired), the hub's Wi-Fi channel, the hub's
-//                                    public key (32), then a signature: when paired, the first 8 bytes of HMAC-SHA1
-//                                    keyed with the node's key over the node's MAC address and the 35 bytes before it;
-//                                    while waiting, 8 zero bytes
-//
-// The node's key is HMAC-SHA1, keyed with the X25519 secret the two share, over "sensors2onvif node key", the hub's
-// public key and the node's public key: 20 bytes, used as the ESP-NOW key is for that node's reports and confirmations.
+// Pairing sensor nodes over ESP-NOW with X25519, so a node gets its own key without a secret crossing the air. The
+// messages and the key are in s2o_messages.h and docs/protocol.md ("Pairing a node").
 #pragma once
 #include "cam_hex.h"
 #include <stdint.h>

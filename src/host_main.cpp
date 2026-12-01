@@ -36,8 +36,7 @@ static std::string lastMode;    // what the last ESP-NOW message went in, as the
 
 // As on the board when memory is short and broken up: a request for a block larger than this fails, as the board's does.
 static std::atomic<size_t> largestBlock{0};  // 0 for no limit
-// As on a board with no memory left at all: every request the hub makes fails. Only the hub's own calls, so this
-// program can still read the test's commands.
+// As on a board with no memory left: every allocation the hub makes fails, but this program still reads its commands.
 static std::atomic<bool> memoryGone{false};
 static thread_local bool inHub = false;
 struct HubCall {
@@ -67,9 +66,7 @@ static void radio(SensorCamServer* hub, uint8_t last, uint32_t counter, uint8_t 
   hub->espNowPacket(mac, p, len + 8, rssi);
 }
 
-// The test's controls, which only this build has: one command per line on standard input, each answered with
-// "done COMMAND" on standard output once it has taken effect, or "unknown COMMAND". A command with an answer gives it
-// after a colon: "done COMMAND: ANSWER".
+// The test's controls: one command a line on stdin, answered "done COMMAND[: ANSWER]" once in effect, or "unknown COMMAND".
 static bool control(SensorCamServer& hub, const std::string& command, std::string& reply) {
   static uint32_t counter = 77;
   if (command == "setup-on" || command == "setup-off") {  // stands in for the board opening and closing its setup network
@@ -86,8 +83,7 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
     onBackupNet = command == "network-backup";
     hub.backupNetwork(onBackupNet, onBackupNet ? "test-backup" : "test-net");
   } else if (command == "joined" || command.compare(0, 7, "joined ") == 0) {
-    // "joined NETWORK IP MASK [FIXED-FOR]": the network the hub is on, its address there, and the network its fixed
-    // address is saved for; "joined" alone, the loopback network again, where the tests' NVR is.
+    // "joined NETWORK IP MASK [FIXED-FOR]"; "joined" alone goes back to loopback, where the tests' NVR is.
     std::istringstream in(command.substr(command.size() > 7 ? 7 : command.size()));
     std::string net, ip, mask, fixedFor;
     in >> net >> ip >> mask >> fixedFor;
@@ -201,8 +197,7 @@ static void readCommands() {
   }
 }
 
-// S2O_MILLIS_START sets where the millisecond count starts, as 4294667296 for five minutes before it wraps: the board's
-// wraps after 49.7 days, which no test runs for, so the end-to-end test runs across it instead.
+// S2O_MILLIS_START sets where the millisecond count starts, such as 4294667296, so a test runs across its wrap.
 static uint32_t nowMs() {
   using namespace std::chrono;
   static const uint64_t began = (uint64_t)duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
@@ -429,8 +424,7 @@ int main(int argc, char** argv) {
       (void)fflush(stdout);
     }
 #ifdef HOST_COVERAGE
-    // The test stops this program by killing it, which writes no coverage, so the counts are written every second
-    // instead, and started again from zero, so each write adds only what ran since (tools/coverage.py).
+    // Killed by the test, so coverage is written every second and reset, each write adding what ran since.
     static uint32_t lastDump = nowMs();
     if (nowMs() - lastDump >= 1000) {
       lastDump = nowMs();

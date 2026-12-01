@@ -1,19 +1,12 @@
-// The signature on a firmware update, for the hub and for the sensor nodes. The hub keeps a firmware sent to it over the
-// network only when it is signed with the project's key, so its password alone cannot put other firmware on it; and a
-// node checks the signature on its own update before it runs it, so neither can a hub that is not the project's. A
-// cable to the board still can.
+// The signature on a firmware update. The hub takes a network update only when signed with the project's key, so its
+// password alone cannot install other firmware; a node checks its own update likewise. A cable still can.
 //
-// A signed file is the firmware image as built, then a trailer of S2O_FW_TRAILER bytes:
-//   the Ed25519 signature (64), then the 8 bytes "S2OSIG1\n".
-// The signature is over a context of 16 bytes, followed by the SHA-512 of the image (64), so the image can be hashed as it
-// arrives and checked once its last byte is in: S2O_FW_SIG_CONTEXT for the hub's own firmware and S2O_FW_NODE_CONTEXT for
-// a node's, so neither passes for the other. tools/sign_firmware.py makes it, with --node for a node's.
-// A hub or node from before signing takes such a file too: the trailer is written after the image, where nothing reads it.
+// A signed file is the image, then a trailer of S2O_FW_TRAILER bytes: the Ed25519 signature (64), then "S2OSIG1\n". It
+// signs a 16-byte context (S2O_FW_SIG_CONTEXT for the hub, S2O_FW_NODE_CONTEXT for a node, so neither passes for the
+// other) and the image's SHA-512, hashed as it arrives. tools/sign_firmware.py makes it (--node for a node's).
 //
-// The signed part ends with the release's number, so a hub refuses a firmware older than its own, which may have faults
-// since fixed, and a node likewise one older than its own: S2O_FW_RELEASE_LEN bytes, the number as 4 bytes, least significant first, then the 8 bytes
-// "S2OREL1\n". It is signed with the image, and a hub that does not look for it writes it after the image with the rest. The number is major *
-// 1000000 + minor * 1000 + patch of the release tag the build comes from (tools/version.py).
+// The signed part ends with the release number, so an older firmware is refused: S2O_FW_RELEASE_LEN bytes, the number
+// (u32 little-endian, major * 1000000 + minor * 1000 + patch, tools/version.py), then "S2OREL1\n".
 #pragma once
 
 #include <stddef.h>
@@ -38,11 +31,9 @@ class S2oFirmwareSig {
   bool begin(size_t total);
   // Takes the next n bytes and returns how many of them, from the start, belong to the image; the rest are the trailer's.
   size_t take(const uint8_t* data, size_t n);
-  // Whether the whole file has been taken, its trailer is well formed, and the signature is good for this 32-byte key,
-  // as the hub's firmware or, with S2O_FW_NODE_CONTEXT, a node's.
+  // Whether the whole file is in, its trailer well formed, and the signature good for this key and context.
   bool good(const uint8_t publicKey[32], const char* context = S2O_FW_SIG_CONTEXT);
-  // The release number at the end of the signed part, once all of it is taken; -1 when it has none. Trust it only once
-  // good() has said the signature is right.
+  // The release number, -1 for none. Trust it only after good().
   int64_t release() const;
 
  private:

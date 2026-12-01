@@ -6,11 +6,9 @@
 #include "cam_json.h"
 #include "cam_soap.h"
 
-// Every setting the hub keeps in flash and a backup holds, in one table: its place, its kind, and what a good value is.
-// kind is s for text, u a 16-bit number, i a number, b true or false. A number is good within min and max; a text when
-// check says so. The pages' checks of what they save, the backup's checks of what it restores, and the list of what a
-// backup holds all come from here; tools/check_settings.py checks that hub_settings.cpp loads and saves each one.
-// How a setting is kept. The letters are what the table was written with before.
+// Every setting kept in flash and in a backup, in one table: key, kind and valid range (a number within min and max, a
+// text when check passes). The pages' and the backup's checks come from here; tools/check_settings.py checks that
+// hub_settings.cpp loads and saves each one.
 enum CamSettingKind : char { CAM_KIND_TEXT = 's', CAM_KIND_PORT = 'u', CAM_KIND_INT = 'i', CAM_KIND_FLAG = 'b' };
 struct CamSetting {
   const char* space;
@@ -22,7 +20,7 @@ struct CamSetting {
 extern const CamSetting CAM_SETTINGS[];
 extern const size_t CAM_SETTING_COUNT;
 const CamSetting* camSetting(const std::string& key);  // key is "space.key", such as "net.web"; nullptr for none
-// Whether a value, as text, is good for that setting, as the page and a backup give it. False for an unknown key.
+// Whether a value, as text, is good for that setting. False for an unknown key.
 bool camSettingValid(const std::string& key, const std::string& value);
 // The same for a number, read into out when it is good.
 bool camSettingNumber(const std::string& key, const std::string& value, long long& out);
@@ -37,10 +35,8 @@ struct CamSettingList {
 inline CamSettingList camSettings() { return {}; }
 
 const uint32_t CAM_MAX_DISARM_MINUTES = 7 * 1440;
-// A disarm with an end, read back after a restart: until is when it ends in seconds since 1970, or 1 when the clock was
-// not set when it began. Over once that time has passed; and when how long is left cannot be known, because it began
-// without a clock or the clock has not been set within startWaitMs of the start, it is over at once, as a false alert
-// is better than a missed one.
+// A timed disarm after a restart: until is its end (UTC seconds), 1 when it began without a clock. Over once passed, or at
+// once when the time left cannot be known (no clock then, or none within startWaitMs of the start).
 bool camTimedDisarmOver(int64_t until, time_t wallNow, uint32_t msSinceStart, uint32_t startWaitMs);
 std::string camMinutesText(uint32_t minutes);  // "30 min", "2 h", "1 day"
 
@@ -57,8 +53,7 @@ struct CamSettings {
   std::string password;     // empty keeps the current password while protection stays on
   bool hostsGiven = false;  // otherwise the other names are kept
   std::string hosts;        // other names the web port answers to, comma-separated
-  // A port or the name changed, which every service listens on or announces, so the hub restarts. A new password or
-  // other names apply at once.
+  // A port or the name changed, so the hub restarts; a new password or other names apply at once.
   bool restart = false;
 };
 
@@ -70,9 +65,7 @@ struct CamTime {
   long long epoch = 0;    // manual mode: the time to set, or 0 to leave the clock alone
 };
 
-// The status LEDs' pins, -1 for none, as the page sets them: a hub has none until someone wires them and says where.
-// lowOn for LEDs wired from 3.3 V to the pin, lit when it is low. rgb for one RGB LED (a WS2812, as on many ESP32-S3
-// boards), which shows the same in colour. See cam_status_leds.h.
+// The status LEDs' pins, -1 for none. lowOn: lit when the pin is low. rgb: one WS2812 RGB LED. See cam_status_leds.h.
 struct CamLedPins {
   int green = -1, red = -1, rgb = -1;
   bool lowOn = false;
@@ -84,8 +77,7 @@ struct CamSchedule {
   int minute = 0;  // minutes after midnight, local time
 };
 
-// How each message is sent: JSON for Home Assistant and Node-RED, plain text, or as an ntfy or Gotify server takes it,
-// with a title and a priority for the phone.
+// JSON (Home Assistant, Node-RED), plain text, or ntfy / Gotify with a title and priority.
 enum CamHookFormat : int { CAM_HOOK_JSON = 0, CAM_HOOK_TEXT = 1, CAM_HOOK_NTFY = 2, CAM_HOOK_GOTIFY = 3 };
 
 // Messages to a web address of the user's choosing, such as Home Assistant, Node-RED, ntfy or Gotify.
@@ -118,21 +110,19 @@ struct CamHealth {
   uint32_t espNowDropped = 0;      // arrived while the hub was busy, as their senders resend, or too long for it to read
   int wifiRssi = 0;                // dBm; 0 when not connected
   uint64_t uptimeS = 0;
-  // The least free memory since the last daily check, or the start: when, by the hub's clock (0 when not set), and how
-  // many web and video connections were open then, for what was going on. lowFree 0 when this build does not keep it.
+  // The least free memory since the last daily check or the start, when (0 without a clock), and the web and video
+  // connections open then. 0 when this build does not keep it.
   uint32_t lowFree = 0;
   int64_t lowAt = 0;
   uint16_t lowWeb = 0, lowVideo = 0;
-  // The least the main loop's stack has had free since the start, in bytes; 0 when this build does not know. The PC
-  // build's stack is far larger than the board's, so only the board can tell how close a request comes to overflowing it.
+  // The least free main-loop stack since the start; 0 when unknown (the PC build's stack says nothing of the board's).
   uint32_t stackLeast = 0;
 };
 
 enum CamArmMode : uint8_t { CAM_DISARMED, CAM_ARMED_AWAY, CAM_ARMED_HOME };
 const char* camArmModeName(CamArmMode mode);  // "disarmed", "away" or "home", as the API gives it
 
-// How often memory ran out and only that piece of work was dropped, never the hub. One count, which the server owns and
-// every part adds to, for the pages and Home Assistant.
+// How often memory ran out and only that piece of work was dropped. One count the server owns and every part adds to.
 class CamMemoryFailures {
  public:
   void note() { count_++; }
@@ -147,16 +137,14 @@ struct CamAddress {
   std::string ip, mask, gateway, dns;  // already validated; dns may be empty, meaning the gateway
 };
 
-// Where the hub is on the network it joined: its IPv4 address and mask, in inet_addr's byte order, the network's name,
-// and the network its fixed address is saved for, empty for none.
+// The joined network: IPv4 address and mask (inet_addr order), its name, and the network a fixed address is saved for.
 struct CamJoined {
   uint32_t ip = 0, mask = 0;
   std::string network, fixedFor;
 };
 
-// What the board does for the hub, in three parts: the chip, its radio and network, and where settings are kept. Each
-// method's default is what a board without it does, so the feature it serves is refused or left out: a PC build or a
-// test overrides only what it uses, and a part left out of CamConfig is one with every default.
+// What the board does for the hub, in three parts. Each default is a board without the feature, so a PC build or a test
+// overrides only what it uses, and a part left out of CamConfig has every default.
 
 // The chip: memory, storage, firmware updates, the crash report, restarts, the clock and Device Info.
 class CamChip {
@@ -179,8 +167,7 @@ class CamChip {
   virtual bool tellsHealth() { return false; }                           // health() has figures, for Home Assistant's diagnostic sensors
   virtual void health(CamHealth& h) {}
   virtual void healthDayStart() {}  // the daily check has told the day's low: a new day's starts
-  // The least free memory since the last call, for the week of health: what the heap itself kept, at every allocation,
-  // so a fall that lasts a moment, as a web request's does, is seen too. 0 where the board does not keep it.
+  // The heap's own low-water mark since the last call, so brief falls show too; 0 where the board does not keep it.
   virtual uint32_t takeMemoryLow() { return 0; }
   virtual time_t wallTime() { return time(nullptr); }  // seconds since 1970 UTC; before the clock is set, a small number
   virtual int localMinute() { return -1; }             // minutes after local midnight, or -1 when the clock is not set; for quiet hours
@@ -205,18 +192,15 @@ class CamRadio {
   virtual bool onBackupNetwork(std::string& name, uint32_t& forS) { return false; }
   virtual bool joined(CamJoined& j) { return false; }  // false off the network
   virtual bool hasEspNow() { return false; }
-  // Sends an ESP-NOW message, a confirmation, to a sensor node. Called from the task that calls poll().
+  // To a sensor node, from the task that calls poll().
   virtual void espNowSend(const uint8_t mac[6], const uint8_t* data, int len) {}
-  // The same, in the usual mode even to a node answered in Long Range, for a node that may not hear that: one back on
-  // firmware from before Long Range, as when its update was undone.
+  // The same, in the usual mode even to a node answered in Long Range, which it may no longer hear.
   virtual void espNowSendUsual(const uint8_t mac[6], const uint8_t* data, int len) { espNowSend(mac, data, len); }
-  // Lets the radio hear and send ESP-NOW's Long Range mode beside the usual ones, for nodes set to use it. The first call
-  // drops the Wi-Fi for a moment, as the radio changes modes; later ones do nothing.
+  // Adds ESP-NOW Long Range beside the usual modes. The first call drops Wi-Fi for a moment; later ones do nothing.
   virtual void allowLongRange() {}
-  // From now on, everything to this node goes in Long Range, as it says it now sends; or no longer.
+  // Whether everything to this node goes in Long Range, as it says it sends.
   virtual void espNowLongRange(const uint8_t mac[6], bool on) {}
-  // The Long Range radio test, /api/radio-test: start it, or say how it is going or went, as members of j. False when it
-  // cannot start: running already, or the hub is off its Wi-Fi network.
+  // The Long Range radio test, /api/radio-test. Start false when running already or off the network.
   virtual bool hasRadioTest() { return false; }
   virtual bool radioTest(bool start, CamJson& j) { return false; }
 };
@@ -240,21 +224,19 @@ class CamStore {
   virtual bool mqttSave(const CamMqtt& m) { return false; }
   virtual bool nvrSave(const std::string& ip) { return false; }
   virtual bool ledsSave(const CamLedPins& p) { return false; }
-  // The first number the next start may give a sealed message, kept in flash and never in a backup. Each number seals
-  // one message for good: used twice with a node's key, the two could be compared. So the hub reserves numbers a block
-  // at a time, ahead of using them, and a start, even after a power cut, begins after the last block reserved.
+  // The first sealed-message number the next start may use, in flash, never in a backup. Numbers must never repeat, so
+  // they are reserved a block ahead and a start, even after a power cut, begins after the last block.
   virtual bool sealReserve(uint32_t next) { return false; }
 };
 
-// The hub's settings at the start, which do not change while it runs. A setting the pages change later is held by the
-// part it concerns from then on: the health alarm and the re-arm time by CamAlarm, the NVR address by CamOnvifEvents, the
-// webhook by CamWebhookSender, MQTT by CamMqttClient, the restart schedule and the LED pins by CamWeb.
+// The settings at the start. One the pages change later is held by the part it concerns: health alarm and re-arm time by
+// CamAlarm, NVR address by CamOnvifEvents, webhook by CamWebhookSender, MQTT by CamMqttClient, schedule and LEDs by CamWeb.
 struct CamConfig {
   CamChip* chip = nullptr;  // the board's parts, which outlive the server; any may be left out
   CamRadio* radio = nullptr;
   CamStore* store = nullptr;
   std::string fsRoot = "/littlefs";
-  std::string webPassword;                       // when set, the file manager requires Basic auth as "admin"
+  std::string webPassword;                       // when set, the web port requires Digest login as "admin"
   std::string hostName;                          // the name shown in the web menu, such as esp-alarmhub.local
   std::string setupName = "esp-alarmhub-setup";  // its setup network's name, for the hub's label
   std::string setupAddress = "192.168.4.1";      // where visitors to the setup network are sent
@@ -268,12 +250,10 @@ struct CamConfig {
   std::string espNowKey;   // signs the ESP-NOW messages of nodes not paired
   std::string pairingKey;  // the hub's X25519 private key, as 64 hex digits; empty turns pairing off
   CamWebhook webhook;
-  // SHA-1 of the setup network's password, which is built into the firmware, so the Overview can tell a web password
-  // that is still that one. Empty when there is none.
+  // SHA-1 of the built-in setup network password, so the Overview can flag a web password still equal to it.
   std::string setupPasswordHash;
   CamMqtt mqtt;
-  // Disarmed, alerts are logged but not sent to the NVR or the webhook, as in quiet hours. Kept across restarts.
-  // Armed home, interior sensors are logged but not sent to the NVR.
+  // Disarmed, alerts are logged only; armed home, interior sensors are. Kept across restarts.
   CamArmMode armMode = CAM_ARMED_AWAY;
   int64_t disarmedUntil = 0;     // see camTimedDisarmOver; 0 for a disarm without an end
   uint32_t rearmMinutes = 0;     // how long a disarm from Home Assistant lasts; 0 until armed again
@@ -290,8 +270,7 @@ struct CamConfig {
   uint16_t discoveryPort = 3702;
   bool loopbackOnly = false;  // PC test build: nothing leaves this machine
   uint32_t holdMs = 10000;
-  // The picture buffer, reserved at the start: CAM_MAX_PICTURE where PSRAM can hold it, for moving pictures, else
-  // CAM_MAX_FRAME, one still frame (cam_storage.h).
+  // The picture buffer, reserved at the start: CAM_MAX_PICTURE with PSRAM, else CAM_MAX_FRAME (cam_storage.h).
   size_t pictureMax = 32 * 1024;
   uint32_t silentMs = 3UL * 3600UL * 1000UL;  // a known sensor quiet for this long is reported as silent
   std::string sensorToken;                    // when set, /sensor requires token=<value>
@@ -302,8 +281,7 @@ struct CamConfig {
   bool firmwareChanged = false;    // it ran another firmware, or none that said, before this start
   std::string firmwareBefore;      // that firmware's version; empty when not known
   std::string snapshotSecret;      // random and kept on the hub; keys the snapshot address's token
-  // The storage would not mount and was not blank, so it was left as it is rather than erased: it holds the nodes' keys,
-  // the sensors and the history. The hub then knows no sensors, so the pages say it is not protecting.
+  // The storage would not mount and was not blank, so it was left unerased (it holds the keys, sensors and history).
   bool storageFailed = false;
   uint32_t sealStart = 0;     // the first number of the hub's sealed messages: where the last start's left off, see sealReserve
   bool sealStartKept = true;  // false when the start could not save the block it reserved: nothing is sealed until one is

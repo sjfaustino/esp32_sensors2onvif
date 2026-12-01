@@ -2,12 +2,10 @@
 //   node.txt in the node's folder: its settings from the pages (late, silent, every, repeat, hw; CamNodeSettings), and
 //     what the node last said about itself, each key after "said." (CamNodeInfo)
 //   sensor.txt in the sensor's folder: "name=" its name, and its settings (hold, quiet, zone, camera; CamSensorSettings)
-// Kept apart: pairing.txt, the node's key, which the pages never show; battery.txt, a log that only grows; and each
-// sensor's text.json, the words of its pictures, which the page writes as a whole.
+// Kept apart: pairing.txt (the key, never shown), battery.txt (a growing log), and text.json (written whole by the page).
 //
-// Before, these were settings.txt and about.txt in the node's folder, and name.txt and settings.txt in each sensor's.
-// Reading a folder that still has them, as after a restore of an older backup, takes them in, writes the one file, and
-// removes them.
+// The older settings.txt and about.txt (node) and name.txt and settings.txt (sensor), as from an old backup, are merged
+// into the one file when read, then removed.
 #pragma once
 #include <string>
 #include "cam_sensors.h"

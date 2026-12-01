@@ -79,12 +79,10 @@ void CamWeb::healthLook(uint32_t now) {
 }
 
 void CamWeb::watch(fd_set& rd, fd_set& wr, int& maxFd) {
-  // While every web connection is busy, or memory is short, new ones are left waiting in the network stack's queue rather
-  // than accepted and closed, so a sensor's report waits a moment instead of being lost. Each is taken once room frees.
-  // During a firmware update nothing new is taken: the update needs the memory, and the hub restarts after it anyway.
+  // When full or short of memory, new connections wait in the network stack's queue, so a sensor's report waits rather
+  // than being lost. During a firmware update nothing new is taken.
   bool room = sharedSockets() < MAX_HTTP && hasHeadroom() && !updating();
-  // But the NVR is always let in, on its ONVIF port: kept out, its subscription would lapse and alerts stop reaching it.
-  // So while full, a new ONVIF connection is taken, and acceptHttp keeps it only if it is the NVR's.
+  // The NVR is always let in on its ONVIF port, or its subscription would lapse: acceptHttp keeps it only if it is the NVR's.
   bool forNvr = !room && !events_.nvrIp().empty() && hasHeadroom() && !updating();
   if (onvifListen_ >= 0 && (room || forNvr)) netWatch(onvifListen_, rd, maxFd);
   if (webListen_ >= 0 && room) netWatch(webListen_, rd, maxFd);
@@ -207,8 +205,7 @@ void CamWeb::sendBody(HttpConn& c, const char* type, const char* data, size_t le
   c.out = httpHead(200, type, len, extraHeaders);
 }
 
-// The body is kept apart from the headers rather than copied after them, so a large reply never needs a second block
-// of its size.
+// The body is kept apart from the headers, so a large reply never needs a second block of its size.
 void CamWeb::reply(HttpConn& c, int status, const char* type, std::string body, const std::string& extraHeaders) {
   c.body = std::move(body);
   c.staticBody = c.body.data();
@@ -226,8 +223,7 @@ void CamWeb::undoPull(HttpConn& c) {
   c.undoSub = 0;
 }
 
-// Memory ran out while answering. Only this request fails: what it was building is let go, and it is told to try
-// again. A hub that stopped here would miss alerts while it restarted, and a new firmware would be undone.
+// Memory ran out while answering: only this request fails, told to try again, rather than the hub.
 void CamWeb::shortOfMemory(HttpConn& c) {
   static const char REPLY[] =
       "HTTP/1.1 507 Insufficient Storage\r\nContent-Type: application/json\r\nContent-Length: 50\r\nConnection: close\r\n\r\n"
@@ -274,8 +270,8 @@ static uint32_t subIdFromPath(const std::string& path) {
   return slash != std::string::npos && camNumber(path.c_str() + slash + 1, path.c_str() + path.size(), id) ? id : 0;
 }
 
-// A subscription is pulled from and ended only by the address that made it. Its number is easy to guess, and another
-// device pulling the NVR's would take the change the NVR was waiting for, which the NVR would then never record.
+// Only the address that made a subscription may pull from or end it: its number is guessable, and another device pulling
+// the NVR's would take the change the NVR was waiting for.
 static CamSub* ownSub(SubTable& subs, const std::string& path, uint32_t peer) {
   CamSub* sub = subs.find(subIdFromPath(path));
   return sub && sub->peer == peer ? sub : nullptr;
@@ -320,8 +316,7 @@ std::string CamWeb::handleOnvif(HttpConn& c, const std::string& headers, const s
   if (action == "Subscribe") {
     std::string consumer = soapConsumerAddress(body);
     HttpUrl url;
-    // The webhook's rule: http:// to an IPv4 host, and nothing, such as a line break read from &#10;, that could add a
-    // line to the request the hub then sends there.
+    // As for the webhook: http:// to an IPv4 host, with nothing (such as &#10;) that could add a line to the request.
     if (consumer.empty() || !validHookUrl(consumer) || !parseHttpUrl(consumer, url)) {
       status = 400;
       return soapFault("Subscribe needs an http consumer address with an IPv4 host");
@@ -408,8 +403,7 @@ void CamWeb::servicePolls(uint32_t now) {
     bool changed = sub && sub->lastPull != state;
     if (sub && !changed && (int32_t)(now - c.pollUntil) < 0) continue;
     bool initial = sub && sub->lastPull < 0;
-    // The state counts as told only once the reply is ready. Without the memory for it, the request waits for the next
-    // pass, still owed this change.
+    // Counted as told only once the reply is ready; without memory, the request waits for the next pass.
     try {
       SoapContext ctx;
       ctx.host = c.pollHost;
@@ -456,8 +450,7 @@ void CamWeb::noteOnvifCode(const std::string& body) {
   onvifCodeNext_ = (onvifCodeNext_ + 1) % 64;
 }
 
-// Checks the login, Digest only, and keeps count of wrong ones: Basic would send the password itself across the network.
-// Once a request: see HttpConn::login.
+// Checks the Digest login once a request (HttpConn::login), and counts wrong ones.
 bool CamWeb::authorized(HttpConn& c, const std::string& headers) {
   if (webPassword_.empty()) return true;
   if (c.login >= 0) return c.login == 1;
@@ -469,17 +462,15 @@ bool CamWeb::authorized(HttpConn& c, const std::string& headers) {
   size_t sp1 = headers.find(' '), sp2 = sp1 == std::string::npos ? sp1 : headers.find_first_of(" \r\n", sp1 + 1);
   std::string method = headers.substr(0, sp1), target = sp2 == std::string::npos ? std::string() : headers.substr(sp1 + 1, sp2 - sp1 - 1);
   CamDigestResult r = webLogin_.check(auth, method, target, HUB_USER, webPassword_, now);
-  // A count it has had is refused, but told as stale, with a new nonce: browsers send a request again, login and all, when
-  // its connection drops, as many do while a page loads more at once than the hub has connections for. Told as wrong,
-  // that asked the person for the password again and again, the right one included.
+  // A replayed count is answered as stale, with a new nonce: browsers resend a request, login and all, when its connection
+  // drops, and a plain 401 would ask for the password again and again.
   c.loginStale = r == CAM_DIGEST_STALE || r == CAM_DIGEST_REPLAY;
   if (r == CAM_DIGEST_OK || r == CAM_DIGEST_WRONG) logins_.note(c.peer, r == CAM_DIGEST_OK, now);
   c.login = r == CAM_DIGEST_OK ? 1 : 0;
   return c.login == 1;
 }
 
-// The secret the nonces are made with, drawn once, at the first login or challenge, when the radio gives the chip true
-// randomness. Without it, from the time: a nonce's secret only, never the password's.
+// The nonces' secret, drawn at the first login or challenge, once the radio gives the chip true randomness.
 void CamWeb::readyLogin() {
   if (webLoginReady_) return;
   uint8_t secret[16];
@@ -591,10 +582,8 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
     c.answered = true;
     return true;
   }
-  // A page from another site can point its own name at the hub (DNS rebinding) and then use it as if it were that site.
-  // Its requests carry that name, so only the hub's own names and addresses are served.
-  // Sensor reports are left out: their token already guards them, and a sensor set up with any name for the hub must
-  // never have an alert refused.
+  // Against DNS rebinding, only the hub's own names and addresses are served. Sensor reports are left out: their token
+  // guards them, and an alert must never be refused for the name a sensor uses.
   bool sensorReport = isGet && target.compare(0, 8, "/sensor?") == 0;
   if (c.web && !sensorReport && !knownHost(headerValue(headers, "host")))
     return refuse(421, "the hub does not answer to this name; open it by its IP address and add the name under Network > HTTP > Other names");
@@ -604,8 +593,7 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
   }
   if (method == "PUT" && target == "/api/firmware") {  // goes straight to flash, because it is far larger than memory
     if (!authorized(c, headers)) return needLogin(MAX_FIRMWARE);
-    // A refused firmware is read to its end before the reply, as the browser reports a reply that comes while it is
-    // still sending as a bare network error, without the reason.
+    // Read to its end before refusing: a browser shows an early reply as a bare network error.
     if (!contentLength || contentLength > MAX_FIRMWARE) return refuse(413, "that file is not the right size for firmware", MAX_FIRMWARE);
     if (contentLength <= S2O_FW_TRAILER) return refuse(400, "that firmware is not signed for this hub, so nothing was changed", MAX_FIRMWARE);
     // Not while a firmware just put on proves itself: the update would take its way back, before its signature is checked.
@@ -619,8 +607,7 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
     firmwareOwner_ = &c;
     firmwareSig_.begin(contentLength);
     c.firmwareActive = true;
-    // Video is what uses the network's memory most, and an update that runs out of it stops the hub. The NVR
-    // reconnects after the restart that follows, or at once if the update fails.
+    // Video uses the most network memory, and an update short of it fails. The NVR reconnects afterwards.
     video_.closeAll();
     c.firmwareLeft = contentLength;
     std::string first = c.in.substr(headEnd + 4);
@@ -655,9 +642,7 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
   CamPathKind kind = filePut ? camClassifyPath(target.substr(15)) : CAM_PATH_INVALID;
   if (filePut && kind == CAM_PATH_INVALID) return refuse(400, "invalid path");
   bool borrowsFrame = kind == CAM_PATH_FILE || kind == CAM_PATH_CLEAR || kind == CAM_PATH_PREVIEW;
-  // Only pictures may be large, and they arrive in a buffer reserved at boot, so nothing here asks for a picture-sized block.
-  // A node's battery and signal logs, which a full backup puts back, are up to 8 KB; they come seldom, so that much heap is
-  // spared.
+  // Pictures arrive in the buffer reserved at boot. A node's battery and signal logs, from a backup, may take up to 8 KB.
   auto endsWith = [&](const char* tail) {
     size_t n = strlen(tail);
     return target.size() > n && target.compare(target.size() - n, n, tail) == 0;
@@ -726,10 +711,8 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
   return true;
 }
 
-// A streamed body in HTTP chunks, so a download cut short shows as failed instead of looking complete. Every chunk but
-// the last carries CHUNK bytes, framed as "3e8\r\n" + bytes + "\r\n"; then "0\r\n\r\n" ends it. With every framed chunk
-// the same size, where any byte already sent falls is known without keeping count, and a piece sent only in part is
-// simply asked for again. Gives the next bytes after sent, at most room, and 0 once the end has gone.
+// A streamed body in HTTP chunks, so a cut-short download shows as failed. Every chunk but the last carries CHUNK bytes,
+// so any sent offset maps to a place without keeping count. The next bytes after sent, at most room; 0 at the end.
 static size_t chunkedPiece(const std::function<size_t(size_t, char*, size_t)>& stream, size_t sent, char* out, size_t room) {
   static const size_t CHUNK = 1000, FRAMED = 3 + 2 + CHUNK + 2;  // "3e8", CRLF, the bytes, CRLF
   size_t index = sent / FRAMED, within = sent % FRAMED;

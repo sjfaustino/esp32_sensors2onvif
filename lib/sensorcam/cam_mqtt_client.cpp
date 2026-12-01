@@ -1,16 +1,11 @@
 // CamMqttClient: MQTT, through which Home Assistant finds the hub and its sensors by itself.
 //
-// The hub keeps one connection to the broker and sends one message at a time, built only when the one before has gone,
-// so it never holds more than one. What it sends:
-//   - the hub's status, "online", with "offline" left with the broker as the last will, so Home Assistant sees the hub
-//     go the moment its connection drops, which nothing else can show;
-//   - each sensor's state, retained, and sent again after every reconnect;
-//   - every event in the history, read from the log as it is sent, so logging an alert needs nothing new and the events
-//     of a broker outage are sent once it is back. Each waits for the broker's acknowledgement, and one not acknowledged
-//     is sent again;
-//   - Home Assistant's discovery messages, which create the devices and entities.
-// And it hears two commands: the alarm panel's, on <base>/armed/set, where a disarm lasts the hub's re-arm time; and each
-// sensor's test button, on <base>/<sensor>/test.
+// One connection, one message built at a time. It sends:
+//   - the hub's status, "online", with "offline" as the last will, so Home Assistant sees the hub drop;
+//   - each sensor's state, retained, again after every reconnect;
+//   - every event, read from the history as sent (so an outage's events follow), each resent until acknowledged;
+//   - Home Assistant's discovery messages.
+// It hears the alarm panel on <base>/armed/set (a disarm lasts the re-arm time) and each sensor's test, <base>/<sensor>/test.
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -47,8 +42,7 @@ static const int HUB_STEPS = HUB_PARTS + HEALTH_PARTS;
 static const int DISCOVERY_STEPS = HUB_STEPS + CAM_MAX_SENSORS * SLOT_STEPS;
 static const char* const SENSOR_PART[SENSOR_PARTS] = {"alert", "battery", "signal", "problem", "events", "test"};
 static const char* const SENSOR_COMPONENT[SENSOR_PARTS] = {"binary_sensor", "sensor", "sensor", "binary_sensor", "event", "button"};
-// Both kinds of events entity are told every name camEventName gives, so no event can arrive that Home Assistant was
-// not told to expect, which would make it refuse the event.
+// Both event entities list every camEventName, as Home Assistant refuses an event type it was not told of.
 
 // A sensor in topics and ids: its MAC address in lower-case hex, and its input.
 static std::string sensorKey(const uint8_t mac[6], uint8_t input) {
@@ -114,8 +108,7 @@ void CamMqttClient::packet(const uint8_t* p, size_t len, uint32_t now) {
     result_ = "connected";
   } else if (type == CAM_MQTT_PUBLISH) {  // the alarm panel, or a sensor's test button
     CamMqttMessage m;
-    // A retained command was sent some time ago and is repeated by the broker on every connection: obeying it could
-    // keep disarming the hub. Home Assistant does not retain its commands.
+    // A retained command is replayed on every connection and could keep disarming the hub; Home Assistant never retains.
     if ((p[0] & 0x01) || !camMqttReadPublish(p, len, m)) return;
     std::string topic(m.topic, m.topicLen), base = topicBase() + "/";
     if (topic.compare(0, base.size(), base) != 0) return;
@@ -131,10 +124,8 @@ void CamMqttClient::packet(const uint8_t* p, size_t len, uint32_t now) {
     }
     if (topic != "armed/set") return;
     std::string command(m.payload, m.payloadLen);
-    // Only through a broker the hub logs in to: one that lets anyone in would let anyone on the network disarm it, or
-    // move it from away to home, which stops the interior sensors' alerts as a disarm would. Arming from disarmed, and a
-    // test alert, cannot open the house, so they are taken either way. ON and OFF are what the Armed switch of earlier
-    // firmware sent.
+    // Disarming, or away to home, only through a broker the hub logs in to, as an open one would let anyone do it. Arming
+    // and test alerts are taken either way. ON and OFF are from the old Armed switch.
     bool mayDisarm = !settings_.user.empty();
     if (command == "ARM_AWAY" || command == "ON") alarm_.setArmMode(CAM_ARMED_AWAY, "Home Assistant");
     if (command == "ARM_HOME" && (mayDisarm || alarm_.armMode() == CAM_DISARMED)) alarm_.setArmMode(CAM_ARMED_HOME, "Home Assistant");
@@ -247,8 +238,7 @@ void CamMqttClient::tick(uint32_t now, bool mayConnect) {
   if (nextMessage(now, next)) io_.out.swap(next);
 }
 
-// Alerts first, then events, then Home Assistant's discovery, then the rest of the sensors' states, then a ping.
-// Each piece of state is marked as sent only once its message is built.
+// Alerts, events, discovery, the other sensors' states, then a ping. Each is marked sent only once its message is built.
 bool CamMqttClient::nextMessage(uint32_t now, std::string& out) {
   if (!io_.online) {
     out = camMqttPublish(topicBase() + "/status", "online", true, 0);
