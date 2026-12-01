@@ -14,6 +14,7 @@ void restartForRule(CamRestartRule rule);     // carries out what a restart rule
 uint32_t lastRestartCause();                  // a RestartCause, when the last start was the hub's own restart; else 0
 const char* lastRestartText();                // why the hub last started, as Device Info shows it
 bool startWasPlanned();
+void noteFirmwareChanged(bool changed);     // before the two above: a software restart onto another firmware is an update
 uint32_t notificationsLostAtStart();        // notifications waiting when the hub last stopped, lost with it
 void noteNotificationsWaiting(uint32_t n);  // once a pass, kept through a restart                       // asked for by someone, not a crash, a
                                             // watchdog, a power cut or a fault

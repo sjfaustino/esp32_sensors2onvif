@@ -66,6 +66,8 @@ void restartForRule(CamRestartRule rule) {
 
 uint32_t lastRestartCause() { return lastCause; }
 
+void noteFirmwareChanged(bool changed) { lastCause = camStartCause(lastCause, esp_reset_reason() == ESP_RST_SW, changed); }
+
 bool startWasPlanned() { return camStartPlanned(esp_reset_reason() == ESP_RST_SW, lastCause); }
 
 const char* lastRestartText() {

@@ -124,7 +124,19 @@ class CamAlarm {
   uint32_t holdFor(int id) const;
   bool applyReport(int id, const SensorReport& report, uint32_t now, bool present = true);
   void logEvent(int id, const SensorReport& report, bool delayed, CamEventKind kind = CAM_EVENT_REPORT);
-  void addEvent(const char* sensor, const char* text, const SensorReport& report, bool delayed, CamEventKind kind, uint32_t offS = CAM_AGE_UNKNOWN);
+  void addEvent(const char* sensor, const char* text, const SensorReport& report, bool delayed, CamEventKind kind, uint32_t offS = CAM_AGE_UNKNOWN,
+                time_t received = 0);  // 0: now
+  // The hub's own events from before the clock is set, as in its first seconds after a start: kept back, and logged
+  // with their times once it is, rather than with none for good. Only the hub's: a sensor's must be on storage before
+  // its report is confirmed. Sent at once all the same.
+  struct EarlyEvent {
+    std::string detail;
+    bool flag;
+    CamEventKind kind;
+    uint32_t offS, at;
+  };
+  std::vector<EarlyEvent> early_;
+  void logEarly(uint32_t now);
   void hubEvent(CamEventKind kind, const std::string& detail, uint32_t offS, const std::string& message, bool flag = false);
   void checkNvr(uint32_t now);
   void noteHubStart(uint32_t now);

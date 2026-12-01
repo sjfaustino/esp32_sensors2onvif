@@ -230,11 +230,12 @@ static CamConfig makeConfig() {
   c.healthAlarm = settings.healthAlarm;
   c.espNowKey = settings.espNowKey.c_str();
   c.pairingKey = settings.pairingKey.c_str();
+  c.firmwareBefore = firmwareBefore(FIRMWARE_VERSION);
+  c.firmwareChanged = c.firmwareBefore != FIRMWARE_VERSION;
+  noteFirmwareChanged(c.firmwareChanged);  // before why and whether it was planned
   c.startReason = lastRestartText();
   c.startPlanned = startWasPlanned();
   c.notificationsLost = notificationsLostAtStart();
-  c.firmwareBefore = firmwareBefore(FIRMWARE_VERSION);
-  c.firmwareChanged = c.firmwareBefore != FIRMWARE_VERSION;
   c.snapshotSecret = settings.snapshotKey.c_str();
   c.sealStartKept = takeSealStart(CAM_SEAL_BLOCK, c.sealStart);
   c.extraHosts = settings.extraHosts.c_str();

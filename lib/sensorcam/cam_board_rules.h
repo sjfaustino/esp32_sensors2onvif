@@ -180,8 +180,9 @@ struct CamKept {
   uint32_t needNvr;
   uint32_t notificationsWaiting;  // as last noted: lost with the restart, so the "hub started" event says how many
 };
-const uint32_t CAM_KEPT_MARK = 0x4B505432;    // "KPT2": the layout above
-const uint32_t CAM_UPDATE_MARK = 0x50524F46;  // "PROF"
+const uint32_t CAM_KEPT_MARK = 0x4B505432;     // "KPT2": the layout above
+const uint32_t CAM_KEPT_MARK_V1 = 0x4B505431;  // "KPT1": the same without notificationsWaiting, read as its start
+const uint32_t CAM_UPDATE_MARK = 0x50524F46;   // "PROF"
 // At the start: reads why the hub last started, and leaves kept ready for this firmware. What this firmware's layout
 // did not write, after a power cut or from a firmware that kept these elsewhere, reads as an unknown cause and no
 // update to prove.
@@ -190,6 +191,9 @@ uint32_t camReadKept(CamKept& kept, bool softwareReset, uint32_t* lost = nullptr
 void camKeepCause(CamKept& kept, uint32_t cause);
 void camKeepUpdate(CamKept& kept, bool nvrListening);
 bool camUpdateNeedsNvr(const CamKept& kept);
+// Why the hub started, once it knows whether its firmware changed: a software restart that left no cause, onto another
+// firmware, is an update, as when the firmware before kept its cause where this one does not look.
+uint32_t camStartCause(uint32_t kept, bool softwareReset, bool firmwareChanged);
 void camForgetUpdate(CamKept& kept);
 
 // ---- the clock ----

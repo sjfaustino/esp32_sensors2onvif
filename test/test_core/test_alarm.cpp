@@ -658,6 +658,35 @@ static void the_nvr_listening_again_after_a_restart_is_logged() {
   TEST_ASSERT_EQUAL(1, after.logged(CAM_EVENT_NVR_BACK));
 }
 
+// The hub's own events in its first seconds, before the clock is set, are logged with their times once it is, and
+// sent at once all the same; the history had kept them without a time for good.
+static void the_hubs_early_events_wait_for_the_clock() {
+  Rig r("cam_alarm_early");
+  r.chip.wall = 1000;  // not set
+  r.start();
+  r.run(1000);
+  r.alarm.backupNetwork(true, "Fabrica");
+  TEST_ASSERT_EQUAL(0, r.logged(CAM_EVENT_BACKUP_NETWORK));
+  TEST_ASSERT_TRUE(r.outside.hubMessage.find("Fabrica") != std::string::npos);  // sent already
+  r.run(5000);
+  r.chip.wall = 1794000000;  // NTP answers, 5 s after it happened
+  r.run(100);
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_BACKUP_NETWORK));
+  const CamEvent& e = r.alarm.log().recent(0);
+  TEST_ASSERT_TRUE(e.received >= 1794000000 - 6 && e.received <= 1794000000 - 4);
+  TEST_ASSERT_EQUAL_STRING("Fabrica", e.text);
+}
+
+// The clock never comes: logged without a time once "hub started" stops waiting for it too.
+static void the_hubs_early_events_are_logged_without_the_clock_in_the_end() {
+  Rig r("cam_alarm_early_noclock");
+  r.chip.wall = 1000;
+  r.start();
+  r.alarm.backupNetwork(true, "Fabrica");
+  r.run(CAM_START_CLOCK_WAIT_MS + 100);
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_BACKUP_NETWORK));
+}
+
 // A start on another firmware says which, in the history and the notification, and what it ran before; and the
 // notifications the restart lost.
 static void a_start_on_another_firmware_says_which() {
@@ -943,6 +972,8 @@ void runAlarmTests() {
   RUN_TEST(the_start_is_logged_with_how_long_the_hub_was_off);
   RUN_TEST(the_start_waits_for_the_clock_before_it_is_logged);
   RUN_TEST(a_start_on_another_firmware_says_which);
+  RUN_TEST(the_hubs_early_events_wait_for_the_clock);
+  RUN_TEST(the_hubs_early_events_are_logged_without_the_clock_in_the_end);
   RUN_TEST(the_nvr_listening_again_after_a_restart_is_logged);
   RUN_TEST(a_battery_that_will_run_out_within_a_week_is_reported_once);
   RUN_TEST(battery_readings_need_the_clock);

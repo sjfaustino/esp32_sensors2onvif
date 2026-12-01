@@ -260,9 +260,10 @@ bool camStartPlanned(bool softwareReset, uint32_t cause) {
 }
 
 uint32_t camReadKept(CamKept& kept, bool softwareReset, uint32_t* lost) {
-  bool ours = kept.mark == CAM_KEPT_MARK;
+  // The layout before this one is this one's start, so a firmware update across them keeps why and its proof.
+  bool v1 = kept.mark == CAM_KEPT_MARK_V1, ours = kept.mark == CAM_KEPT_MARK || v1;
   uint32_t cause = softwareReset && ours && kept.cause < RESTART_CAUSES ? kept.cause : (uint32_t)RESTART_UNKNOWN;
-  if (lost) *lost = ours && kept.notificationsWaiting <= 1000 ? kept.notificationsWaiting : 0;
+  if (lost) *lost = ours && !v1 && kept.notificationsWaiting <= 1000 ? kept.notificationsWaiting : 0;
   kept.notificationsWaiting = 0;
   if (!ours) kept.updateMark = 0;  // not this layout's, so not an update to prove either
   kept.mark = CAM_KEPT_MARK;
@@ -278,6 +279,10 @@ void camKeepCause(CamKept& kept, uint32_t cause) {
 void camKeepUpdate(CamKept& kept, bool nvrListening) {
   kept.updateMark = CAM_UPDATE_MARK;
   kept.needNvr = nvrListening;
+}
+
+uint32_t camStartCause(uint32_t kept, bool softwareReset, bool firmwareChanged) {
+  return kept == RESTART_UNKNOWN && softwareReset && firmwareChanged ? (uint32_t)RESTART_FIRMWARE : kept;
 }
 
 bool camUpdateNeedsNvr(const CamKept& kept) { return kept.updateMark == CAM_UPDATE_MARK && kept.needNvr; }

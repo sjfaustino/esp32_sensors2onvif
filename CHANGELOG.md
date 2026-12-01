@@ -39,8 +39,19 @@ before that, a new minor version may change settings or the messages.
   notification says what the hub ran before too. The hub keeps the version it last ran, so a firmware put on by cable,
   or an update undone, shows as well. An event's detail holds 39 characters, not 25, in the same 96-byte record.
 
+- CI's hub job is skipped, with a notice, when the hub does not answer at all from its runner, as when that PC is away
+  or the tunnel is down, rather than failing for something that says nothing of the commit. A hub that answers and then
+  fails the update or its checks still fails it.
+
 ### Fixed
 
+- The hub's own events from its first seconds after a start, before the clock is set, such as **on backup network**,
+  had no time in the history for good. They are kept back and logged with their times once the clock is set; their
+  notifications still go at once.
+- The update that changed what is kept through a restart read the layout before as foreign, so it forgot why the hub
+  restarted, logged an unplanned "Software restart" that counted towards **restarting often**, and dropped the proof
+  the new firmware owed the NVR. The layout before is read as the start of this one, and a software restart onto
+  another firmware counts as an update.
 - **NVR listening again** was never logged when the hub restarted while the NVR was not listening, as it does for new
   Wi-Fi settings: a start forgot it. The history's last word on the NVR is now where a start begins, so its listening
   again is logged, and its not listening is not logged a second time.

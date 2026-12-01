@@ -30,17 +30,41 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0  # the version is named with git describe, and tools/update_hub.py checks the commit is pushed
 
+      # This PC goes where its user goes, and the hub is reached from elsewhere through a tunnel that may be down: a hub
+      # that does not answer at all is out of reach, which says nothing of the commit, so the job is skipped, not failed,
+      # and can be run again once it is in reach. A hub that answers and then fails the update or the checks fails it.
+      - name: Is the hub in reach?
+        id: reach
+        shell: powershell
+        run: |
+          $ok = $false
+          foreach ($i in 1..6) {
+            $c = New-Object Net.Sockets.TcpClient
+            try { $ok = $c.ConnectAsync($env:HUB_HOST, 80).Wait(3000) } catch { $ok = $false }
+            $c.Close()
+            if ($ok) { break }
+            Start-Sleep 10
+          }
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "ok=$($ok.ToString().ToLower())`n")
+          if (-not $ok) {
+            Write-Output "::notice::Skipped: the hub at $env:HUB_HOST is out of reach of this runner. Run this job again once it is."
+            [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Skipped: the hub at $env:HUB_HOST was out of reach`nNothing was put on it. Run this job again once it is in reach.`n")
+          }
+
       - name: The hub's login, from this PC
+        if: steps.reach.outputs.ok == 'true'
         shell: powershell
         run: Copy-Item $env:HUB_SECRETS include/secrets.h
 
       - name: The build onto the hub, signed, and kept through its trial
+        if: steps.reach.outputs.ok == 'true'
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: py tools/update_hub.py $env:HUB_HOST --env esp32s3
 
       - name: What only the board can show
+        if: steps.reach.outputs.ok == 'true'
         shell: powershell
         run: py tools/hub_smoke.py $env:HUB_HOST
 

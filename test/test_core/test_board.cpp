@@ -216,6 +216,24 @@ static void what_is_kept_through_a_restart_reads_back_only_when_this_layout_wrot
   memset(&k, 0xA5, sizeof(k));  // a power cut: nothing to tell
   camReadKept(k, true, &lost);
   TEST_ASSERT_EQUAL_UINT32(0, lost);
+  // The layout before this one, written by the firmware before an update: its start read as this one's, so the update
+  // keeps why the hub restarted and the proof it owes, as it did not when the layout changed on 2026-12-01.
+  memset(&k, 0, sizeof(k));
+  k.mark = CAM_KEPT_MARK_V1;
+  k.cause = RESTART_FIRMWARE;
+  k.updateMark = CAM_UPDATE_MARK;
+  k.needNvr = 1;
+  k.notificationsWaiting = 0xA5A5A5A5;  // not written by that layout
+  TEST_ASSERT_EQUAL(RESTART_FIRMWARE, camReadKept(k, true, &lost));
+  TEST_ASSERT_TRUE(camUpdateNeedsNvr(k));
+  TEST_ASSERT_EQUAL_UINT32(0, lost);
+  TEST_ASSERT_EQUAL_UINT32(CAM_KEPT_MARK, k.mark);  // left in this layout
+  // A software restart that left no cause, onto another firmware, is an update: planned.
+  TEST_ASSERT_EQUAL(RESTART_FIRMWARE, camStartCause(RESTART_UNKNOWN, true, true));
+  TEST_ASSERT_EQUAL(RESTART_UNKNOWN, camStartCause(RESTART_UNKNOWN, true, false));
+  TEST_ASSERT_EQUAL(RESTART_UNKNOWN, camStartCause(RESTART_UNKNOWN, false, true));  // a power cut, then a cable flash
+  TEST_ASSERT_EQUAL(RESTART_BUTTON, camStartCause(RESTART_BUTTON, true, true));
+  TEST_ASSERT_TRUE(camStartPlanned(true, camStartCause(RESTART_UNKNOWN, true, true)));
 }
 
 static void a_start_is_planned_only_after_the_hubs_own_restarts_that_someone_asked_for() {

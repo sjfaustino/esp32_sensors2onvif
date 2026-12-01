@@ -67,6 +67,7 @@ void CamAlarm::begin() {
 
 void CamAlarm::tick(uint32_t now) {
   rearmWhenDue(now);  // first, so an alert in this pass already counts
+  logEarly(now);
   sensors_.tick(now);
   serviceDelayed(now);
   // Latched, so a long-dead sensor stays silent when the millisecond counter wraps.
@@ -136,15 +137,35 @@ void CamAlarm::logEvent(int id, const SensorReport& r, bool delayed, CamEventKin
 
 // The hub's own events: in the history as sensor "hub", and sent as node problems.
 void CamAlarm::hubEvent(CamEventKind kind, const std::string& detail, uint32_t offS, const std::string& message, bool flag) {
-  SensorReport r;  // age 0: it happened when it was logged
-  r.active = flag;
-  addEvent("hub", detail.c_str(), r, false, kind, offS);
+  if (chip_->wallTime() < CAM_CLOCK_VALID_AFTER && millis_() - beganAt_ < CAM_START_CLOCK_WAIT_MS && early_.size() < CAM_EARLY_EVENTS) {
+    early_.push_back(EarlyEvent{detail, flag, kind, offS, millis_()});
+  } else {
+    SensorReport r;  // age 0: it happened when it was logged
+    r.active = flag;
+    addEvent("hub", detail.c_str(), r, false, kind, offS);
+  }
   outside_.notifyHubHook(kind, detail, message);
 }
 
-void CamAlarm::addEvent(const char* sensor, const char* text, const SensorReport& r, bool delayed, CamEventKind kind, uint32_t offS) {
+// Once the clock is set, each at the time it happened, by how long ago that was; or, should the clock not come, as
+// "hub started" waits for it, without one.
+void CamAlarm::logEarly(uint32_t now) {
+  if (early_.empty()) return;
+  time_t t = chip_->wallTime();
+  bool clockOk = t >= CAM_CLOCK_VALID_AFTER;
+  if (!clockOk && now - beganAt_ < CAM_START_CLOCK_WAIT_MS) return;
+  for (const EarlyEvent& e : early_) {
+    SensorReport r;
+    r.active = e.flag;
+    addEvent("hub", e.detail.c_str(), r, false, e.kind, e.offS, clockOk ? t - (time_t)((now - e.at) / 1000) : 0);
+  }
+  std::vector<EarlyEvent>().swap(early_);
+}
+
+void CamAlarm::addEvent(const char* sensor, const char* text, const SensorReport& r, bool delayed, CamEventKind kind, uint32_t offS,
+                        time_t received) {
   CamEvent e;
-  e.received = chip_->wallTime();
+  e.received = received ? received : chip_->wallTime();
   e.age = r.age;
   snprintf(e.sensor, sizeof(e.sensor), "%s", sensor);
   camCopyText(e.text, sizeof(e.text), text);

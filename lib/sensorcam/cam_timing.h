@@ -68,6 +68,7 @@ const uint32_t CAM_ALERT_TIME_DUE_MS = 120000;               // chosen: info thi
 
 // ---- the hub itself ----
 const uint32_t CAM_ALIVE_EVERY_MS = 10UL * 60 * 1000;  // chosen: how often the time is saved, so a restart can say how long it was off
+const int CAM_EARLY_EVENTS = 8;                        // chosen: hub events kept back for the clock, past which they are logged without it
 const uint32_t CAM_START_CLOCK_WAIT_MS = 120000;       // chosen: "hub started" waits this long for the clock
 
 // ---- wrong passwords ----
