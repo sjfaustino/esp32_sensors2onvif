@@ -56,6 +56,12 @@ before that, a new minor version may change settings or the messages.
 
 ### Fixed
 
+- A node that died, or was taken, while restarts kept coming, as updates bring, was never told silent and showed as
+  well: a restart forgot each sensor's last report and counted its silence from the start. The hub keeps each
+  sensor's last report and whether it was told silent, with the time it keeps every 10 minutes, and takes them back
+  once its clock is set: silence counts from the last report, at most 10 minutes late and never early, and a sensor
+  told silent is not told again at each restart. The Overview's nodes no longer count one not heard at all as well:
+  it is "not heard yet", in yellow.
 - With the Digest login, the browser asked for the password again and again on the first load, the right one
   included: a page loads more at once than the hub has connections for, the browser sends a request whose connection
   dropped again, login and all, and the hub took its count, which it had had, as a wrong password. It is refused still,

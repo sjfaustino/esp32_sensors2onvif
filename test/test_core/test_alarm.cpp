@@ -523,6 +523,41 @@ static void the_alarm_is_busy_while_an_alert_is_on() {
   TEST_ASSERT_FALSE(r.alarm.busy());
 }
 
+// A sensor that stops reporting while restarts keep coming, as updates bring, is told silent all the same: its silence
+// counts from its last report, kept through the restart, not from the start, which had kept a dead node "well" all
+// day. Once told, a restart does not tell it again.
+static void silence_counts_from_the_last_report_through_restarts() {
+  CamConfig quick;
+  quick.silentMs = 30 * 60 * 1000;
+  Rig before("cam_alarm_heard", quick);
+  before.chip.wall = 1794000000;
+  before.sensor("AA-BB-CC-DD-EE-01/1");
+  before.start();
+  before.alarm.networkUp();
+  before.report(DOOR, 1, false);
+  before.run(1000);  // the start noted; the time and the last report written
+  TEST_ASSERT_TRUE(before.storage.exists("heard.bin"));
+  Rig after(before, quick);  // restarted 25 minutes later; the sensor said nothing since
+  after.chip.wall = before.chip.wall + 25 * 60;
+  after.start();
+  after.alarm.networkUp();
+  after.run(1000);
+  TEST_ASSERT_EQUAL(0, after.outside.sent(CAM_EVENT_SILENT));
+  TEST_ASSERT_TRUE(after.table.healthOf(after.id()).heard);  // not "never": its last report is known
+  // Told 30 minutes after its last report, less the 10 between writes, so never early: 15 minutes after this start,
+  // where counting from the start would wait the whole 30.
+  after.run(15 * 60 * 1000 + 2000);
+  TEST_ASSERT_EQUAL(1, after.outside.sent(CAM_EVENT_SILENT));
+  after.run(CAM_ALIVE_EVERY_MS);  // written as told
+  Rig again(after, quick);
+  again.chip.wall = after.chip.wall + 30 * 60;
+  again.start();
+  again.alarm.networkUp();
+  again.run(60 * 1000);
+  TEST_ASSERT_TRUE(again.table.healthOf(again.id()).silent);
+  TEST_ASSERT_EQUAL(0, again.outside.sent(CAM_EVENT_SILENT));  // told before the restart, not again
+}
+
 static void a_sensor_never_heard_is_reported_silent_once() {
   CamConfig quick;
   quick.silentMs = 1000;
@@ -963,6 +998,7 @@ void runAlarmTests() {
   RUN_TEST(a_damaged_pairing_file_keeps_the_key_and_a_deleted_one_unpairs);
   RUN_TEST(only_a_correctly_signed_stranger_is_listed);
   RUN_TEST(a_sensor_never_heard_is_reported_silent_once);
+  RUN_TEST(silence_counts_from_the_last_report_through_restarts);
   RUN_TEST(a_silent_sensor_can_raise_the_alarm_when_asked_to);
   RUN_TEST(a_sensor_firing_too_often_is_reported_once);
   RUN_TEST(a_test_alert_takes_the_whole_path_even_disarmed);

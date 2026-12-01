@@ -4321,6 +4321,9 @@ msgstr "{n} com sinal fraco"
 msgid "{n} well"
 msgstr "{n} bem"
 
+msgid "{n} not heard yet"
+msgstr "{n} ainda sem notícias"
+
 msgid "node update stopped"
 msgstr "atualização do nó parada"
 

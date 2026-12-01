@@ -187,6 +187,7 @@
     if (!n.count) return el("a", { href: "#espnow", textContent: tr("None yet: add one") });
     const parts = [
       [n.fine, tr("{n} well", { n: n.fine })],
+      [n.unheard, tr("{n} not heard yet", { n: n.unheard })],
       [n.silent, tr("{n} silent", { n: n.silent })],
       [n.lowBattery, tr("{n} battery low", { n: n.lowBattery })],
       [n.weak, tr("{n} weak signal", { n: n.weak })],
@@ -206,7 +207,7 @@
         text,
         n.silent
           ? "bad"
-          : n.lowBattery || n.weak || n.restarting || n.runningOut || n.signalDropped || n.lostAlerts
+          : n.unheard || n.lowBattery || n.weak || n.restarting || n.runningOut || n.signalDropped || n.lostAlerts
             ? "warn"
             : "ok",
       ),

@@ -148,7 +148,8 @@ std::string CamWeb::overviewJson(uint32_t now) {
     }
     j.end();
     // The radio nodes, paired or heard over ESP-NOW, at a glance: how many are well, and what the others have.
-    bool silent[CAM_MAX_SENSORS], low[CAM_MAX_SENSORS] = {false}, weak[CAM_MAX_SENSORS] = {false}, has[CAM_MAX_SENSORS] = {false};
+    bool silent[CAM_MAX_SENSORS], low[CAM_MAX_SENSORS] = {false}, weak[CAM_MAX_SENSORS] = {false}, has[CAM_MAX_SENSORS] = {false},
+                                  nodeHeard[CAM_MAX_SENSORS] = {false};
     for (bool& b : silent) b = true;
     for (int id = 1; id <= alarm_.board().count(); id++) {
       const CamSensorTable::Slot& s = table_.slotOf(id);
@@ -157,10 +158,12 @@ std::string CamWeb::overviewJson(uint32_t now) {
       const Health& h = table_.healthOf(id);
       has[n] = true;
       silent[n] = silent[n] && h.silent;
+      nodeHeard[n] = nodeHeard[n] || h.heard;
       low[n] = low[n] || h.lowBattery;
       weak[n] = weak[n] || h.weak;
     }
-    int nodes = 0, fine = 0, silentN = 0, lowN = 0, weakN = 0, updating = 0, restarting = 0, runningOut = 0, signalDropped = 0, lostAlerts = 0;
+    int nodes = 0, fine = 0, unheard = 0, silentN = 0, lowN = 0, weakN = 0, updating = 0, restarting = 0, runningOut = 0, signalDropped = 0,
+        lostAlerts = 0;
     for (int n = 0; n < CAM_MAX_SENSORS; n++) {
       const CamSensorTable::Node& node = table_.nodeAt(n + 1);
       if (!node.used || !has[n] || (!node.paired && node.info.version.empty())) continue;  // an HTTP sensor's folder
@@ -178,9 +181,11 @@ std::string CamWeb::overviewJson(uint32_t now) {
       runningOut += ending;
       signalDropped += dropped;
       lostAlerts += lost;
-      fine += !silent[n] && !low[n] && !weak[n] && !faulty && !ending && !dropped && !lost;
+      // Not heard, by this start or the last, is not well: nothing says it is there at all.
+      unheard += !nodeHeard[n];
+      fine += nodeHeard[n] && !silent[n] && !low[n] && !weak[n] && !faulty && !ending && !dropped && !lost;
     }
-    j.object("nodes").num("count", nodes).num("fine", fine).num("silent", silentN).num("lowBattery", lowN).num("weak", weakN);
+    j.object("nodes").num("count", nodes).num("fine", fine).num("unheard", unheard).num("silent", silentN).num("lowBattery", lowN).num("weak", weakN);
     j.num("updating", updating)
         .num("restarting", restarting)
         .num("runningOut", runningOut)

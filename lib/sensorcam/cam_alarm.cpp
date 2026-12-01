@@ -112,6 +112,7 @@ void CamAlarm::tick(uint32_t now) {
   if (log_.waiting()) log_.save(outside_.downloadingHistory());  // events from anything else: an addition to the log is cheap
   if (waitingDirty_) saveWaiting();                              // small, and it is what a restart would replay
   if (!startNoted_) noteHubStart(now);
+  if (!heardRestored_ && chip_->wallTime() >= CAM_CLOCK_VALID_AFTER) restoreHeard(now);          // before the first write, which would forget it
   if (startNoted_ && (!aliveWritten_ || now - aliveAt_ >= CAM_ALIVE_EVERY_MS)) writeAlive(now);  // after the start is noted, which reads the old time
   if (cfg_.watchNvr) checkNvr(now);
   checkJamming(now);
@@ -247,7 +248,50 @@ void CamAlarm::writeAlive(uint32_t now) {
   uint64_t t = (uint64_t)(int64_t)chip_->wallTime();
   char out[8];  // seconds since 1970, little-endian
   for (int i = 0; i < 8; i++) out[i] = (char)(t >> (8 * i));
-  if ((int64_t)t >= (int64_t)CAM_CLOCK_VALID_AFTER) storage_.writeFile(ALIVE_FILE, out, sizeof(out));
+  if ((int64_t)t < (int64_t)CAM_CLOCK_VALID_AFTER) return;
+  storage_.writeFile(ALIVE_FILE, out, sizeof(out));
+  if (!heardRestored_) return;  // what the last run knew is not read yet: written now, it would be lost
+  try {
+    std::string heard;
+    for (int id = 1; id <= CAM_MAX_SENSORS; id++) {
+      const Health& h = table_.healthOf(id);
+      if (!table_.slotOf(id).used || !h.heard) continue;
+      heard +=
+          table_.slotName(id) + " " + std::to_string((long long)((int64_t)t - (int64_t)((now - h.heardAt) / 1000))) + (h.silent ? " 1\n" : " 0\n");
+    }
+    storage_.writeFile(HEARD_FILE, heard.data(), heard.size());
+  } catch (const std::bad_alloc&) {
+    failures_.note();
+  }
+}
+
+// A restart forgot when each sensor last reported, and counted its silence from the start: a node that died, or was
+// taken, while updates kept restarting the hub was never told silent, and showed as well. Its last report, as last
+// written, is taken back once the clock is set, less the time between writes, so a sensor is never told silent early;
+// and whether it was told silent, so it is not told again at each restart. One heard since the start keeps what it has.
+void CamAlarm::restoreHeard(uint32_t now) {
+  heardRestored_ = true;
+  std::string text;
+  if (!storage_.readFile(HEARD_FILE, text, 8192)) return;
+  int64_t wall = (int64_t)chip_->wallTime();
+  for (size_t at = 0; at < text.size();) {
+    size_t end = text.find('\n', at);
+    if (end == std::string::npos) end = text.size();
+    std::string line = text.substr(at, end - at);
+    at = end + 1;
+    char name[40];
+    long long t = 0;
+    int told = 0;
+    if (sscanf(line.c_str(), "%39s %lld %d", name, &t, &told) != 3) continue;
+    int id = table_.slotForPath(name);
+    if (!id || table_.healthOf(id).heard) continue;
+    int64_t ago = wall - t - (int64_t)(CAM_ALIVE_EVERY_MS / 1000);
+    ago = ago < 0 ? 0 : ago > 40LL * 86400 ? 40LL * 86400 : ago;  // within the millisecond count's reach
+    Health& h = table_.healthOf(id);
+    h.heard = true;
+    h.heardAt = now - (uint32_t)(ago * 1000);
+    h.silent = told == 1;
+  }
 }
 
 // While the hub is off its network, nothing reaches the NVR. Someone may be keeping it off on purpose.
@@ -569,7 +613,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     uint32_t number = 0;
     if (sealed && takeSeal(number)) {
       uint8_t body[S2O_CONFIRMATION_BODY_MAX];
-      int len = camConfirmationBody(r, extra, body);
+      int len = s2oConfirmationBody(r, extra, body);
       slot.len = (uint8_t)camSeal(mac, number, body, len, key, true, slot.message, sealed == S2O_SEALED);
     } else {
       slot.len = (uint8_t)camConfirmationInto(mac, r, extra, key, slot.message);

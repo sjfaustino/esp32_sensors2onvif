@@ -147,6 +147,8 @@ class CamAlarm {
   void saveWaiting();
   void loadWaiting();
   void writeAlive(uint32_t now);
+  void restoreHeard(uint32_t now);  // once the clock is set: see HEARD_FILE
+  bool heardRestored_ = false;
   void serviceDelayed(uint32_t now);
   void noteSignal(int id, int8_t rssi);
   void checkJamming(uint32_t now);

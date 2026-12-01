@@ -30,6 +30,9 @@ static const char PAGE_HEADERS[] = "Content-Encoding: gzip\r\nCache-Control: no-
 static const size_t HISTORY_ROOM = 64 * 1024;  // beyond the event logs: the waiting alerts, settings files and room to rewrite them
 static const int WEAK_SIGNAL_DBM = -80;        // smoothed ESP-NOW signal below this is reported as weak
 static const char ALIVE_FILE[] = "alive.bin";
+// Each sensor's last report, by the clock, and whether it was told silent: a restart counts silence from it, not from
+// the start. See CamAlarm::restoreHeard.
+static const char HEARD_FILE[] = "heard.bin";
 static const char MULTICAST_GROUP[] = "239.255.255.250";
 static const uint16_t MULTICAST_PORT = 3702;
 
