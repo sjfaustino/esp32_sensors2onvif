@@ -55,7 +55,7 @@ class CamWifiPlan {
   void networksSwapped();                       // the board swapped them, as SWAP asked: the joined one is the main
   // What it knows, in a line, for the serial command wifi-state: the network tried, where the NVR's address is and
   // where it listened, and whether the hub is looking for it.
-  std::string describe() const;
+  std::string describe(uint32_t now) const;
 
  private:
   int trying_ = 0;
@@ -178,13 +178,15 @@ struct CamKept {
   uint32_t cause;  // a RestartCause
   uint32_t updateMark;
   uint32_t needNvr;
+  uint32_t notificationsWaiting;  // as last noted: lost with the restart, so the "hub started" event says how many
 };
-const uint32_t CAM_KEPT_MARK = 0x4B505431;    // "KPT1": the layout above
+const uint32_t CAM_KEPT_MARK = 0x4B505432;    // "KPT2": the layout above
 const uint32_t CAM_UPDATE_MARK = 0x50524F46;  // "PROF"
 // At the start: reads why the hub last started, and leaves kept ready for this firmware. What this firmware's layout
 // did not write, after a power cut or from a firmware that kept these elsewhere, reads as an unknown cause and no
 // update to prove.
-uint32_t camReadKept(CamKept& kept, bool softwareReset);
+// lost: the notifications waiting when the hub stopped, from any restart the memory survives, not a power cut.
+uint32_t camReadKept(CamKept& kept, bool softwareReset, uint32_t* lost = nullptr);
 void camKeepCause(CamKept& kept, uint32_t cause);
 void camKeepUpdate(CamKept& kept, bool nvrListening);
 bool camUpdateNeedsNvr(const CamKept& kept);

@@ -35,6 +35,9 @@ class CamWebhookSender {
   bool weeklySummary(uint32_t now, bool force);
   void weeklyStep(uint32_t now);
   void tick(uint32_t now, bool mayConnect);  // starts the next message; mayConnect: a socket is free
+  // Off the network nothing is tried, so a try is never spent where it could not get through: the messages wait.
+  void setOnline(bool online) { online_ = online; }
+  int waiting() const { return hooks_.count(); }  // messages not yet taken by their server
   void watch(fd_set& rd, fd_set& wr, int& maxFd) const { post_.watch(rd, wr, maxFd); }
   void serve(fd_set& rd, fd_set& wr, uint32_t now);
   int fd() const { return post_.fd(); }
@@ -57,6 +60,7 @@ class CamWebhookSender {
   CamMemoryFailures& failures_;
   CamWebhook settings_;
   CamPost post_;
+  bool online_ = true;
   CamHookQueue hooks_;
   bool dailySent_ = false;  // and when, so the minute it is due sends one
   uint32_t dailySentAt_ = 0;

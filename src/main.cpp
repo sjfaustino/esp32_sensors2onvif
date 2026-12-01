@@ -232,6 +232,7 @@ static CamConfig makeConfig() {
   c.pairingKey = settings.pairingKey.c_str();
   c.startReason = lastRestartText();
   c.startPlanned = startWasPlanned();
+  c.notificationsLost = notificationsLostAtStart();
   c.snapshotSecret = settings.snapshotKey.c_str();
   c.sealStartKept = takeSealStart(CAM_SEAL_BLOCK, c.sealStart);
   c.extraHosts = settings.extraHosts.c_str();
@@ -407,6 +408,10 @@ void loop() {
   bool guest =
       keepOnNetwork(connected, justLost, server ? server->nvrIp() : std::string(settings.nvrIp.c_str()), server && server->nvrListeningNow());
   if (takeNetworksSwapped() && server) server->networksSwapped(settings.wifiSsid[0].c_str());
+  if (server) {
+    server->setOnline(connected);
+    noteNotificationsWaiting((uint32_t)server->notificationsWaiting());
+  }
   if (int move = takeNetworkMove())  // logged and sent at once: off the main network, alerts may not reach the NVR
     if (server) server->backupNetwork(move > 0, (move > 0 ? settings.wifiSsid[1] : settings.wifiSsid[0]).c_str());
   serveSetupNetwork();

@@ -206,6 +206,16 @@ static void what_is_kept_through_a_restart_reads_back_only_when_this_layout_wrot
   k.needNvr = 1;
   camReadKept(k, true);
   TEST_ASSERT_FALSE(camUpdateNeedsNvr(k));
+  // The notifications waiting when the hub stopped, from any restart the memory survives, read once.
+  uint32_t lost = 99;
+  k.notificationsWaiting = 3;
+  camReadKept(k, false, &lost);  // a watchdog's or a crash's restart, not the hub's own: they are still lost
+  TEST_ASSERT_EQUAL_UINT32(3, lost);
+  camReadKept(k, true, &lost);
+  TEST_ASSERT_EQUAL_UINT32(0, lost);
+  memset(&k, 0xA5, sizeof(k));  // a power cut: nothing to tell
+  camReadKept(k, true, &lost);
+  TEST_ASSERT_EQUAL_UINT32(0, lost);
 }
 
 static void a_start_is_planned_only_after_the_hubs_own_restarts_that_someone_asked_for() {
@@ -340,7 +350,7 @@ static void another_nvr_address_forgets_what_was_learnt_of_the_last() {
   w.p.nvrAddress = OTHER_NVR;  // the NVR replaced, on the other network
   TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
   TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_NVR_AWAY_MS));
-  std::string said = w.plan.describe();
+  std::string said = w.plan.describe(w.t);
   TEST_ASSERT_TRUE(said.find("on the main network: no") != std::string::npos);
   TEST_ASSERT_TRUE(said.find("it listened on the main network: no") != std::string::npos);
 }

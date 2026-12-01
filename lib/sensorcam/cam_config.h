@@ -296,9 +296,10 @@ struct CamConfig {
   uint32_t silentMs = 3UL * 3600UL * 1000UL;  // a known sensor quiet for this long is reported as silent
   std::string sensorToken;                    // when set, /sensor requires token=<value>
   std::string serial = "000000000000";
-  std::string startReason;     // why the hub last started, for the "hub started" event
-  bool startPlanned = false;   // asked for: an update, the restart button, new settings; not a crash or a power cut
-  std::string snapshotSecret;  // random and kept on the hub; keys the snapshot address's token
+  std::string startReason;         // why the hub last started, for the "hub started" event
+  bool startPlanned = false;       // asked for: an update, the restart button, new settings; not a crash or a power cut
+  uint32_t notificationsLost = 0;  // notifications waiting when the hub stopped, which the restart lost
+  std::string snapshotSecret;      // random and kept on the hub; keys the snapshot address's token
   // The storage would not mount and was not blank, so it was left as it is rather than erased: it holds the nodes' keys,
   // the sensors and the history. The hub then knows no sensors, so the pages say it is not protecting.
   bool storageFailed = false;

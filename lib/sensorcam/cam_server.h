@@ -45,6 +45,8 @@ class SensorCamServer : private CamAlarmOutside {
   void networkLost(uint32_t seconds) { alarm_.networkLost(seconds); }  // call on rejoining Wi-Fi after being off it, without a restart
   void backupNetwork(bool on, const std::string& name) { alarm_.backupNetwork(on, name); }  // see CamAlarm::backupNetwork
   void networksSwapped(const std::string& main) { alarm_.networksSwapped(main); }           // see CamAlarm::networksSwapped
+  void setOnline(bool online) { webhook_.setOnline(online); }                               // on the network: notifications are tried only then
+  int notificationsWaiting() const { return webhook_.waiting(); }                           // kept through a restart, to say how many it lost
   void timeRefused(int64_t stepS) { alarm_.timeRefused(stepS); }                            // an NTP reading too far from the clock was refused
   bool updating() const { return web_.updating(); }                                         // a firmware upload is under way
   std::string routes() { return web_.routesText(); }                                        // for the PC tests
@@ -62,6 +64,7 @@ class SensorCamServer : private CamAlarmOutside {
   CamLeds leds(bool online, bool setupOpen);                           // which of them to light now
 #ifdef CAM_TEST_HOOKS                                                  // only in the PC builds, for the tests
   void setNvrVideoGoneMs(uint32_t ms) { events_.setVideoGoneMs(ms); }  // for the PC tests
+  void setStallMs(uint32_t ms) { video_.setStallMs(ms); }              // for the PC tests
   CamAlarm& alarm() { return alarm_; }                                 // its test hooks, such as setMinuteMs, and its arm mode
 #endif
 

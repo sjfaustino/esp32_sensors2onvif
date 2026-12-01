@@ -26,7 +26,9 @@ static bool setupOn = false;
 static bool firmwareRefused = false;                                 // the next update cannot start, as on a board short of memory
 static uint32_t diskTotal = 10u * 1024 * 1024;                       // a pretend storage size, which the test can shrink
 static std::string joinedNet, joinedIp, joinedMask, joinedFixedFor;  // see joined; empty for the loopback network
-static bool onBackupNet = false;                                     // as the board's hub on its backup network; see network-backup
+static bool onBackupNet = false;
+static bool noHeadroom =
+    false;                      // see no-headroom                                     // as the board's hub on its backup network; see network-backup
 static std::string lastSent;    // the last ESP-NOW message the hub sent, as hex: this build has no radio to send it on
 static std::string allSent;     // every one since "all-sent" was last asked, each as lastSent, joined by ";"
 static CamLongRange longRange;  // whether the radio would hear it, and the nodes answered in it, as on the board
@@ -72,6 +74,12 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
   static uint32_t counter = 77;
   if (command == "setup-on" || command == "setup-off") {  // stands in for the board opening and closing its setup network
     setupOn = command == "setup-on";
+  } else if (command == "offline" || command == "online") {  // the hub off its network, or back: notifications wait meanwhile
+    hub.setOnline(command == "online");
+  } else if (command == "no-headroom" || command == "headroom") {  // the network stack short of buffers, so frames are skipped
+    noHeadroom = command == "no-headroom";
+  } else if (command.compare(0, 9, "stall-ms ") == 0) {  // how long a playing video connection may take nothing
+    hub.setStallMs((uint32_t)strtoul(command.c_str() + 9, nullptr, 10));
   } else if (command == "networks-swapped") {  // the backup became the main network, as the NVR is on it
     hub.networksSwapped("test-backup");
   } else if (command == "network-backup" || command == "network-main") {  // the hub moves to its backup network, or back
@@ -209,6 +217,7 @@ static std::string storageFolder;
 
 class TestChip : public CamChip {
  public:
+  bool hasHeadroom() override { return !noHeadroom; }
   bool random32(uint32_t& out) override {
     static std::random_device source;
     out = source();

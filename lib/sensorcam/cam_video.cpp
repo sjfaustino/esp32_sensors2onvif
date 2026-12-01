@@ -210,7 +210,7 @@ void CamVideo::serviceConn(RtspConn& c, bool readable, bool writable, uint32_t n
   if (c.fd >= 0 && c.playing && c.packetPos >= c.packetLen && c.outPos >= c.out.size() && !c.video.frame) c.activityAt = now;
   // Not playing, a connection's time runs from its opening, not from what it last sent: anyone could otherwise keep
   // both by sending a request now and then without the password, and keep the NVR's video out.
-  if (c.fd >= 0 && (c.playing ? now - c.activityAt > CAM_RTSP_STALL_MS : now - c.openedAt > CAM_RTSP_IDLE_MS)) closeConn(c);
+  if (c.fd >= 0 && (c.playing ? now - c.activityAt > stallMs_ : now - c.openedAt > CAM_RTSP_IDLE_MS)) closeConn(c);
 }
 
 void CamVideo::tick(uint32_t now) {

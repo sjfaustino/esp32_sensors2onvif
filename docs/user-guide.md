@@ -314,8 +314,12 @@ automation, and check that a recording appeared. It is logged as a test, so it i
 ![The Notifications page](images/notify.png)
 
 **Sensors > Notifications** sends each alert, and optionally each node problem, to a server on your network. A message
-its server does not take, as while Home Assistant restarts, is sent again 10 seconds later, three tries in all, and the
-ones after it wait their turn; up to eight wait at a time. When eight wait, as while the server is away for a while,
+its server does not take, as while Home Assistant or the router restarts, is sent again: an alert or a problem 8
+times, each wait three times the last, from 10 seconds up to 10 minutes, about 37 minutes in all; a note such as
+**armed** or the daily check 3 times, 10 seconds apart. A message the server refuses for what it is, with an HTTP 4xx
+other than 408 or 429, is dropped at once rather than holding back the rest. While the hub is off its network nothing
+is tried, so no try is spent where it cannot get through. The ones after it wait their turn; up to eight wait at a
+time. Messages still waiting when the hub restarts are lost with it, and the **hub started** event says how many. When eight wait, as while the server is away for a while,
 the oldest of the least urgent makes room for a more urgent one, so an alert is never lost to a note such as **armed**.
 **Send to** chooses how:
 

@@ -159,7 +159,7 @@ bool backupNetworkInfo(std::string& name, uint32_t& forS) {
 
 int takeNetworkMove() { return keeper.takeMove(); }
 bool takeNetworksSwapped() { return keeper.takeSwapped(); }
-std::string wifiState() { return keeper.plan().describe(); }
+std::string wifiState() { return keeper.plan().describe(millis()); }
 
 bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool nvrListening) {
   CamWifiPlan::Pass p;

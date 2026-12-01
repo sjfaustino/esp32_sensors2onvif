@@ -40,8 +40,10 @@ const uint32_t CAM_RTSP_STALL_MS = 30000;  // chosen: a playing video connection
 const uint32_t CAM_HOOK_WAIT_MS = 5000;    // chosen: for the webhook to connect, and again for its reply
 // A notification its server did not take, as while Home Assistant restarts, is sent again this soon, this many times in
 // all, before it is dropped; the ones after it wait their turn.
-const uint32_t CAM_HOOK_RETRY_MS = 10000;  // chosen
-const int CAM_HOOK_TRIES = 3;              // chosen
+const uint32_t CAM_HOOK_RETRY_MS = 10000;                  // chosen
+const int CAM_HOOK_TRIES = 3;                              // chosen: for a note, such as armed or the daily check
+const int CAM_HOOK_URGENT_TRIES = 8;                       // chosen: for an alert or a problem, three times further apart each time
+const uint32_t CAM_HOOK_RETRY_MOST_MS = 10UL * 60 * 1000;  // chosen: the longest between them, so 8 span about 37 minutes
 
 // ---- MQTT ----
 const uint16_t CAM_MQTT_KEEPALIVE_S = 60;   // chosen: the broker announces the hub gone after 1.5 times this without a word

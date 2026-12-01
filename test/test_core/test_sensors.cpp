@@ -259,6 +259,46 @@ static void a_full_webhook_queue_keeps_the_alerts() {
   TEST_ASSERT_EQUAL_STRING("alert 7", q.oldest().c_str());
 }
 
+// An alert or a problem outlasts a router or its server restarting: tried 8 times, each wait three times the last, up
+// to 10 minutes, about 37 minutes in all. A note gives up after 3 tries, 10 s apart.
+static void an_alert_notification_is_tried_for_half_an_hour() {
+  TEST_ASSERT_EQUAL_UINT32(10000, CamHookQueue::retryMs(1, true));
+  TEST_ASSERT_EQUAL_UINT32(30000, CamHookQueue::retryMs(2, true));
+  TEST_ASSERT_EQUAL_UINT32(270000, CamHookQueue::retryMs(4, true));
+  TEST_ASSERT_EQUAL_UINT32(CAM_HOOK_RETRY_MOST_MS, CamHookQueue::retryMs(5, true));
+  TEST_ASSERT_EQUAL_UINT32(10000, CamHookQueue::retryMs(5, false));
+  uint32_t total = 0;
+  for (int i = 1; i < CAM_HOOK_URGENT_TRIES; i++) total += CamHookQueue::retryMs(i, true);
+  TEST_ASSERT_TRUE(total >= 30UL * 60 * 1000 && total <= 45UL * 60 * 1000);
+
+  CamHookQueue q;
+  q.add("alert", 5);
+  uint32_t now = 1000;
+  for (int i = 1; i < CAM_HOOK_URGENT_TRIES; i++) {
+    q.failed(now);
+    TEST_ASSERT_EQUAL(1, q.count());  // still waiting
+    TEST_ASSERT_FALSE(q.ready(now + CamHookQueue::retryMs(i, true) - 1));
+    TEST_ASSERT_TRUE(q.ready(now += CamHookQueue::retryMs(i, true)));
+  }
+  q.failed(now);  // the last try
+  TEST_ASSERT_EQUAL(0, q.count());
+  TEST_ASSERT_EQUAL_UINT32(1, q.dropped());
+
+  q.add("armed", 2);
+  for (int i = 1; i < CAM_HOOK_TRIES; i++) q.failed(now += 10000);
+  TEST_ASSERT_EQUAL(1, q.count());
+  q.failed(now += 10000);
+  TEST_ASSERT_EQUAL(0, q.count());
+
+  // Refused for what it is, as by an HTTP 400: dropped at once, so it cannot hold back those behind it.
+  q.add("bad", 5);
+  q.add("next", 5);
+  q.refused();
+  TEST_ASSERT_EQUAL(1, q.count());
+  TEST_ASSERT_EQUAL_STRING("next", q.oldest().c_str());
+  TEST_ASSERT_TRUE(q.ready(now));
+}
+
 // Batteries fail one node at a time; nodes stopping together are reported once, and only nodes that stopped recently
 // count, so two that died weeks apart do not.
 static void nodes_going_quiet_together_are_reported_once() {
@@ -356,6 +396,7 @@ static void a_timed_disarm_ends_safely_after_a_restart() {
 void runSensorsTests() {
   RUN_TEST(delivery_is_checked_and_missed_alerts_kept_once);
   RUN_TEST(a_full_webhook_queue_keeps_the_alerts);
+  RUN_TEST(an_alert_notification_is_tried_for_half_an_hour);
   RUN_TEST(a_replay_stays_one_only_while_nothing_new_joins_it);
   RUN_TEST(past_events_share_records_only_as_they_would_live);
   RUN_TEST(a_full_past_event_queue_still_records_every_sensor);

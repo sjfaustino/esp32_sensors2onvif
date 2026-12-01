@@ -573,6 +573,29 @@ def an_nvr_whose_video_stops_is_not_listening(s):
 
 
 @case(pc=True)
+def frames_the_hub_skips_are_not_a_stalled_video(s):
+    """A playing video connection that takes nothing is closed as stalled: an NVR that lost power goes silent rather
+    than closing. But one the hub sent nothing to, as while it skips frames short of network buffers, is not stalled,
+    or the hub would blame the NVR for its own shortage."""
+    control('stall-ms 2000')
+    v = rtsp_play()
+    try:
+        control('no-headroom')
+        v.settimeout(0.3)
+        closed, end = False, time.time() + 6
+        while time.time() < end and not closed:
+            try:
+                closed = v.recv(65536) == b''
+            except (socket.timeout, ConnectionError):
+                closed = closed or False
+        check('a viewer the hub sends nothing, short of buffers, is not closed as stalled', not closed)
+    finally:
+        control('headroom')
+        control('stall-ms 30000')
+        v.close()
+
+
+@case(pc=True)
 def the_overview_says_why_the_nvr_cannot_be_on_this_network(s):
     """The NVR not listening is the worst a hub can say. When its address is not on the Wi-Fi network the hub joined, the
     hub says so, with both; and when the fixed address, where the NVR looks for the hub, is saved for another network."""

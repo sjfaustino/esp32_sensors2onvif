@@ -39,7 +39,7 @@ seeds = {
     18: b'Digest username="admin", realm="SensorCam", nonce="abcdef", uri="rtsp://h/stream", response="0123"',
     19: b'http://192.168.1.10:8123/api/webhook/hub', 20: b'YWRtaW46cGFzc3dvcmQx', 21: b'hub.lan, alarm.lan',
     22: wsse, 23: wsse, 24: mqtt, 25: b'net.hookwd=3', 26: b'AA-BB-CC-DD-EE-01',
-    27: struct.pack('<IIII', 0x4B505431, 11, 0x50524F46, 1),
+    27: struct.pack('<IIIII', 0x4B505432, 11, 0x50524F46, 1, 2),
     29: b'late=300\nhw=1,4,3,4,1,1\nsaid.every=3600\nsaid.chip=13\nsaid.version=1.0.0\nsaid.hw=1,4,3,4,1,1\n',
     30: b'name=Front gate\nhold=30\nzone=interior\n',
     31: b'sensorcam-backup sealed 2 pbkdf2-sha256 600000 ' + b'00' * 16 + b'\n' + base64.b64encode(bytes(24 + 16 + 40)) + b'\n',

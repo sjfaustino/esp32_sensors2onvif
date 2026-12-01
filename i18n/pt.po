@@ -4529,6 +4529,10 @@ msgid "networks swapped"
 msgstr "redes trocadas"
 
 msgctxt "message"
+msgid "{0}, losing {1} notifications that were waiting to be sent"
+msgstr "{0}, perdendo {1} notificações que esperavam ser enviadas"
+
+msgctxt "message"
 msgid "{0} made {1} its main Wi-Fi network, as the NVR's address is on it and not on the main one before, which is now the backup"
 msgstr "{0} fez de {1} a sua rede Wi-Fi principal, porque o endereço do NVR está nela e não na principal anterior, que passa a ser a de reserva"
 

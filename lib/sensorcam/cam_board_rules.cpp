@@ -138,7 +138,7 @@ int CamWifiPlan::step(const Pass& p) {
   return act;
 }
 
-std::string CamWifiPlan::describe() const {
+std::string CamWifiPlan::describe(uint32_t now) const {
   auto known = [](int8_t f) { return f < 0 ? "not known" : f ? "yes" : "no"; };
   std::string s = std::string("trying the ") + (trying_ ? "backup" : "main network");
   if (!nvr_) return s + "; no NVR address";
@@ -146,7 +146,8 @@ std::string CamWifiPlan::describe() const {
   s += std::string("; it listened on the main network: ") + (heardOn_[0] ? "yes" : "no") + ", on the backup: " + (heardOn_[1] ? "yes" : "no");
   if (seeking_) s += "; trying the backup for the NVR";
   if (nvrAway_)
-    s += "; the NVR away since " + std::to_string(nvrSince_ / 1000) + " s, looking for the backup after " + std::to_string(nvrWait_ / 1000) + " s";
+    s += "; the NVR away for " + std::to_string((now - nvrSince_) / 1000) + " s, the backup looked for after " + std::to_string(nvrWait_ / 1000) +
+         " s";
   return s;
 }
 
@@ -220,7 +221,8 @@ bool camSetupMayOpen(CamSetupKey key, const CamSetupButton& b, uint32_t now, int
 
 // ---- what is kept through a restart ----
 
-static_assert(sizeof(CamKept) == 16 && offsetof(CamKept, cause) == 4 && offsetof(CamKept, updateMark) == 8 && offsetof(CamKept, needNvr) == 12,
+static_assert(sizeof(CamKept) == 20 && offsetof(CamKept, cause) == 4 && offsetof(CamKept, updateMark) == 8 && offsetof(CamKept, needNvr) == 12 &&
+                  offsetof(CamKept, notificationsWaiting) == 16,
               "what is kept through a restart changed: change CAM_KEPT_MARK, then these checks");
 static_assert(RESTART_CAUSES == 15, "a new restart cause: add it at the end, so a cause kept by the firmware before still means the same");
 
@@ -257,9 +259,11 @@ bool camStartPlanned(bool softwareReset, uint32_t cause) {
   }
 }
 
-uint32_t camReadKept(CamKept& kept, bool softwareReset) {
+uint32_t camReadKept(CamKept& kept, bool softwareReset, uint32_t* lost) {
   bool ours = kept.mark == CAM_KEPT_MARK;
   uint32_t cause = softwareReset && ours && kept.cause < RESTART_CAUSES ? kept.cause : (uint32_t)RESTART_UNKNOWN;
+  if (lost) *lost = ours && kept.notificationsWaiting <= 1000 ? kept.notificationsWaiting : 0;
+  kept.notificationsWaiting = 0;
   if (!ours) kept.updateMark = 0;  // not this layout's, so not an update to prove either
   kept.mark = CAM_KEPT_MARK;
   kept.cause = RESTART_UNKNOWN;

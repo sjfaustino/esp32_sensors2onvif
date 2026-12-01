@@ -6,9 +6,10 @@ import e2e_common as common
 class HookCatcher:
     """A pretend webhook receiver on this PC: each message's type and body (received), and its path and headers (heads)."""
 
-    def __init__(self, refuse=0):
+    def __init__(self, refuse=0, code=500):
         self.received, self.heads = [], []
-        self.refuse = refuse  # how many messages to answer with HTTP 500, as a server that is restarting
+        self.refuse = refuse  # how many messages to answer with an error, as a server that is restarting
+        self.code = code      # that error: 500 as while it restarts, 400 for a message it will never take
         self.refused = []
         catcher = self
 
@@ -18,7 +19,7 @@ class HookCatcher:
                 if catcher.refuse > 0:
                     catcher.refuse -= 1
                     catcher.refused.append(body)
-                    self.send_response(500)
+                    self.send_response(catcher.code)
                     self.send_header('Content-Length', '0')
                     self.end_headers()
                     return
@@ -247,6 +248,44 @@ def webhook(s):
               and get_json('/api/webhook')['language'] == 'pt')
     finally:
         api('POST', '/api/webhook', 'url=&alerts=1&problems=1&language=en')
+        hook.close()
+
+
+@case(pc=True)
+def a_notification_refused_for_what_it_is_is_not_held(s):
+    """A message its server refuses for what it is, with an HTTP 400, would be refused again: it is dropped at once, so
+    it cannot hold back the alerts behind it for half an hour."""
+    hook = HookCatcher(refuse=1, code=400)
+    try:
+        api('POST', '/api/webhook', f'url={hook.url}&alerts=1&problems=1')
+        dropped = get_json('/api/webhook')['dropped']
+        api('POST', '/api/webhook/test', 'x=1')
+        get(f'/sensor?{sid(1)}')
+        check('the refused one was dropped, and the alert after it came at once', hook.wait_for(1)
+              and json.loads(hook.received[0][1])['event'] == 'alert', [b for _, b in hook.received])
+        check('and counted as dropped', get_json('/api/webhook')['dropped'] == dropped + 1, get_json('/api/webhook'))
+        clear(1)
+    finally:
+        hook.close()
+
+
+@case(pc=True)
+def a_notification_waits_while_the_hub_is_off_its_network(s):
+    """Off its network the hub tries nothing, so no try is spent where it cannot get through: the alert waits, and goes
+    once the hub is back."""
+    hook = HookCatcher()
+    try:
+        api('POST', '/api/webhook', f'url={hook.url}&alerts=1&problems=1')
+        control('offline')
+        get(f'/sensor?{sid(1)}')
+        time.sleep(3)
+        check('nothing is sent while the hub is off its network', not hook.received and not hook.refused, hook.received)
+        check('the alert waits', get_json('/api/webhook')['waiting'] >= 1, get_json('/api/webhook'))
+        control('online')
+        check('and is sent once it is back', hook.wait_for(1) and json.loads(hook.received[0][1])['event'] == 'alert', hook.received)
+        clear(1)
+    finally:
+        control('online')
         hook.close()
 
 

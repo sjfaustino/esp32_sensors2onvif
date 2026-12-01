@@ -29,6 +29,12 @@ before that, a new minor version may change settings or the messages.
 - `tools/hub_serial.py` reads the hub's serial log over USB without restarting it, and sends it a command such as
   `swap-networks`.
 
+- A notification of an alert or a problem is tried 8 times over about 37 minutes, each wait three times the last, so
+  it outlasts a router or its server restarting; it had been dropped after 3 tries 10 seconds apart, so a router
+  restart lost every alert's notification sent meanwhile. Nothing is tried while the hub is off its network. A message
+  refused with an HTTP 4xx (not 408 or 429) is dropped at once rather than holding back those behind it. Notifications
+  still waiting at a restart are counted through it, and the **hub started** event says how many were lost.
+
 ### Fixed
 
 - `tools/watch_hub.py` no longer stops on a reply cut short or garbled, from the hub or the notification service:

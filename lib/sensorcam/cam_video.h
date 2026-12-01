@@ -73,6 +73,7 @@ class CamVideo {
   // The NVR's address, 0 for none: it always gets a video connection, in place of the oldest that is not its own, as
   // without the video it records nothing at an alert.
   void setNvr(uint32_t peer) { nvr_ = peer; }
+  void setStallMs(uint32_t ms) { stallMs_ = ms; }  // for the PC tests
   uint32_t nvrLetIn() const { return nvrLetIn_; }
 
  private:
@@ -97,6 +98,7 @@ class CamVideo {
   void acceptViewer(uint32_t now);
   uint32_t nvr_ = 0;
   uint32_t nvrLetIn_ = 0;
+  uint32_t stallMs_ = CAM_RTSP_STALL_MS;
   void serviceConn(RtspConn& c, bool readable, bool writable, uint32_t now);
   void request(RtspConn& c, const std::string& text, uint32_t now);
   void flush(RtspConn& c, uint32_t now);

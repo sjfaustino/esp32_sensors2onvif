@@ -14,6 +14,7 @@
 #include "cam_frames.h"
 #include "cam_net.h"
 #include "cam_soap.h"
+#include "cam_text.h"
 #include "cam_server_internal.h"
 
 // The parts are the server's, with its defaults for any the board left out.
@@ -265,6 +266,8 @@ void CamAlarm::noteHubStart(uint32_t now) {
   bool offKnown = clockOk && lastAlive_ >= CAM_CLOCK_VALID_AFTER && t >= lastAlive_ && (int64_t)(t - lastAlive_) < (int64_t)CAM_AGE_UNKNOWN;
   uint32_t off = offKnown ? (uint32_t)(t - lastAlive_) : CAM_AGE_UNKNOWN;
   std::string reason = cfg_.startReason.empty() ? std::string("unknown") : cfg_.startReason;
+  if (cfg_.notificationsLost)  // nothing else would show they never came
+    reason = camText("{0}, losing {1} notifications that were waiting to be sent", {reason, std::to_string(cfg_.notificationsLost)});
   hubEvent(CAM_EVENT_HUB_STARTED, reason, off, camEventMessage(CAM_EVENT_HUB_STARTED, cfg_.hostName, reason, off, false), !cfg_.startPlanned);
   // A crash loop otherwise shows only as the hub missing for a moment now and then. The starts are counted from the
   // history, so it needs the clock.

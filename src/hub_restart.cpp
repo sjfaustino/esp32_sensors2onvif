@@ -20,12 +20,16 @@ static bool unproven = false;
 // The only object in the memory a restart leaves alone, so it stays at the same place from one firmware to the next;
 // its layout and marks are in cam_board_rules.h.
 RTC_NOINIT_ATTR static CamKept kept;
+static uint32_t lostNotifications = 0;  // waiting when the hub last stopped
+
+uint32_t notificationsLostAtStart() { return lostNotifications; }
+void noteNotificationsWaiting(uint32_t n) { kept.notificationsWaiting = n; }
 
 void restartBegin(SensorCamServer** server) {
   server_ = server;
   esp_ota_img_states_t state;
   unproven = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY;
-  lastCause = camReadKept(kept, esp_reset_reason() == ESP_RST_SW);
+  lastCause = camReadKept(kept, esp_reset_reason() == ESP_RST_SW, &lostNotifications);
 }
 
 void requestRestart(RestartCause cause) {

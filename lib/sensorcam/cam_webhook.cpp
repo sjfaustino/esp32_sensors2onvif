@@ -89,15 +89,20 @@ void CamWebhookSender::queue(const std::string& title, int priority, const std::
 }
 
 void CamWebhookSender::tick(uint32_t now, bool mayConnect) {
-  if (post_.idle() && hooks_.ready(now) && mayConnect) start(now);
+  if (online_ && post_.idle() && hooks_.ready(now) && mayConnect) start(now);
 }
 
 void CamWebhookSender::serve(fd_set& rd, fd_set& wr, uint32_t now) {
   if (!post_.idle() && post_.service(FD_ISSET(post_.fd(), &rd), FD_ISSET(post_.fd(), &wr), now)) {
+    // A 4xx answer, but for a timeout or too many requests, is a refusal of the message itself: dropped, not sent again.
+    const char* r = post_.result();
+    bool refusal = strncmp(r, "HTTP 4", 6) == 0 && strcmp(r, "HTTP 408") != 0 && strcmp(r, "HTTP 429") != 0;
     if (post_.delivered())
       hooks_.takeOldest();
+    else if (refusal)
+      hooks_.refused();
     else
-      hooks_.failed(now);                                  // as while its server restarts: sent again shortly
+      hooks_.failed(now);                                  // as while its server restarts: sent again in a while
     hooks_.noteResult(post_.result(), chip_->wallTime());  // last, as the one step that needs memory: running out then loses only the note
   }
 }
