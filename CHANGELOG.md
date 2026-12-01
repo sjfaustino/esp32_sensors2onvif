@@ -49,6 +49,8 @@ before that, a new minor version may change settings or the messages.
 
 ### Fixed
 
+- **Fix** beside "A test alert sent, and its recording found on the NVR" in the Overview's list did nothing: it
+  linked to the Overview, already open. It opens **Test everything**, as the Getting started button does.
 - The hub's own events from its first seconds after a start, before the clock is set, such as **on backup network**,
   had no time in the history for good. They are kept back and logged with their times once the clock is set; their
   notifications still go at once.

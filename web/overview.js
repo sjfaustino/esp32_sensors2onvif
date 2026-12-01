@@ -309,7 +309,19 @@
             null,
             el("span", { className: i.ok ? "yes" : "no", textContent: i.ok ? "✓ " : "✗ " }),
             i.text,
-            i.ok ? "" : el("a", { href: "#" + i.view, textContent: tr("Fix") }),
+            // A step done on this page, as the test, has its own action: its link would go nowhere, as the page is open.
+            i.ok
+              ? ""
+              : el("a", {
+                  href: "#" + i.view,
+                  textContent: tr("Fix"),
+                  onclick: i.run
+                    ? (ev) => {
+                        ev.preventDefault();
+                        i.run();
+                      }
+                    : null,
+                }),
           ),
         ),
       );

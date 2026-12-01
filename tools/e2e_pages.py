@@ -298,6 +298,14 @@ def test_the_first_steps(page):
     page.click('#wizBack')
     page.wait_for_selector('#wizard', state='visible')
     check('and comes back when asked', page.is_visible('#wizard'))
+    # The test is done on the Overview itself: its Fix in the list opens it, as its link alone would go nowhere there.
+    item = page.locator('#ovReady li', has_text='on the NVR').first
+    if item.locator('a').count():
+        item.locator('a').click()
+        opened = page.wait_for_selector('dialog[open]', timeout=5000)
+        check("the test's Fix in the list opens the test", opened is not None and
+              ('Test everything' in opened.text_content() or 'No sensor yet' in opened.text_content()), opened and opened.text_content()[:80])
+        page.keyboard.press('Escape')
 
 
 def test_notifications_page(page):
