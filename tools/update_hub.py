@@ -175,6 +175,29 @@ def health_line(hub):
             f"problems: {', '.join(p if isinstance(p, str) else json.dumps(p) for p in o.get('problems') or []) or 'none'}")
 
 
+def set_output(name, value):
+    """A step output, when run by GitHub Actions."""
+    path = os.environ.get('GITHUB_OUTPUT')
+    if path:
+        with open(path, 'a', encoding='utf-8') as f:
+            f.write(f'{name}={value}\n')
+
+
+def behind(runs):
+    """Whether the hub, running the version runs, is behind this checkout's commit: not on it, nor on a commit after it.
+    A version that names no commit known here, or a build with changes never committed, is taken as behind, so the hub
+    is brought to a known commit."""
+    if runs.endswith('-modified'):
+        return True
+    head = git('rev-parse', 'HEAD')
+    m = re.search(r'-g([0-9a-f]{7,40})$', runs)
+    ref = m.group(1) if m else runs
+    sha = git('rev-parse', '--verify', '--quiet', ref + '^{commit}') if ref else ''
+    if not sha:
+        return True
+    return subprocess.run(['git', 'merge-base', '--is-ancestor', head, sha], cwd=ROOT).returncode != 0
+
+
 def main():
     parser = argparse.ArgumentParser(description='Update a hub over the network and watch that it keeps the firmware.')
     parser.add_argument('host', help="the hub's address, such as 192.168.1.50")
@@ -183,6 +206,10 @@ def main():
     parser.add_argument('--untested', action='store_true', help="send a build CI has not passed, or not committed")
     parser.add_argument('--release', metavar='TAG', help='send a published release, such as v0.6.0, instead of a build')
     parser.add_argument('--port', type=int, default=80, help="the hub's web port (default 80)")
+    parser.add_argument('--wait-alert', type=float, default=0, metavar='MIN',
+                        help='minutes to wait for an alert on the hub to end before giving up (default 0: give up at once)')
+    parser.add_argument('--if-behind', action='store_true',
+                        help='do nothing if the hub runs this commit already, or one after it, as a scheduled run catching up')
     args = parser.parse_args()
 
     hub = Hub(args.host, password(), args.port)
@@ -193,8 +220,24 @@ def main():
         s = hub.status()
     except OSError as e:
         fail(f'the hub at {args.host} did not answer: {e}. {diagnose(args.host, args.port)}')
-    if s.get('active'):
-        fail('an alert is active; an update would pause the video the NVR records. Try again once it is over')
+    # An update pauses the video the NVR records, so it never starts during an alert; someone walking past during a
+    # deploy is waited out, not a failure.
+    waited_until = time.time() + args.wait_alert * 60
+    while s.get('active'):
+        if time.time() >= waited_until:
+            fail('an alert is active; an update would pause the video the NVR records. Try again once it is over'
+                 + (f' (waited {args.wait_alert:g} minutes)' if args.wait_alert else ''))
+        print('an alert is active: waiting for it to end before updating')
+        time.sleep(15)
+        try:
+            s = hub.status()
+        except OSError as e:
+            fail(f'the hub stopped answering while an alert was waited out: {e}. {diagnose(args.host, args.port)}')
+    runs = before.get('Firmware version', '')
+    if args.if_behind and not args.release and not behind(runs):
+        print(f'the hub runs {runs}, this commit or one after it: nothing to do')
+        set_output('updated', 'false')
+        return
     if s.get('delayed_waiting'):
         print(f"note: {s['delayed_waiting']} alert(s) wait for the NVR; the hub keeps them and replays them after the update")
     print(f"the hub runs {before.get('Firmware version')}; {health_line(hub)}")

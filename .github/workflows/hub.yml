@@ -10,6 +10,11 @@ on:
     workflows: [Checks]
     types: [completed]
     branches: [main, initial-firmware]
+  # A hub left behind, as while it was out of reach, catches up: the newest pushed commit Checks passed, put on only
+  # if the hub runs an older one. Scheduled runs come from the default branch's copy of this file.
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,13 +26,25 @@ concurrency:
 
 jobs:
   hub:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: [self-hosted, hub]
     timeout-minutes: 40
     steps:
+      - name: Which commit
+        id: commit
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_run") { $sha = "${{ github.event.workflow_run.head_sha }}" }
+          else { $sha = gh run list --workflow Checks --event push --status success --limit 1 --json headSha --jq '.[0].headSha' }
+          if (-not $sha) { throw "no pushed commit has passed Checks" }
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "sha=$sha`n")
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ steps.commit.outputs.sha }}
           fetch-depth: 0  # the version is named with git describe, and tools/update_hub.py checks the commit is pushed
 
       # This PC goes where its user goes, and the hub is reached from elsewhere through a tunnel that may be down: a hub
@@ -47,7 +64,10 @@ jobs:
           }
           [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "ok=$($ok.ToString().ToLower())`n")
           if (-not $ok) {
-            Write-Output "::notice::Skipped: the hub at $env:HUB_HOST is out of reach of this runner. Run this job again once it is."
+            # After a push it is worth a look: the commit has not reached the hub, though the next scheduled run tries
+            # again. A scheduled run that finds it out of reach is only a notice, or there would be one an hour.
+            $kind = if ("${{ github.event_name }}" -eq "workflow_run") { "warning" } else { "notice" }
+            Write-Output "::${kind}::Skipped: the hub at $env:HUB_HOST is out of reach of this runner. The hourly run tries again."
             [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Skipped: the hub at $env:HUB_HOST was out of reach`nNothing was put on it. Run this job again once it is in reach.`n")
           }
 
@@ -57,14 +77,15 @@ jobs:
         run: Copy-Item $env:HUB_SECRETS include/secrets.h
 
       - name: The build onto the hub, signed, and kept through its trial
+        id: update
         if: steps.reach.outputs.ok == 'true'
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
-        run: py tools/update_hub.py $env:HUB_HOST --env esp32s3
+        run: py tools/update_hub.py $env:HUB_HOST --env esp32s3 --wait-alert 15 ${{ github.event_name != 'workflow_run' && '--if-behind' || '' }}
 
       - name: What only the board can show
-        if: steps.reach.outputs.ok == 'true'
+        if: steps.reach.outputs.ok == 'true' && steps.update.outputs.updated != 'false'
         shell: powershell
         run: py tools/hub_smoke.py $env:HUB_HOST
 

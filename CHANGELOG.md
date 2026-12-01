@@ -39,9 +39,13 @@ before that, a new minor version may change settings or the messages.
   notification says what the hub ran before too. The hub keeps the version it last ran, so a firmware put on by cable,
   or an update undone, shows as well. An event's detail holds 39 characters, not 25, in the same 96-byte record.
 
-- CI's hub job is skipped, with a notice, when the hub does not answer at all from its runner, as when that PC is away
+- CI's hub job is skipped, with a warning, when the hub does not answer at all from its runner, as when that PC is away
   or the tunnel is down, rather than failing for something that says nothing of the commit. A hub that answers and then
-  fails the update or its checks still fails it.
+  fails the update or its checks still fails it. An hourly run puts the newest pushed commit Checks passed on a hub
+  left behind, and does nothing to one that runs it or a later one (`tools/update_hub.py --if-behind`). An alert on
+  the hub is waited out, up to 15 minutes, rather than failing the job (`--wait-alert`).
+- The events page shows the history newest first by time: the hub's events from before its clock was set are written
+  after those logged meanwhile.
 
 ### Fixed
 

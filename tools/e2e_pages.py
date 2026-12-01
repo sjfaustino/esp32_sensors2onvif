@@ -516,6 +516,27 @@ def test_the_bar_says_why_the_nvr_cannot_hear_the_hub(page):
         api('POST', '/api/nvr', 'ip=')
 
 
+def test_the_history_is_shown_by_time(page):
+    """The hub's events from before its clock was set are written once it is, after those logged meanwhile: the page
+    shows the history newest first by time, whatever order it was written in, and leaves one without a time where it is."""
+    base = next(e for e in get_json('/api/events') if e['sensor'] == 'hub')  # a real one, with every field the page reads
+    written = [  # as the history holds them, the last written first
+        dict(base, received='2026-12-01T12:00:05Z', detail='early-written-last'),
+        dict(base, received='2026-12-01T12:00:30Z', detail='logged-meanwhile'),
+        dict(base, received=None, detail='no-time'),
+        dict(base, received='2026-12-01T11:00:00Z', detail='before-the-start'),
+    ]
+    page.route('**/api/events', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps(written)))
+    try:
+        page.goto(URL + '#events')
+        page.wait_for_selector('#evTable tr:nth-child(4)')
+        text = page.text_content('#evTable')
+        order = sorted(['early-written-last', 'logged-meanwhile', 'no-time', 'before-the-start'], key=text.find)
+        check('newest first by time, the one without a time where it was', order == ['logged-meanwhile', 'early-written-last', 'no-time', 'before-the-start'], order)
+    finally:
+        page.unroute('**/api/events')
+
+
 def test_the_hubs_label(page):
     """Device info prints a label for the hub, with its page's address, its setup network, its pairing fingerprint and
     its serial number, and the printed page holds the label alone."""
@@ -1136,6 +1157,7 @@ def page_cases(nvr, storage):
         ('the_floor_plan_by_signal', on_page(test_the_floor_plan_by_signal)),
         ('status_lights', on_page(test_status_lights)),
         ('the_bar_says_why_the_nvr_cannot_hear_the_hub', on_page(test_the_bar_says_why_the_nvr_cannot_hear_the_hub)),
+        ('the_history_is_shown_by_time', on_page(test_the_history_is_shown_by_time)),
         ('the_hubs_label', on_page(test_the_hubs_label)),
         ('a_newer_release_is_offered', on_page(test_a_newer_release_is_offered)),
         ('every_page_opens', test_every_page_opens),

@@ -263,12 +263,32 @@
     return chip(what, kind);
   }
   const PAGE = 25; // events shown at first, and added by Show more
+  // Newest first by when each was received. The hub's own events from before its clock was set are written once it is,
+  // after those logged meanwhile, so the history's order is not always the time's. One without a time stays where it
+  // is, and those between such are sorted among themselves.
+  function byTime(list) {
+    const out = [];
+    let run = [];
+    const flush = () => {
+      out.push(...run.sort((a, b) => Date.parse(b.received) - Date.parse(a.received)));
+      run = [];
+    };
+    for (const e of list) {
+      if (e.received) run.push(e);
+      else {
+        flush();
+        out.push(e);
+      }
+    }
+    flush();
+    return out;
+  }
   let events = [],
     showing = PAGE;
   const opened = new Set(); // the events whose explanation is open, by eventKey
   async function loadEvents() {
     try {
-      events = await call("GET", "/api/events");
+      events = byTime(await call("GET", "/api/events"));
       const seen = [...new Set(events.map((e) => e.sensor))].sort(),
         chosen = $("evSensor").value;
       $("evSensor").replaceChildren(
