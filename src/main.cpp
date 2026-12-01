@@ -390,8 +390,10 @@ static void serialCommands() {
       Serial.println(ok ? "The main and backup networks are swapped; restarting."
                         : "Only one network is saved, or it could not be saved: nothing changed.");
       if (ok) restartFor(RESTART_NEW_WIFI);
+    } else if (command == "wifi-state") {  // what the Wi-Fi rules know, to check them on the board without an outage
+      Serial.println(wifiState().c_str());
     } else if (!command.empty()) {
-      Serial.println("Commands: swap-networks");
+      Serial.println("Commands: swap-networks, wifi-state");
     }
   }
 }

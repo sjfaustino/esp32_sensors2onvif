@@ -204,6 +204,10 @@ void CamVideo::serviceConn(RtspConn& c, bool readable, bool writable, uint32_t n
     }
   }
   if (c.fd >= 0 && (writable || !c.out.empty())) flush(c, now);  // a new reply is tried at once
+  // A playing connection stalls only while something waits to go to it: so an NVR that lost power, whose connection
+  // goes silent rather than closing, is found, and not one that had nothing, as while the hub skips frames short of
+  // network buffers, which would count against the NVR (CamOnvifEvents::nvrListening).
+  if (c.fd >= 0 && c.playing && c.packetPos >= c.packetLen && c.outPos >= c.out.size() && !c.video.frame) c.activityAt = now;
   // Not playing, a connection's time runs from its opening, not from what it last sent: anyone could otherwise keep
   // both by sending a request now and then without the password, and keep the NVR's video out.
   if (c.fd >= 0 && (c.playing ? now - c.activityAt > CAM_RTSP_STALL_MS : now - c.openedAt > CAM_RTSP_IDLE_MS)) closeConn(c);

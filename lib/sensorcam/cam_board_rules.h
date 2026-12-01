@@ -4,6 +4,7 @@
 // is in cam_timing.h.
 #pragma once
 #include <stdint.h>
+#include <functional>
 #include <string>
 #include "cam_config.h"
 #include "cam_timing.h"
@@ -41,8 +42,10 @@ class CamWifiPlan {
     bool scanDone = false;    // the scan SCAN asked for has ended
     bool mainSeen = false;    // and found the main network
     bool backupSeen = false;  // or the backup
-    // The NVR, on the network joined: its address is set, it is not on this network, and it listens.
-    bool nvrSet = false, nvrElsewhere = false, nvrListening = false;
+    // The NVR: its address, 0 for none; on the network joined, whether it is not on it, and whether the NVR listens.
+    // What was learnt of it is forgotten when its address changes, as that is another NVR, or the same one elsewhere.
+    uint32_t nvrAddress = 0;
+    bool nvrElsewhere = false, nvrListening = false;
   };
   int step(const Pass& p);                      // the actions, as bits
   void triedFromStart(uint32_t now);            // the board's first try, at the start
@@ -50,9 +53,13 @@ class CamWifiPlan {
   int trying() const { return trying_; }        // 0 the main network, 1 the backup
   bool seekingNvr() const { return seeking_; }  // trying the backup, as the NVR is not on the main network
   void networksSwapped();                       // the board swapped them, as SWAP asked: the joined one is the main
+  // What it knows, in a line, for the serial command wifi-state: the network tried, where the NVR's address is and
+  // where it listened, and whether the hub is looking for it.
+  std::string describe() const;
 
  private:
   int trying_ = 0;
+  uint32_t nvr_ = 0;  // the NVR address what follows was learnt for
   // Whether the NVR's address is on each network, as last joined: -1 not known, 0 no, 1 yes.
   int8_t fits_[2] = {-1, -1};
   // The NVR listened while the hub was on each network: there it reaches the hub, across a router if not on it, so an
@@ -75,6 +82,32 @@ class CamWifiPlan {
   int sameTries_ = 0;  // the network being tried, tried again after turning the hub away
   uint32_t tryAt_ = 0;
   bool hadGuest_ = false;
+};
+
+// The plan as the board carries it out, every decision but the radio's and the flash's own: the plan's step, the
+// swap it asks for, and which network the hub is on, noted after both, so a swap is never told as a move onto the
+// backup; and when the joined network's name is read, which is a copy on the board, so only once it may have changed.
+class CamWifiKeeper {
+ public:
+  // One pass. savedName(0 or 1) is a saved network's name, as the swap leaves it; joinedName() reads the joined one's;
+  // swap() swaps the saved networks, saved, and says whether it did. The actions left for the board: the plan's, without SWAP.
+  int step(const CamWifiPlan::Pass& p, const std::function<std::string(int)>& savedName, const std::function<std::string()>& joinedName,
+           const std::function<bool()>& swap);
+  CamWifiPlan& plan() { return plan_; }
+  const std::string& joined() const { return joined_; }  // the network joined, as last read
+  bool onBackup() const { return onBackup_; }            // by the network joined; kept as it was while off both
+  uint32_t onBackupSince() const { return backupAt_; }
+  int takeMove();      // +1 when the hub joined its backup since the last call, -1 back on its main one, else 0
+  bool takeSwapped();  // true once after the backup became the main network, as the NVR is on it
+
+ private:
+  CamWifiPlan plan_;
+  std::string joined_;
+  bool joinedRead_ = false;
+  bool onBackup_ = false;
+  uint32_t backupAt_ = 0;
+  int move_ = 0;
+  bool swapped_ = false;
 };
 
 // ---- the clock ----

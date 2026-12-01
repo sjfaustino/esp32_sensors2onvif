@@ -870,7 +870,9 @@ channel. The serial heartbeat always shows all three ports, and the address the 
 settings over USB, which also erases its Wi-Fi networks. Typing `swap-networks` and Enter in a serial terminal on the
 board's USB port, at 115200 baud, swaps the main and backup networks and restarts the hub: for a hub that cannot be
 reached on the network it is on. `python tools/hub_serial.py` reads the serial log without restarting the hub, as
-most serial terminals do on opening the port, and `--send swap-networks` sends that command.
+most serial terminals do on opening the port, and `--send swap-networks` sends that command. `wifi-state` says what
+the hub knows of its networks: the one it is on, whether the NVR's address is on each and whether the NVR listened
+there, and whether it is looking for the NVR.
 
 | Request | Effect |
 |---|---|

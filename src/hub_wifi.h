@@ -23,6 +23,7 @@ bool backupNetworkInfo(std::string& name, uint32_t& forS);
 // +1 when the hub joined its backup network since the last call, -1 when it got back on its main one, else 0.
 int takeNetworkMove();
 bool takeNetworksSwapped();  // true once after the hub made its backup the main network, as the NVR is on it
+std::string wifiState();     // what the Wi-Fi rules know, in a line: CamWifiPlan::describe
 uint32_t wifiDrops();        // since the start, for the heartbeat and the radio test
 uint8_t wifiDropReason();    // the last drop's, as Wi-Fi gives it
 

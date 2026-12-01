@@ -37,10 +37,12 @@ int CamWifiPlan::step(const Pass& p) {
     hadGuest_ = false;
     sameTries_ = 0;
     if (p.setupOpen) act |= CLOSE_SETUP;
-    if (!p.nvrSet) {
+    if (p.nvrAddress != nvr_) {  // none, or another: nothing learnt holds
+      nvr_ = p.nvrAddress;
       fits_[0] = fits_[1] = -1;
       heardOn_[0] = heardOn_[1] = false;
-    } else {
+    }
+    if (nvr_) {
       fits_[trying_] = p.nvrElsewhere ? 0 : 1;
       heardOn_[trying_] = heardOn_[trying_] || p.nvrListening;
     }
@@ -134,6 +136,59 @@ int CamWifiPlan::step(const Pass& p) {
     }
   }
   return act;
+}
+
+std::string CamWifiPlan::describe() const {
+  auto known = [](int8_t f) { return f < 0 ? "not known" : f ? "yes" : "no"; };
+  std::string s = std::string("trying the ") + (trying_ ? "backup" : "main network");
+  if (!nvr_) return s + "; no NVR address";
+  s += std::string("; the NVR's address on the main network: ") + known(fits_[0]) + ", on the backup: " + known(fits_[1]);
+  s += std::string("; it listened on the main network: ") + (heardOn_[0] ? "yes" : "no") + ", on the backup: " + (heardOn_[1] ? "yes" : "no");
+  if (seeking_) s += "; trying the backup for the NVR";
+  if (nvrAway_)
+    s += "; the NVR away since " + std::to_string(nvrSince_ / 1000) + " s, looking for the backup after " + std::to_string(nvrWait_ / 1000) + " s";
+  return s;
+}
+
+int CamWifiKeeper::step(const CamWifiPlan::Pass& p, const std::function<std::string(int)>& savedName, const std::function<std::string()>& joinedName,
+                        const std::function<bool()>& swap) {
+  // Which network the hub is on can only have changed when it joined one, or the saved ones were swapped: only then is
+  // a name read, each a copy on the board.
+  bool fresh = p.connected && !joinedRead_;
+  if (fresh) joined_ = joinedName();
+  joinedRead_ = p.connected;
+  int act = plan_.step(p);
+  if (act & CamWifiPlan::SWAP) {
+    act &= ~CamWifiPlan::SWAP;
+    if (swap()) {
+      plan_.networksSwapped();
+      onBackup_ = false;  // on the main network now: a swap of its own, not a move between them
+      swapped_ = fresh = true;
+    }
+  }
+  std::string backup = fresh ? savedName(1) : std::string();
+  if (p.connected && !backup.empty()) {
+    bool b = joined_ == backup && joined_ != savedName(0);
+    if (b != onBackup_) {
+      onBackup_ = b;
+      backupAt_ = p.now;
+      move_ = b ? 1 : -1;
+    }
+  }
+  if (act & (CamWifiPlan::TRY_MAIN | CamWifiPlan::TRY_BACKUP)) joinedRead_ = false;  // read again once joined, however quickly
+  return act;
+}
+
+int CamWifiKeeper::takeMove() {
+  int m = move_;
+  move_ = 0;
+  return m;
+}
+
+bool CamWifiKeeper::takeSwapped() {
+  bool s = swapped_;
+  swapped_ = false;
+  return s;
 }
 
 // ---- the NVR's network ----

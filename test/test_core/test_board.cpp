@@ -253,12 +253,14 @@ static void an_address_is_on_a_network_by_its_mask() {
 }
 
 namespace {
+const uint32_t NVR = 0xE608A8C0, OTHER_NVR = 0x0A01A8C0;  // two NVR addresses, as the board has them
 // The hub joined to its main network, where the NVR's address is not, and the NVR not listening.
 struct NvrAway : Wifi {
   uint32_t t = 2000;
   NvrAway() {
     p.connected = true;
-    p.nvrSet = p.nvrElsewhere = true;
+    p.nvrAddress = NVR;
+    p.nvrElsewhere = true;
     at(t);
   }
 };
@@ -298,7 +300,7 @@ static void the_hub_makes_the_network_the_nvr_is_on_its_main_one() {
 // backup, as an older firmware made a backup the main network after one outage, and kept the hub away from it for good.
 static void a_backup_joined_in_an_outage_is_not_made_the_main_network() {
   Wifi w;
-  w.p.nvrSet = true;
+  w.p.nvrAddress = NVR;
   TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(1001 + CAM_WIFI_TRY_MS));
   w.p.connected = true;  // the backup, where the NVR's address is
   TEST_ASSERT_EQUAL(0, w.at(2000 + CAM_WIFI_TRY_MS));
@@ -321,11 +323,130 @@ static void an_nvr_that_listened_here_and_went_off_is_not_looked_for_elsewhere()
   TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
   w.p.nvrListening = false;  // switched off
   for (int i = 1; i <= 4; i++) TEST_ASSERT_EQUAL(0, w.at(w.t + i * CAM_WIFI_BACK_MOST_MS));
-  w.p.nvrSet = false;  // its address cleared: what was learnt of it goes too
+  w.p.nvrAddress = 0;  // its address cleared: what was learnt of it goes too
   TEST_ASSERT_EQUAL(0, w.at(w.t += 5 * CAM_WIFI_BACK_MOST_MS));
-  w.p.nvrSet = true;
+  w.p.nvrAddress = NVR;
   TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
   TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_NVR_AWAY_MS));
+}
+
+// Another NVR address is another NVR, or the same one moved: what the hub learnt of the last does not hold, as that it
+// listened from here and so is across a router, which would keep the hub from looking for the new one elsewhere.
+static void another_nvr_address_forgets_what_was_learnt_of_the_last() {
+  NvrAway w;
+  w.p.nvrListening = true;
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
+  w.p.nvrListening = false;
+  w.p.nvrAddress = OTHER_NVR;  // the NVR replaced, on the other network
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_NVR_AWAY_MS));
+  std::string said = w.plan.describe();
+  TEST_ASSERT_TRUE(said.find("on the main network: no") != std::string::npos);
+  TEST_ASSERT_TRUE(said.find("it listened on the main network: no") != std::string::npos);
+}
+
+namespace {
+// The keeper over the board's two saved networks, which its swap swaps; counts the reads of the joined network's name.
+struct Kept {
+  CamWifiKeeper k;
+  CamWifiPlan::Pass p;
+  std::string saved[2] = {"UZO", "Fabrica"};
+  std::string on;  // the network joined, as the radio would name it
+  int reads = 0;
+  bool swapWorks = true;
+  Kept() {
+    p.now = 1000;
+    p.haveMain = p.haveBackup = true;
+    k.plan().triedFromStart(p.now);
+  }
+  int at(uint32_t now) {
+    p.now = now;
+    int act = k.step(
+        p, [&](int i) { return saved[i]; },
+        [&] {
+          reads++;
+          return on;
+        },
+        [&] {
+          if (swapWorks) std::swap(saved[0], saved[1]);
+          return swapWorks;
+        });
+    p.justLost = false;
+    return act;
+  }
+};
+}  // namespace
+
+// Gone to the backup for the NVR and found it there: told once as a swap, never as joining the backup, nor back on
+// the main network; and SWAP is the keeper's to carry out, not left for the board.
+static void the_keeper_tells_a_swap_as_one_and_never_as_a_move_onto_the_backup() {
+  Kept w;
+  w.p.connected = true;
+  w.on = "UZO";
+  w.p.nvrAddress = NVR;
+  w.p.nvrElsewhere = true;
+  uint32_t t = 2000;
+  w.at(t);
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(t += CAM_WIFI_NVR_AWAY_MS));
+  w.p.scanDone = w.p.backupSeen = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(t += 1000));
+  w.p.connected = false;
+  w.p.justLost = true;
+  w.p.scanDone = w.p.backupSeen = false;
+  w.at(t += 100);
+  w.p.connected = true;
+  w.on = "Fabrica";
+  w.p.nvrElsewhere = false;
+  TEST_ASSERT_EQUAL(0, w.at(t += 5000));  // SWAP carried out, not returned
+  TEST_ASSERT_EQUAL_STRING("Fabrica", w.saved[0].c_str());
+  TEST_ASSERT_TRUE(w.k.takeSwapped());
+  TEST_ASSERT_FALSE(w.k.takeSwapped());  // once
+  TEST_ASSERT_EQUAL(0, w.k.takeMove());  // no move told
+  TEST_ASSERT_FALSE(w.k.onBackup());
+  TEST_ASSERT_EQUAL(0, w.k.plan().trying());
+  w.at(t += 1000);
+  TEST_ASSERT_EQUAL(0, w.k.takeMove());
+}
+
+// Each move between the networks is told once: onto the backup in an outage of the main network, and back.
+static void the_keeper_tells_each_move_between_the_networks_once() {
+  Kept w;
+  w.at(1001 + CAM_WIFI_TRY_MS);  // the main network did not answer: trying the backup
+  w.p.connected = true;
+  w.on = "Fabrica";
+  w.at(2000 + CAM_WIFI_TRY_MS);
+  TEST_ASSERT_EQUAL(1, w.k.takeMove());
+  TEST_ASSERT_TRUE(w.k.onBackup());
+  TEST_ASSERT_EQUAL(2000 + CAM_WIFI_TRY_MS, w.k.onBackupSince());
+  w.at(3000 + CAM_WIFI_TRY_MS);
+  TEST_ASSERT_EQUAL(0, w.k.takeMove());  // once
+  w.p.connected = false;
+  w.p.justLost = true;
+  w.at(4000 + CAM_WIFI_TRY_MS);
+  w.p.connected = true;
+  w.on = "UZO";
+  w.at(5000 + CAM_WIFI_TRY_MS);
+  TEST_ASSERT_EQUAL(-1, w.k.takeMove());  // back on the main network
+  TEST_ASSERT_FALSE(w.k.onBackup());
+  TEST_ASSERT_FALSE(w.k.takeSwapped());
+}
+
+// The joined network's name is a copy on the board: read once on joining, and again after a try, never on every pass.
+static void the_keeper_reads_the_network_name_only_when_it_may_have_changed() {
+  Kept w;
+  w.p.connected = true;
+  w.on = "UZO";
+  for (int i = 0; i < 50; i++) w.at(2000 + i);
+  TEST_ASSERT_EQUAL(1, w.reads);
+  TEST_ASSERT_EQUAL_STRING("UZO", w.k.joined().c_str());
+  w.p.connected = false;
+  w.p.justLost = true;
+  w.at(3000);
+  w.p.connected = true;
+  w.on = "Fabrica";
+  w.at(3001);
+  TEST_ASSERT_EQUAL(2, w.reads);
+  TEST_ASSERT_EQUAL_STRING("Fabrica", w.k.joined().c_str());
 }
 
 // The other network does not have the NVR either: the hub goes home, and does not look again.
@@ -378,6 +499,10 @@ void runBoardTests() {
   RUN_TEST(an_nvr_that_listens_from_another_network_keeps_the_hub_where_it_is);
   RUN_TEST(a_network_without_the_nvr_either_is_not_tried_again);
   RUN_TEST(an_nvr_that_listened_here_and_went_off_is_not_looked_for_elsewhere);
+  RUN_TEST(another_nvr_address_forgets_what_was_learnt_of_the_last);
+  RUN_TEST(the_keeper_tells_a_swap_as_one_and_never_as_a_move_onto_the_backup);
+  RUN_TEST(the_keeper_tells_each_move_between_the_networks_once);
+  RUN_TEST(the_keeper_reads_the_network_name_only_when_it_may_have_changed);
   RUN_TEST(a_try_for_the_nvr_that_fails_goes_home_and_waits_longer);
   RUN_TEST(the_setup_network_password_is_the_compiled_one_or_the_hub_password_or_none);
   RUN_TEST(what_is_kept_through_a_restart_reads_back_only_when_this_layout_wrote_it);

@@ -12,12 +12,17 @@ before that, a new minor version may change settings or the messages.
   connection as reachable. The watcher keeps its state and log in `~/.sensors2onvif-watch`, apart from the signing key.
 - CI runs the node project's mixed-versions check against each commit of the hub, for the node's two newest releases,
   so a hub that would leave released nodes unheard fails before it can be released.
-
 - The hub prefers the Wi-Fi network its NVR is on. On each network it joins it sees whether the NVR's address is on
   it; on the main network without it, while the NVR does not listen, it looks for the backup after 5 minutes and tries
   it, and if the NVR's address is there, makes the backup the main network, saved, so every start and outage goes to
-  it first. Networks saved the wrong way round had kept a hub on the network without its NVR for days, every alert
-  missing it.
+  it first, logged and sent as the new event **networks swapped**. Networks saved the wrong way round had kept a hub
+  on the network without its NVR for days, every alert missing it. An NVR that has listened from the network the hub
+  is on is across a router from it, and is not looked for elsewhere once switched off; what the hub learnt is
+  forgotten when the NVR's address changes.
+- The NVR counts as not listening a minute after the video it keeps open stops and does not start again, as when its
+  power is cut, rather than once its subscription has been quiet for 10 minutes. A video connection stalls only while
+  something waits to go to it, so frames the hub skips, short of network buffers, never count against the NVR.
+- The serial command `wifi-state` says what the hub knows of its networks and its NVR.
 - The top bar and the Overview say why the NVR does not listen when the hub can tell: its address is not on the Wi-Fi
   network joined. The bar also says when the fixed address is saved for another network than the one joined, as the
   NVR looks for the hub at that address.

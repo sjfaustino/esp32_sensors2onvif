@@ -11,7 +11,7 @@
 #include "hub_restart.h"
 #include "hub_settings.h"
 
-static CamWifiPlan plan;       // which network to try, and when the setup network opens: cam_board_rules.h
+static CamWifiKeeper keeper;   // which network to try, when the setup network opens, and which the hub is on: cam_board_rules.h
 static CamSetupButton button;  // a blank hub's open setup network waits for it: camSetupMayOpen
 static DNSServer dnsServer;
 static bool setupOpen = false;
@@ -64,7 +64,7 @@ void wifiBegin() {
       ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   if (settings.wifiSsid[0].length()) {
     tryNetwork(0);
-    plan.triedFromStart(millis());
+    keeper.plan().triedFromStart(millis());
   }
 }
 
@@ -150,48 +150,16 @@ static void closeSetup() {
   Serial.println("Joined Wi-Fi; setup network closed.");
 }
 
-// Which of the two networks the hub is on, by the one joined: the plan already counts a try at the main network as
-// back, and a try that fails would then tell the backup twice. Kept as it was while off both.
-static bool onBackup = false;
-static uint32_t backupAt = 0;
-static int networkMove = 0;
-static bool swapped = false;  // the networks were swapped since the last takeNetworksSwapped
-// The name of the network joined, read once when it is joined rather than on every pass: each reading is a copy.
-static String joinedName;
-static bool joinedRead = false;
-
-static void readJoined(bool connected) {
-  if (connected && !joinedRead) joinedName = WiFi.SSID();
-  joinedRead = connected;
-}
-
-static void noteWhichNetwork(bool connected, uint32_t now) {
-  if (!connected || !settings.wifiSsid[1].length()) return;
-  bool backup = joinedName == settings.wifiSsid[1] && joinedName != settings.wifiSsid[0];
-  if (backup == onBackup) return;
-  onBackup = backup;
-  backupAt = now;
-  networkMove = backup ? 1 : -1;
-}
-
 bool backupNetworkInfo(std::string& name, uint32_t& forS) {
-  if (!onBackup) return false;
+  if (!keeper.onBackup()) return false;
   name = settings.wifiSsid[1].c_str();
-  forS = (millis() - backupAt) / 1000;
+  forS = (millis() - keeper.onBackupSince()) / 1000;
   return true;
 }
 
-int takeNetworkMove() {
-  int move = networkMove;
-  networkMove = 0;
-  return move;
-}
-
-bool takeNetworksSwapped() {
-  bool was = swapped;
-  swapped = false;
-  return was;
-}
+int takeNetworkMove() { return keeper.takeMove(); }
+bool takeNetworksSwapped() { return keeper.takeSwapped(); }
+std::string wifiState() { return keeper.plan().describe(); }
 
 bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool nvrListening) {
   CamWifiPlan::Pass p;
@@ -226,43 +194,38 @@ bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool
     Serial.println("The setup network's 15 minutes are up; press the button to open it again.");
   }
   IPAddress nvr;
-  p.nvrSet = nvr.fromString(nvrIp.c_str()) && (uint32_t)nvr != 0;
-  p.nvrElsewhere = p.nvrSet && connected && !camSameNetwork((uint32_t)WiFi.localIP(), (uint32_t)WiFi.subnetMask(), (uint32_t)nvr);
+  p.nvrAddress = nvr.fromString(nvrIp.c_str()) ? (uint32_t)nvr : 0;
+  p.nvrElsewhere = p.nvrAddress && connected && !camSameNetwork((uint32_t)WiFi.localIP(), (uint32_t)WiFi.subnetMask(), p.nvrAddress);
   p.nvrListening = nvrListening;
-  readJoined(connected);
-  const String& joined = joinedName;
-  int act = plan.step(p);
-  // The NVR is on the backup, not the main network: the backup becomes the main network, saved, before the network the
-  // hub is on is noted, so the move is never told as onto the backup; it is told as a swap of its own.
-  if (act & CamWifiPlan::SWAP) {
-    std::string was = settings.wifiSsid[0].c_str();
-    if (swapNetworks()) {
-      plan.networksSwapped();
-      Serial.printf("The NVR's address %s is on %s, not on %s: %s is now the main network.\n", nvrIp.c_str(), joined.c_str(), was.c_str(),
-                    joined.c_str());
-      onBackup = false;  // on the main network now, so its own event, not a move between them
-      swapped = true;
-    } else {
-      Serial.println("The NVR is on the backup network, but the networks could not be swapped: nothing was saved.");
-    }
-  }
-  noteWhichNetwork(connected, p.now);
+  // The swap, done and told only when the plan asks for it: the names are read then, not on every pass.
+  int act = keeper.step(
+      p, [](int i) { return std::string(settings.wifiSsid[i].c_str()); }, [] { return std::string(WiFi.SSID().c_str()); },
+      [&] {
+        std::string was = settings.wifiSsid[0].c_str(), now = settings.wifiSsid[1].c_str();
+        if (!swapNetworks()) {
+          Serial.println("The NVR is on the backup network, but the networks could not be swapped: nothing was saved.");
+          return false;
+        }
+        Serial.printf("The NVR's address %s is on %s, not on %s: %s is now the main network.\n", nvrIp.c_str(), now.c_str(), was.c_str(),
+                      now.c_str());
+        return true;
+      });
+  const std::string& joined = keeper.joined();
   if (act & CamWifiPlan::CLOSE_SETUP) closeSetup();
   if (act & CamWifiPlan::OPEN_SETUP) openSetup();
   if (act & CamWifiPlan::TRY_MAIN) tryNetwork(0);
   if (act & CamWifiPlan::TRY_BACKUP) tryNetwork(1);
-  if (act & (CamWifiPlan::TRY_MAIN | CamWifiPlan::TRY_BACKUP)) joinedRead = false;  // read again once joined, however quickly
   if (act & CamWifiPlan::STOP_TRYING) WiFi.disconnect(false);  // tries move the radio, which would drop whoever is on the setup network
   if (act & CamWifiPlan::SCAN) scanForOther();
   if ((act & (CamWifiPlan::TRY_MAIN | CamWifiPlan::TRY_BACKUP)) && connected) {
-    const char* to = settings.wifiSsid[plan.trying()].c_str();
-    if (plan.seekingNvr())
+    const char* to = settings.wifiSsid[keeper.plan().trying()].c_str();
+    if (keeper.plan().seekingNvr())
       Serial.printf("The NVR's address %s is not on %s, and the NVR is not listening; trying %s, where it may be.\n", nvrIp.c_str(), joined.c_str(),
                     to);
     else
       Serial.printf("The main network %s is back; leaving %s for it.\n", to, joined.c_str());
   }
-  return plan.guest();
+  return keeper.plan().guest();
 }
 
 void serveSetupNetwork() {
