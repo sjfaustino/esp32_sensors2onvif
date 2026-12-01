@@ -49,6 +49,8 @@ bool storeWifi();                   // both networks, as they are in settings
 bool rememberWifi(const std::string& ssid, const std::string& password, bool backup);
 bool storeTime(const CamTime& t);
 bool storeSchedule(const CamSchedule& s);
+// The firmware version the hub ran at its last start, empty for none known, and now this one.
+std::string firmwareBefore(const char* now);
 bool storeNvr(const std::string& ip);
 bool storeLeds(const CamLedPins& p);
 bool storeAddress(const CamAddress& a, const String& network);  // a fixed address for that network, or DHCP

@@ -525,16 +525,33 @@ static void a_small_storage_keeps_a_smaller_history_that_always_saves() {
   TEST_ASSERT_EQUAL_STRING(sampleEvent(99).text, log.recent(0).text);
 }
 
+// An event in the older firmware's memory layout, as its copy of memory held it.
+static CamLegacyEvent legacy(const CamEvent& e) {
+  CamLegacyEvent o{};
+  o.received = e.received;
+  o.age = e.age;
+  memcpy(o.sensor, e.sensor, sizeof(o.sensor));
+  snprintf(o.text, sizeof(o.text), "%s", e.text);
+  o.kind = e.kind;
+  o.active = e.active;
+  o.delayed = e.delayed;
+  o.battery = e.battery;
+  o.targetCount = e.targetCount;
+  memcpy(o.targets, e.targets, sizeof(o.targets));
+  o.offS = e.offS;
+  return o;
+}
+
 static void the_older_firmwares_history_is_kept() {
   std::string folder = tempFolder("cam_event_log_legacy");
   CamStorage storage(folder);
   // Its newest events as a copy of memory, with the count and next position: three events, the newest at index 2.
-  std::string blob(16 + 64 * sizeof(CamEvent), '\0');
-  uint32_t header[4] = {0x31564543, (uint32_t)sizeof(CamEvent), 3, 3};
+  std::string blob(16 + 64 * sizeof(CamLegacyEvent), '\0');
+  uint32_t header[4] = {0x31564543, (uint32_t)sizeof(CamLegacyEvent), 3, 3};
   memcpy(&blob[0], header, sizeof(header));
   for (int i = 0; i < 3; i++) {
-    CamEvent e = sampleEvent(i);
-    memcpy(&blob[16 + i * sizeof(CamEvent)], &e, sizeof(e));
+    CamLegacyEvent e = legacy(sampleEvent(i));
+    memcpy(&blob[16 + i * sizeof(CamLegacyEvent)], &e, sizeof(e));
   }
   storage.writeFile("events.bin", blob.data(), blob.size());
   storage.writeFile("events.csv", "old line\n", 9);
@@ -550,8 +567,8 @@ static void the_older_firmwares_history_is_kept() {
   // A failed update is undone, and the older firmware starts a new file: its events go after the log's.
   header[2] = header[3] = 2;
   for (int i = 0; i < 2; i++) {
-    CamEvent e = sampleEvent(10 + i);
-    memcpy(&blob[16 + i * sizeof(CamEvent)], &e, sizeof(e));
+    CamLegacyEvent e = legacy(sampleEvent(10 + i));
+    memcpy(&blob[16 + i * sizeof(CamLegacyEvent)], &e, sizeof(e));
   }
   memcpy(&blob[0], header, sizeof(header));
   storage.writeFile("events.bin", blob.data(), blob.size());

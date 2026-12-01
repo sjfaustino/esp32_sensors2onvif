@@ -14,7 +14,8 @@ struct Outside : CamAlarmOutside {
   bool nvrToldSince(uint32_t) const override { return listening && shown; }
   bool downloadingHistory() const override { return false; }
   void notifyHook(int, CamEventKind kind, bool) override { hooks.push_back(kind); }
-  void notifyHubHook(CamEventKind, const std::string&, const std::string&) override {}
+  std::string hubMessage;  // the last hub event's notification
+  void notifyHubHook(CamEventKind, const std::string&, const std::string& message) override { hubMessage = message; }
   void sensorReset(int) override {}
   void sensorsRescanned(bool) override {}
   int sent(CamEventKind kind) const {
@@ -639,6 +640,51 @@ static void the_start_is_logged_with_how_long_the_hub_was_off() {
   TEST_ASSERT_TRUE(e.active);  // not asked for, so worth a look
 }
 
+// The NVR not listening when the hub restarted: its listening again after the restart is logged, as it would have
+// been without one, and its not listening is not logged again.
+static void the_nvr_listening_again_after_a_restart_is_logged() {
+  Rig before("cam_alarm_nvr_back");
+  before.outside.listening = false;
+  before.start();
+  before.run(4 * 60 * 1000);
+  TEST_ASSERT_EQUAL(1, before.logged(CAM_EVENT_NVR_GONE));
+  Rig after(before, CamConfig());
+  after.outside.listening = false;
+  after.start();
+  after.run(4 * 60 * 1000);
+  TEST_ASSERT_EQUAL(1, after.logged(CAM_EVENT_NVR_GONE));  // the one from before, not a second
+  after.outside.listening = true;
+  after.run(100);
+  TEST_ASSERT_EQUAL(1, after.logged(CAM_EVENT_NVR_BACK));
+}
+
+// A start on another firmware says which, in the history and the notification, and what it ran before; and the
+// notifications the restart lost.
+static void a_start_on_another_firmware_says_which() {
+  Rig before("cam_alarm_firmware");
+  before.start();
+  before.run(100);
+  CamConfig cfg;
+  cfg.startReason = "Firmware update";
+  cfg.firmwareVersion = "v0.10.2-13-g249505b";
+  cfg.firmwareBefore = "v0.10.2-12-gac73a15";
+  cfg.firmwareChanged = true;
+  cfg.notificationsLost = 2;
+  Rig after(before, cfg);
+  after.start();
+  after.alarm.networkUp();
+  after.run(100);
+  const CamEvent& e = after.alarm.log().recent(0);
+  TEST_ASSERT_EQUAL(CAM_EVENT_HUB_STARTED, e.kind);
+  TEST_ASSERT_EQUAL_STRING("Firmware update: v0.10.2-13-g249505b", e.text);
+  const std::string& m = after.outside.hubMessage;
+  TEST_ASSERT_TRUE(m.find("(Firmware update, now v0.10.2-13-g249505b)") != std::string::npos);
+  TEST_ASSERT_TRUE(m.find("it ran v0.10.2-12-gac73a15 before") != std::string::npos);
+  TEST_ASSERT_TRUE(m.find("2 notifications waiting to be sent were lost") != std::string::npos);
+  // Too long for the detail with why: the version alone, which is what changed.
+  TEST_ASSERT_EQUAL_STRING("now v0.10.2-13-g249505b-modified", camStartDetail("Power on or reset button", "v0.10.2-13-g249505b-modified").c_str());
+}
+
 static void the_start_waits_for_the_clock_before_it_is_logged() {
   Rig r("cam_alarm_no_clock");
   r.chip.wall = 1000;  // not set
@@ -896,6 +942,8 @@ void runAlarmTests() {
   RUN_TEST(a_timed_disarm_that_ends_while_the_hub_is_off_is_over_at_the_start);
   RUN_TEST(the_start_is_logged_with_how_long_the_hub_was_off);
   RUN_TEST(the_start_waits_for_the_clock_before_it_is_logged);
+  RUN_TEST(a_start_on_another_firmware_says_which);
+  RUN_TEST(the_nvr_listening_again_after_a_restart_is_logged);
   RUN_TEST(a_battery_that_will_run_out_within_a_week_is_reported_once);
   RUN_TEST(battery_readings_need_the_clock);
   RUN_TEST(the_table_reads_sensors_nodes_and_their_settings);

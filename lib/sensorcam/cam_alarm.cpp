@@ -46,6 +46,15 @@ void CamAlarm::begin() {
   uint32_t used = 0, total = 0;
   if (chip_->storageUsage(used, total)) log_.setFileMax(camLogFileMax(total, HISTORY_ROOM));  // a smaller history on small storage
   log_.load();
+  // The NVR not listening when the hub stopped, as the history's last word on it says, is so still until it listens:
+  // so that is logged, as it would have been had the hub not restarted, and not its going again.
+  for (int n = 0; n < log_.count(); n++) {
+    uint8_t kind = log_.recent(n).kind;
+    if (kind == CAM_EVENT_NVR_GONE || kind == CAM_EVENT_NVR_BACK) {
+      nvrGone_ = kind == CAM_EVENT_NVR_GONE;
+      break;
+    }
+  }
   loadWaiting();
   std::string alive;
   if (storage_.readFile(ALIVE_FILE, alive, 16) && alive.size() == 8) {  // seconds since 1970, little-endian
@@ -265,10 +274,16 @@ void CamAlarm::noteHubStart(uint32_t now) {
   startNoted_ = true;
   bool offKnown = clockOk && lastAlive_ >= CAM_CLOCK_VALID_AFTER && t >= lastAlive_ && (int64_t)(t - lastAlive_) < (int64_t)CAM_AGE_UNKNOWN;
   uint32_t off = offKnown ? (uint32_t)(t - lastAlive_) : CAM_AGE_UNKNOWN;
+  // The detail, kept in the history in English and translated where it is shown: why, and the firmware it runs now if
+  // that changed. The message says what it ran before too, and how many notifications the restart lost, which nothing
+  // else would show.
   std::string reason = cfg_.startReason.empty() ? std::string("unknown") : cfg_.startReason;
-  if (cfg_.notificationsLost)  // nothing else would show they never came
-    reason = camText("{0}, losing {1} notifications that were waiting to be sent", {reason, std::to_string(cfg_.notificationsLost)});
-  hubEvent(CAM_EVENT_HUB_STARTED, reason, off, camEventMessage(CAM_EVENT_HUB_STARTED, cfg_.hostName, reason, off, false), !cfg_.startPlanned);
+  if (cfg_.firmwareChanged && !cfg_.firmwareVersion.empty()) reason = camStartDetail(reason, cfg_.firmwareVersion);
+  std::string message = camEventMessage(CAM_EVENT_HUB_STARTED, cfg_.hostName, reason, off, false);
+  if (cfg_.firmwareChanged && !cfg_.firmwareBefore.empty()) message += camText("; it ran {0} before", {cfg_.firmwareBefore});
+  if (cfg_.notificationsLost)
+    message += camText("; {0} notifications waiting to be sent were lost with the restart", {std::to_string(cfg_.notificationsLost)});
+  hubEvent(CAM_EVENT_HUB_STARTED, reason, off, message, !cfg_.startPlanned);
   // A crash loop otherwise shows only as the hub missing for a moment now and then. The starts are counted from the
   // history, so it needs the clock.
   if (cfg_.startPlanned || !clockOk) return;

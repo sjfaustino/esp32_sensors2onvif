@@ -227,6 +227,15 @@ bool storeLeds(const CamLedPins& l) {
   return ok;
 }
 
+std::string firmwareBefore(const char* now) {
+  std::string before;
+  withPrefs("hub", [&](Preferences& p) {
+    before = p.getString("firmware", "").c_str();
+    return before == now || putText(p, "firmware", now);
+  });
+  return before;
+}
+
 bool storeNvr(const std::string& ip) {
   return withPrefs("net", [&](Preferences& p) { return putText(p, "nvrip", ip.c_str()); });
 }

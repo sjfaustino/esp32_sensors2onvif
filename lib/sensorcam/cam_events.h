@@ -54,6 +54,9 @@ std::vector<const char*> camEventNames();
 // The one wording of each event's notification. who is the sensor, as "Gate (AA-BB-CC-DD-EE-01/1)", or for the hub's own
 // events the hub's name. detail and offS are those of a hub event.
 std::string camEventMessage(uint8_t kind, const std::string& who, const std::string& detail, uint32_t offS, bool delayed);
+// The detail of a start on another firmware: "Firmware update: v0.10.3", or only "now v0.10.3" when both are too
+// long for an event's detail.
+std::string camStartDetail(const std::string& reason, const std::string& version);
 
 // The daily check Notifications can send: one message saying the system works, whose absence says it does not.
 struct CamDailyCheck {
@@ -95,8 +98,9 @@ struct CamEvent {
   time_t received = 0;
   uint32_t age = 0;      // how long ago it happened, as the sensor said
   char sensor[22] = "";  // AA-BB-CC-DD-EE-FF/255, or "hub" for the hub's own events
-  // A sensor event's sensor name, or a hub event's detail, such as why the hub started. Sent as "name" or "detail".
-  char text[26] = "";
+  // A sensor event's sensor name, or a hub event's detail, such as why the hub started and the firmware it runs now.
+  // Sent as "name" or "detail". 40 bytes, of which a firmware before took 26, reading the rest as unused.
+  char text[40] = "";
   uint8_t kind = CAM_EVENT_REPORT;  // a CamEventKind
   bool active = false;
   bool delayed = false;
@@ -104,6 +108,22 @@ struct CamEvent {
   uint8_t targetCount = 0;
   SensorTarget targets[CAM_MAX_TARGETS];
   uint32_t offS = CAM_AGE_UNKNOWN;  // how long the hub was off or off the network, at most, for those events
+};
+
+// An event as the older firmware kept it, as a copy of its memory, before the history was a file of records: the layout
+// CamEvent had then, its detail 26 bytes. Kept as it was, to read such a copy; CamEvent has changed since.
+struct CamLegacyEvent {
+  time_t received;
+  uint32_t age;
+  char sensor[22];
+  char text[26];
+  uint8_t kind;
+  bool active;
+  bool delayed;
+  uint8_t battery;
+  uint8_t targetCount;
+  SensorTarget targets[CAM_MAX_TARGETS];
+  uint32_t offS;
 };
 
 // One event on storage: 96 bytes, little-endian, the same on every machine, with a checksum so a record cut short by a

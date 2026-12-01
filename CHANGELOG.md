@@ -35,8 +35,15 @@ before that, a new minor version may change settings or the messages.
   refused with an HTTP 4xx (not 408 or 429) is dropped at once rather than holding back those behind it. Notifications
   still waiting at a restart are counted through it, and the **hub started** event says how many were lost.
 
+- A start on another firmware names it: **hub started** reads "Firmware update: v0.10.3" in the history, and its
+  notification says what the hub ran before too. The hub keeps the version it last ran, so a firmware put on by cable,
+  or an update undone, shows as well. An event's detail holds 39 characters, not 25, in the same 96-byte record.
+
 ### Fixed
 
+- **NVR listening again** was never logged when the hub restarted while the NVR was not listening, as it does for new
+  Wi-Fi settings: a start forgot it. The history's last word on the NVR is now where a start begins, so its listening
+  again is logged, and its not listening is not logged a second time.
 - `tools/watch_hub.py` no longer stops on a reply cut short or garbled, from the hub or the notification service:
   started again, it had counted from nought, so a hub always answering so was never told. Its "hub back" message now
   gives the hub's last restart, which it never found, and says the hub restarted whenever its uptime is less than it

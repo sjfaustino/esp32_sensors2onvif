@@ -299,6 +299,8 @@ struct CamConfig {
   std::string startReason;         // why the hub last started, for the "hub started" event
   bool startPlanned = false;       // asked for: an update, the restart button, new settings; not a crash or a power cut
   uint32_t notificationsLost = 0;  // notifications waiting when the hub stopped, which the restart lost
+  bool firmwareChanged = false;    // it ran another firmware, or none that said, before this start
+  std::string firmwareBefore;      // that firmware's version; empty when not known
   std::string snapshotSecret;      // random and kept on the hub; keys the snapshot address's token
   // The storage would not mount and was not blank, so it was left as it is rather than erased: it holds the nodes' keys,
   // the sensors and the history. The hub then knows no sensors, so the pages say it is not protecting.

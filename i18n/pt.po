@@ -4529,8 +4529,22 @@ msgid "networks swapped"
 msgstr "redes trocadas"
 
 msgctxt "message"
-msgid "{0}, losing {1} notifications that were waiting to be sent"
-msgstr "{0}, perdendo {1} notificações que esperavam ser enviadas"
+msgid "now {0}"
+msgstr "agora {0}"
+
+msgctxt "message"
+msgid "; it ran {0} before"
+msgstr "; antes corria {0}"
+
+msgctxt "message"
+msgid "; {0} notifications waiting to be sent were lost with the restart"
+msgstr "; perderam-se com o reinício {0} notificações que esperavam ser enviadas"
+
+msgid "{reason}: {version}"
+msgstr "{reason}: {version}"
+
+msgid "now {version}"
+msgstr "agora {version}"
 
 msgctxt "message"
 msgid "{0} made {1} its main Wi-Fi network, as the NVR's address is on it and not on the main one before, which is now the backup"

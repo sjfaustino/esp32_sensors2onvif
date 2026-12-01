@@ -17,6 +17,9 @@ static const size_t PENDING_MAX = 128 * CAM_EVENT_RECORD;  // while storage refu
 // Room kept for events waiting to be saved, so logging an alert needs no memory: they are saved on the next pass.
 static const size_t PENDING_KEPT = 8 * CAM_EVENT_RECORD;
 
+// Between why the hub started and the firmware it runs now, in a start's detail.
+static const char START_NOW[] = ": ";
+
 const char* camEventName(uint8_t kind, bool active, bool delayed) {
   switch (kind) {
     case CAM_EVENT_SILENT: return "went silent";
@@ -94,7 +97,15 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
     case CAM_EVENT_NVR_GONE: return camText("The NVR is not listening to {0}: alerts are not reaching it", {who});
     case CAM_EVENT_NVR_BACK: return camText("The NVR is listening to {0} again", {who});
     case CAM_EVENT_HUB_STARTED: {
-      std::string why = detail.empty() ? camText("unknown") : camText(detail.c_str());
+      size_t now = detail.find(START_NOW);  // the firmware it runs now, after why: see camStartDetail
+      std::string reason = detail.substr(0, now);
+      std::string why = reason.empty() ? std::string() : camText(reason.c_str());
+      std::string version = now != std::string::npos            ? detail.substr(now + strlen(START_NOW))
+                            : detail.compare(0, 4, "now ") == 0 ? detail.substr(4)
+                                                                : "";
+      if (now == std::string::npos && !version.empty()) why.clear();  // only the version, as both were too long
+      if (!version.empty()) why += (why.empty() ? "" : ", ") + camText("now {0}", {version});
+      if (why.empty()) why = camText("unknown");
       return known ? camText("{0} started ({1}), after being off for up to {2}", {who, why, camDurationText(offS)})
                    : camText("{0} started ({1})", {who, why});
     }
@@ -260,6 +271,11 @@ static uint32_t checksum(const uint8_t* p, size_t n) {  // FNV-1a
 
 // 0 version, 1 kind, 2 flags (1 active, 2 delayed), 3 battery, 4 received (8), 12 age, 16 offS, 20 target count,
 // 21 three targets of distance (2) and direction (1), 30 sensor (22), 52 text (26), 78 zeros, 92 checksum of bytes 0-91.
+std::string camStartDetail(const std::string& reason, const std::string& version) {
+  std::string both = reason + START_NOW + version;
+  return both.size() < sizeof(CamEvent::text) ? both : "now " + version;
+}
+
 void camEventEncode(const CamEvent& e, uint8_t out[CAM_EVENT_RECORD]) {
   memset(out, 0, CAM_EVENT_RECORD);
   out[0] = RECORD_VERSION;
@@ -281,6 +297,7 @@ void camEventEncode(const CamEvent& e, uint8_t out[CAM_EVENT_RECORD]) {
   memcpy(out + 52, e.text, sizeof(e.text));
   out[30 + sizeof(e.sensor) - 1] = 0;
   out[52 + sizeof(e.text) - 1] = 0;
+  static_assert(52 + sizeof(CamEvent::text) <= 92, "the detail runs into the checksum");
   put32(out + 92, checksum(out, 92));
 }
 
@@ -359,25 +376,38 @@ void CamEventLog::remember(const CamEvent& e) {
   added_++;
 }
 
-// The older firmware kept its newest 64 events as a copy of its memory. Its layout is CamEvent's, without offS on the
-// oldest firmware, so each record is read into the start of one.
+// The older firmware kept its newest 64 events as a copy of its memory, in CamLegacyEvent's layout. The oldest firmware
+// had no offS, so each record is read into the start of one.
 static void convertLegacy(const CamStorage& storage) {
-  static const size_t OLD_SIZE = (offsetof(CamEvent, offS) + alignof(CamEvent) - 1) / alignof(CamEvent) * alignof(CamEvent);
-  static_assert(OLD_SIZE != sizeof(CamEvent), "the saved size must tell the two layouts apart");
+  static const size_t OLD_SIZE = (offsetof(CamLegacyEvent, offS) + alignof(CamLegacyEvent) - 1) / alignof(CamLegacyEvent) * alignof(CamLegacyEvent);
+  static_assert(OLD_SIZE != sizeof(CamLegacyEvent), "the saved size must tell the two layouts apart");
   std::string blob;
   uint32_t header[4];
-  if (storage.readFile(LEGACY_BIN, blob, sizeof(header) + CamEventLog::RECENT * sizeof(CamEvent)) && blob.size() >= sizeof(header)) {
+  if (storage.readFile(LEGACY_BIN, blob, sizeof(header) + CamEventLog::RECENT * sizeof(CamLegacyEvent)) && blob.size() >= sizeof(header)) {
     memcpy(header, blob.data(), sizeof(header));
     size_t size = header[1];
-    bool ok = header[0] == 0x31564543 && (size == sizeof(CamEvent) || size == OLD_SIZE) &&
+    bool ok = header[0] == 0x31564543 && (size == sizeof(CamLegacyEvent) || size == OLD_SIZE) &&
               blob.size() == sizeof(header) + size * CamEventLog::RECENT && header[2] <= (uint32_t)CamEventLog::RECENT &&
               header[3] < (uint32_t)CamEventLog::RECENT;
     std::string records;
     for (uint32_t i = 0; ok && i < header[2]; i++) {  // oldest first
       size_t at = (header[3] + CamEventLog::RECENT - header[2] + i) % CamEventLog::RECENT;
+      CamLegacyEvent old{};
+      memcpy((void*)&old, blob.data() + sizeof(header) + at * size, size == sizeof(CamLegacyEvent) ? size : offsetof(CamLegacyEvent, offS));
       CamEvent e;
-      memcpy((void*)&e, blob.data() + sizeof(header) + at * size, size == sizeof(CamEvent) ? size : offsetof(CamEvent, offS));
-      if (size != sizeof(CamEvent)) e.offS = CAM_AGE_UNKNOWN;
+      e.received = old.received;
+      e.age = old.age;
+      memcpy(e.sensor, old.sensor, sizeof(e.sensor));
+      e.sensor[sizeof(e.sensor) - 1] = 0;
+      memcpy(e.text, old.text, sizeof(old.text));  // the longer detail now: the old one, ended
+      e.text[sizeof(old.text) - 1] = 0;
+      e.kind = old.kind;
+      e.active = old.active;
+      e.delayed = old.delayed;
+      e.battery = old.battery;
+      e.targetCount = old.targetCount <= CAM_MAX_TARGETS ? old.targetCount : 0;
+      memcpy(e.targets, old.targets, sizeof(e.targets));
+      e.offS = size == sizeof(CamLegacyEvent) ? old.offS : CAM_AGE_UNKNOWN;
       uint8_t r[CAM_EVENT_RECORD];
       camEventEncode(e, r);
       records.append((const char*)r, sizeof(r));
