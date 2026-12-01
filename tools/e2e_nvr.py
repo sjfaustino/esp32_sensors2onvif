@@ -532,6 +532,29 @@ def the_backup_network_is_told(s):
 
 
 @case(pc=True)
+def the_overview_says_why_the_nvr_cannot_be_on_this_network(s):
+    """The NVR not listening is the worst a hub can say. When its address is not on the Wi-Fi network the hub joined, the
+    hub says so, with both; and when the fixed address, where the NVR looks for the hub, is saved for another network."""
+    try:
+        api('POST', '/api/nvr', 'ip=192.168.8.230')
+        nvr = get_json('/api/overview')['nvr']
+        check('an NVR address off the network joined is told, with the address',
+              nvr['elsewhere'] is True and nvr['ip'] == '192.168.8.230' and nvr['listening'] is False, nvr)
+        control('joined Fabrica 192.168.8.192 255.255.255.0 Fabrica')
+        o = get_json('/api/overview')
+        check('and not once the hub is on its network', o['nvr']['elsewhere'] is False, o['nvr'])
+        check("the network joined and the fixed address's are given", o['network']['joined'] == 'Fabrica'
+              and o['network']['fixedFor'] == 'Fabrica', o['network'])
+        control('joined UZO 192.168.1.236 255.255.255.0 Fabrica')
+        o = get_json('/api/overview')
+        check('a fixed address saved for another network is given beside the one joined', o['nvr']['elsewhere'] is True
+              and o['network']['joined'] == 'UZO' and o['network']['fixedFor'] == 'Fabrica', o)
+    finally:
+        control('joined')
+        api('POST', '/api/nvr', 'ip=')
+
+
+@case(pc=True)
 def an_alert_push_takes_a_socket_from_a_page(s):
     """The board has 16 sockets, and a browser alone holds six. A push that finds none takes the place of the oldest web
     connection that is not the NVR's: an alert outranks a page."""

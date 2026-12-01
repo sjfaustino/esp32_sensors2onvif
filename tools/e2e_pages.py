@@ -495,6 +495,27 @@ def test_status_lights(page):
     finally:
         api('POST', '/api/leds', 'green=-1&red=-1&rgb=-1&lowOn=0')
 
+def test_the_bar_says_why_the_nvr_cannot_hear_the_hub(page):
+    """The NVR's address off the Wi-Fi network joined, and a fixed address saved for another network, each told in the
+    line at the top; the fixed address not while on the backup, which is the cause and told already."""
+    try:
+        api('POST', '/api/nvr', 'ip=192.168.8.230')
+        control('joined UZO 192.168.1.236 255.255.255.0 Fabrica')
+        page.goto(URL + '#overview')
+        check('the line at the top names the NVR address and the network joined',
+              wait_text(page, 'status', 'its address 192.168.8.230 is not on this Wi-Fi network, UZO', timeout=10), page.text_content('#status'))
+        check('and the fixed address saved for another network', wait_text(page, 'status', 'its fixed address is for Fabrica'),
+              page.text_content('#status'))
+        control('network-backup')
+        check('on the backup, which is said, the fixed address is not said again',
+              page_wait(page, lambda: 'backup Wi-Fi' in page.text_content('#status') and 'fixed address' not in page.text_content('#status'), timeout=10),
+              page.text_content('#status'))
+    finally:
+        control('network-main')
+        control('joined')
+        api('POST', '/api/nvr', 'ip=')
+
+
 def test_the_hubs_label(page):
     """Device info prints a label for the hub, with its page's address, its setup network, its pairing fingerprint and
     its serial number, and the printed page holds the label alone."""
@@ -1114,6 +1135,7 @@ def page_cases(nvr, storage):
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
         ('the_floor_plan_by_signal', on_page(test_the_floor_plan_by_signal)),
         ('status_lights', on_page(test_status_lights)),
+        ('the_bar_says_why_the_nvr_cannot_hear_the_hub', on_page(test_the_bar_says_why_the_nvr_cannot_hear_the_hub)),
         ('the_hubs_label', on_page(test_the_hubs_label)),
         ('a_newer_release_is_offered', on_page(test_a_newer_release_is_offered)),
         ('every_page_opens', test_every_page_opens),

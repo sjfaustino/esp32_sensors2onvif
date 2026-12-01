@@ -12,6 +12,16 @@ void CamWifiPlan::triedFromStart(uint32_t now) {
   tryAt_ = now;
 }
 
+void CamWifiPlan::networksSwapped() {
+  trying_ = 1 - trying_;
+  int8_t f = fits_[0];
+  fits_[0] = fits_[1];
+  fits_[1] = f;
+  onBackup_ = scanning_ = returning_ = nvrAway_ = seeking_ = false;
+  backWait_ = CAM_WIFI_BACK_FIRST_MS;
+  nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
+}
+
 int CamWifiPlan::step(const Pass& p) {
   int act = 0;
   auto tryNetwork = [&](int i) {
@@ -29,14 +39,17 @@ int CamWifiPlan::step(const Pass& p) {
     } else {
       fits_[trying_] = p.nvrElsewhere ? 0 : 1;
     }
-    seeking_ = false;  // joined: what it found is in fits_
-    int at = home(p.haveBackup);
-    if (trying_ == at || !p.haveMain || !p.haveBackup) {  // at home: back for good, so the next outage waits the least again
-      away_ = returning_ = false;
+    // On the backup it went to for the NVR, and the NVR's address is there: the backup is where the hub belongs. Only
+    // then, never for an outage, which once made a backup the main network for good.
+    bool found = seeking_ && trying_ == 1 && fits_[1] == 1 && fits_[0] == 0;
+    seeking_ = false;
+    if (found) return act | SWAP;
+    if (trying_ == 0 || !p.haveMain || !p.haveBackup) {  // on the main network: back for good, so the next outage waits the least again
+      onBackup_ = returning_ = false;
       backWait_ = CAM_WIFI_BACK_FIRST_MS;
-      // The NVR's address is not on this network and it does not listen: the other network may be where it is, unless
-      // it is known not to be.
-      if (!p.haveMain || !p.haveBackup || fits_[trying_] != 0 || fits_[1 - trying_] == 0 || p.nvrListening) {
+      // The NVR's address is not on this network and it does not listen: the backup may be where it is, unless it is
+      // known not to be.
+      if (trying_ != 0 || !p.haveMain || !p.haveBackup || fits_[0] != 0 || fits_[1] == 0 || p.nvrListening) {
         nvrAway_ = scanning_ = false;
         nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
         return act;
@@ -50,8 +63,8 @@ int CamWifiPlan::step(const Pass& p) {
         if (!p.scanDone) return act;
         scanning_ = false;
         nvrSince_ = p.now;
-        if (trying_ == 0 ? p.backupSeen : p.mainSeen) {
-          tryNetwork(1 - trying_);
+        if (p.backupSeen) {
+          tryNetwork(1);
           seeking_ = true;
         }
         return act;
@@ -63,8 +76,8 @@ int CamWifiPlan::step(const Pass& p) {
       return act;
     }
     nvrAway_ = false;
-    if (!away_) {
-      away_ = true;
+    if (!onBackup_) {
+      onBackup_ = true;
       backSince_ = p.now;
       scanning_ = false;
     }
@@ -72,8 +85,8 @@ int CamWifiPlan::step(const Pass& p) {
       if (!p.scanDone) return act;
       scanning_ = false;
       backSince_ = p.now;
-      if (at == 0 ? p.mainSeen : p.backupSeen) {
-        tryNetwork(at);
+      if (p.mainSeen) {
+        tryNetwork(0);
         returning_ = true;
       }
       return act;
@@ -84,12 +97,11 @@ int CamWifiPlan::step(const Pass& p) {
     }
     return act;
   }
-  away_ = scanning_ = false;
+  onBackup_ = scanning_ = false;
   if (!seeking_) nvrAway_ = false;
-  int at = home(p.haveBackup);
   if (!p.haveMain && !p.setupOpen) act |= OPEN_SETUP;
-  // Lost, home first; not when the hub left on purpose, for the other network, whose try then goes on.
-  if (p.justLost && p.haveMain && !seeking_ && !returning_) tryNetwork(at);
+  // Lost, the main network first; not when the hub left on purpose, for the other network, whose try then goes on.
+  if (p.justLost && p.haveMain && !seeking_ && !returning_) tryNetwork(0);
   bool guest = p.setupOpen && p.setupStations > 0;
   if (guest && !hadGuest_) act |= STOP_TRYING;
   hadGuest_ = guest;
@@ -101,19 +113,19 @@ int CamWifiPlan::step(const Pass& p) {
     sameTries_ = tries;
   }
   if (!guest && p.haveMain && p.now - tryAt_ > CAM_WIFI_TRY_MS) {
-    if (returning_) {  // home was seen but would not take the hub: the other again, and longer before the next look
+    if (returning_) {  // the main network was seen but would not take the hub: the backup again, and longer before the next look
       returning_ = false;
       backWait_ = backWait_ * 2 < CAM_WIFI_BACK_MOST_MS ? backWait_ * 2 : CAM_WIFI_BACK_MOST_MS;
     }
-    if (seeking_) {  // the other network would not take the hub: home again, with no setup network, and longer before the next look
+    if (seeking_) {  // the backup would not take the hub: the main network again, with no setup network, and longer before the next look
       seeking_ = false;
       nvrWait_ = nvrWait_ * 2 < CAM_WIFI_BACK_MOST_MS ? nvrWait_ * 2 : CAM_WIFI_BACK_MOST_MS;
-      tryNetwork(at);
-    } else if (trying_ == at && p.haveBackup) {
-      tryNetwork(1 - at);
+      tryNetwork(0);
+    } else if (trying_ == 0 && p.haveBackup) {
+      tryNetwork(1);
     } else {  // neither network worked: open the setup network and keep trying behind it
       if (!p.setupOpen) act |= OPEN_SETUP;
-      tryNetwork(at);
+      tryNetwork(0);
     }
   }
   return act;

@@ -10,6 +10,7 @@
 #include <mutex>
 #include <new>
 #include <random>
+#include <sstream>
 #include <string>
 #include <thread>
 #include "cam_long_range.h"
@@ -24,11 +25,12 @@ static const char ESPNOW_KEY[] = "test-espnow-key-0123456789";
 static bool setupOn = false;
 static bool firmwareRefused = false;            // the next update cannot start, as on a board short of memory
 static uint32_t diskTotal = 10u * 1024 * 1024;  // a pretend storage size, which the test can shrink
-static bool onBackupNet = false;                // as the board's hub on its backup network; see network-backup
-static std::string lastSent;                    // the last ESP-NOW message the hub sent, as hex: this build has no radio to send it on
-static std::string allSent;                     // every one since "all-sent" was last asked, each as lastSent, joined by ";"
-static CamLongRange longRange;                  // whether the radio would hear it, and the nodes answered in it, as on the board
-static std::string lastMode;                    // what the last ESP-NOW message went in, as the board's radio would send it: "lr" or "usual"
+static std::string joinedNet = "test-net", joinedIp = "127.0.0.1", joinedMask = "255.0.0.0", joinedFixedFor;  // see joined
+static bool onBackupNet = false;  // as the board's hub on its backup network; see network-backup
+static std::string lastSent;      // the last ESP-NOW message the hub sent, as hex: this build has no radio to send it on
+static std::string allSent;       // every one since "all-sent" was last asked, each as lastSent, joined by ";"
+static CamLongRange longRange;    // whether the radio would hear it, and the nodes answered in it, as on the board
+static std::string lastMode;      // what the last ESP-NOW message went in, as the board's radio would send it: "lr" or "usual"
 
 // As on the board when memory is short and broken up: a request for a block larger than this fails, as the board's does.
 static std::atomic<size_t> largestBlock{0};  // 0 for no limit
@@ -73,6 +75,16 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
   } else if (command == "network-backup" || command == "network-main") {  // the hub moves to its backup network, or back
     onBackupNet = command == "network-backup";
     hub.backupNetwork(onBackupNet, onBackupNet ? "test-backup" : "test-net");
+  } else if (command == "joined" || command.compare(0, 7, "joined ") == 0) {
+    // "joined NETWORK IP MASK [FIXED-FOR]": the network the hub is on, its address there, and the network its fixed
+    // address is saved for; "joined" alone, the loopback network again, where the tests' NVR is.
+    std::istringstream in(command.substr(command.size() > 7 ? 7 : command.size()));
+    std::string net, ip, mask, fixedFor;
+    in >> net >> ip >> mask >> fixedFor;
+    joinedNet = net.empty() ? "test-net" : net;
+    joinedIp = ip.empty() ? "127.0.0.1" : ip;
+    joinedMask = mask.empty() ? "255.0.0.0" : mask;
+    joinedFixedFor = fixedFor;
   } else if (command == "push-no-socket") {  // the next push finds no socket, as when the board's 16 are all taken
     camPostSocketsFail = 1;
   } else if (command == "end-alerts") {  // so the test need not wait out each hold
@@ -267,10 +279,11 @@ class TestRadio : public CamRadio {
     forS = 90;
     return true;
   }
-  bool joined(CamJoined& j) override {  // the loopback network, where the tests' NVR is
-    j.ip = inet_addr("127.0.0.1");
-    j.mask = inet_addr("255.0.0.0");
-    j.network = "test-net";
+  bool joined(CamJoined& j) override {  // the loopback network, where the tests' NVR is, unless the test says otherwise
+    j.ip = inet_addr(joinedIp.c_str());
+    j.mask = inet_addr(joinedMask.c_str());
+    j.network = joinedNet;
+    j.fixedFor = joinedFixedFor;
     return true;
   }
   bool setupActive() override { return setupOn; }

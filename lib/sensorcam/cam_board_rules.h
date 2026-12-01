@@ -15,9 +15,10 @@
 // stops the tries, as they move the radio and would drop that person.
 //
 // The NVR decides, over the order the networks were saved in: the hub learns, on each network it joins, whether the
-// NVR's address is on it, and the one that has it is its home, tried first and gone back to. On a network without it,
-// while the NVR does not listen, it looks for the other now and then and tries it, as an NVR that cannot reach the hub
-// records nothing. An NVR that listens across a router keeps the hub where it is.
+// NVR's address is on it. On the main network without it, while the NVR does not listen, it looks for the backup now
+// and then and tries it, as an NVR that cannot reach the hub records nothing; should the NVR's address be on the backup,
+// the backup becomes the main network, saved (SWAP), so every start and outage after goes to it first. An NVR that
+// listens across a router keeps the hub where it is.
 class CamWifiPlan {
  public:
   enum Action : int {  // to carry out in this order
@@ -27,6 +28,7 @@ class CamWifiPlan {
     TRY_BACKUP = 16,
     STOP_TRYING = 32,  // someone came onto the setup network: leave the network being tried
     SCAN = 64,         // look for the other network, in the background, without leaving the one joined
+    SWAP = 128,        // the NVR is on the backup and not the main network: swap them, saved, then networksSwapped()
   };
   struct Pass {
     uint32_t now = 0;
@@ -42,31 +44,29 @@ class CamWifiPlan {
     // The NVR, on the network joined: its address is set, it is not on this network, and it listens.
     bool nvrSet = false, nvrElsewhere = false, nvrListening = false;
   };
-  int step(const Pass& p);                  // the actions, as bits
-  void triedFromStart(uint32_t now);        // the board's first try, at the start
-  bool guest() const { return hadGuest_; }  // someone is on the setup network, whom a restart would throw off
-  int trying() const { return trying_; }    // 0 the main network, 1 the backup
-  // The network the hub belongs on: the backup once it is known to have the NVR's address and the main one not to;
-  // otherwise the main one.
-  int home(bool haveBackup) const { return haveBackup && fits_[0] == 0 && fits_[1] == 1 ? 1 : 0; }
-  bool seekingNvr() const { return seeking_; }  // trying the other network, as the NVR is not on this one
+  int step(const Pass& p);                      // the actions, as bits
+  void triedFromStart(uint32_t now);            // the board's first try, at the start
+  bool guest() const { return hadGuest_; }      // someone is on the setup network, whom a restart would throw off
+  int trying() const { return trying_; }        // 0 the main network, 1 the backup
+  bool seekingNvr() const { return seeking_; }  // trying the backup, as the NVR is not on the main network
+  void networksSwapped();                       // the board swapped them, as SWAP asked: the joined one is the main
 
  private:
   int trying_ = 0;
   // Whether the NVR's address is on each network, as last joined: -1 not known, 0 no, 1 yes.
   int8_t fits_[2] = {-1, -1};
-  // On a network without the NVR, which does not listen: since when, and the wait before looking for the other, doubled
-  // by a try that fails, so a network that is seen but will not take the hub is not tried over and over.
+  // On the main network without the NVR, which does not listen: since when, and the wait before looking for the backup,
+  // doubled by a try that fails, so a backup that is seen but will not take the hub is not tried over and over.
   bool nvrAway_ = false;
   uint32_t nvrSince_ = 0;
   uint32_t nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
   bool seeking_ = false;
-  // Away from its home network, the hub looks for it every backWait_, and tries it once seen: a moment's outage of it
-  // must not keep the hub away for good. A try that fails doubles the wait, so a home network that is seen but will not
-  // take the hub cannot keep it off the other.
-  bool away_ = false;
+  // On the backup, the main network is looked for every backWait_, and tried once seen: the main network is where the
+  // hub belongs, with the NVR, so a moment's outage of it must not keep the hub away for good. A try that fails doubles
+  // the wait, so a main network that is seen but will not take the hub cannot keep it off the backup.
+  bool onBackup_ = false;
   bool scanning_ = false;
-  bool returning_ = false;  // trying the home network again from the other
+  bool returning_ = false;  // trying the main network again from the backup
   uint32_t backSince_ = 0;
   uint32_t backWait_ = CAM_WIFI_BACK_FIRST_MS;
   int sameTries_ = 0;  // the network being tried, tried again after turning the hub away

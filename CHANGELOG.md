@@ -14,9 +14,10 @@ before that, a new minor version may change settings or the messages.
   so a hub that would leave released nodes unheard fails before it can be released.
 
 - The hub prefers the Wi-Fi network its NVR is on. On each network it joins it sees whether the NVR's address is on
-  it; on one where it is not, while the NVR does not listen, it looks for the other network after 5 minutes and tries
-  it, and stays on the one that has the NVR. Networks saved the wrong way round had kept a hub on the network without
-  its NVR for days, every alert missing it.
+  it; on the main network without it, while the NVR does not listen, it looks for the backup after 5 minutes and tries
+  it, and if the NVR's address is there, makes the backup the main network, saved, so every start and outage goes to
+  it first. Networks saved the wrong way round had kept a hub on the network without its NVR for days, every alert
+  missing it.
 - The top bar and the Overview say why the NVR does not listen when the hub can tell: its address is not on the Wi-Fi
   network joined. The bar also says when the fixed address is saved for another network than the one joined, as the
   NVR looks for the hub at that address.

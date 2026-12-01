@@ -272,8 +272,14 @@
     if (o.network && o.network.backup)
       attention.push(tr("on its backup Wi-Fi network, {name}", { name: o.network.name }));
     // The fixed address, where the NVR looks for the hub, is kept for one network only: on another the hub has a
-    // different address.
-    if (o.network && o.network.fixedFor && o.network.joined && o.network.fixedFor != o.network.joined)
+    // different address. Not while on the backup, which is said already and is the cause.
+    if (
+      o.network &&
+      !o.network.backup &&
+      o.network.fixedFor &&
+      o.network.joined &&
+      o.network.fixedFor != o.network.joined
+    )
       attention.push(
         tr("its fixed address is for {fixed}, so on {net} it has another, where the NVR does not look", {
           fixed: o.network.fixedFor,

@@ -106,12 +106,14 @@ top of every page says so while the hub is on the backup, and so does the daily 
 network, and gets the hub's alerts only if it is on the backup too.
 
 The NVR decides over the order the networks were saved in. On each network it joins, the hub sees whether the NVR's
-address (**Network > NVR**) is on it. On one where it is not, while the NVR does not listen, it looks for the other
-network after 5 minutes and tries it; if the NVR's address is on that one, that is where the hub stays and returns to,
-and it is no longer counted as being on the backup. An NVR that listens from across a router keeps the hub where it
-is. So networks saved the wrong way round cannot keep the hub away from its NVR. While the NVR does not listen and its
-address is not on the network joined, the bar at the top of every page says so, with both; and when the fixed address
-is saved for another network, it says that too, as the NVR looks for the hub at that address.
+address (**Network > NVR**) is on it. On the main network without it, while the NVR does not listen, it looks for the
+backup after 5 minutes and tries it; if the NVR's address is on the backup, the backup becomes the main network and
+the other the backup, saved, logged and sent as **back on main network** with the new main network's name. From then
+on every start and every outage goes to it first. Only a backup the hub went to for the NVR is made the main network,
+never one joined in an outage; an NVR that listens from across a router keeps the hub where it is. So networks saved
+the wrong way round cannot keep the hub away from its NVR. While the NVR does not listen and its address is not on the
+network joined, the bar at the top of every page says so, with both; and when the fixed address is saved for another
+network, it says that too, as the NVR looks for the hub at that address.
 
 If neither works, or none is saved, the hub opens its own network, `esp-alarmhub-setup`, protected by the hub password.
 It uses WPA3, which phones from 2019 on and Windows 10 and macOS from that time on can join; an older device cannot.

@@ -158,8 +158,7 @@ static int networkMove = 0;
 
 static void noteWhichNetwork(bool connected, uint32_t now) {
   if (!connected || !settings.wifiSsid[1].length()) return;
-  // On the backup counts only away from home: the backup that has the NVR is where the hub belongs.
-  bool backup = WiFi.SSID() == settings.wifiSsid[1] && WiFi.SSID() != settings.wifiSsid[0] && plan.home(true) == 0;
+  bool backup = WiFi.SSID() == settings.wifiSsid[1] && WiFi.SSID() != settings.wifiSsid[0];
   if (backup == onBackup) return;
   onBackup = backup;
   backupAt = now;
@@ -215,9 +214,26 @@ bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool
   p.nvrSet = nvr.fromString(nvrIp.c_str()) && (uint32_t)nvr != 0;
   p.nvrElsewhere = p.nvrSet && connected && !camSameNetwork((uint32_t)WiFi.localIP(), (uint32_t)WiFi.subnetMask(), (uint32_t)nvr);
   p.nvrListening = nvrListening;
-  noteWhichNetwork(connected, p.now);
   String joined = connected ? WiFi.SSID() : String();
   int act = plan.step(p);
+  // The NVR is on the backup, not the main network: the backup becomes the main network, saved, before the network the
+  // hub is on is noted, so the move is told as onto the main network, by its name, and never as onto the backup.
+  if (act & CamWifiPlan::SWAP) {
+    std::string was = settings.wifiSsid[0].c_str();
+    if (swapNetworks()) {
+      plan.networksSwapped();
+      Serial.printf("The NVR's address %s is on %s, not on %s: %s is now the main network.\n", nvrIp.c_str(), joined.c_str(), was.c_str(),
+                    joined.c_str());
+      if (onBackup) {
+        onBackup = false;
+        backupAt = p.now;
+      }
+      networkMove = -1;  // told as back on the main network, by its new name
+    } else {
+      Serial.println("The NVR is on the backup network, but the networks could not be swapped: nothing was saved.");
+    }
+  }
+  noteWhichNetwork(connected, p.now);
   if (act & CamWifiPlan::CLOSE_SETUP) closeSetup();
   if (act & CamWifiPlan::OPEN_SETUP) openSetup();
   if (act & CamWifiPlan::TRY_MAIN) tryNetwork(0);
@@ -230,7 +246,7 @@ bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool
       Serial.printf("The NVR's address %s is not on %s, and the NVR is not listening; trying %s, where it may be.\n", nvrIp.c_str(), joined.c_str(),
                     to);
     else
-      Serial.printf("%s, where the hub belongs, is back; leaving %s for it.\n", to, joined.c_str());
+      Serial.printf("The main network %s is back; leaving %s for it.\n", to, joined.c_str());
   }
   return plan.guest();
 }

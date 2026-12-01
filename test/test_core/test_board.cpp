@@ -265,8 +265,9 @@ struct NvrAway : Wifi {
 }  // namespace
 
 // The NVR's address on the backup, not the main network, as when the networks were saved the wrong way round: the hub
-// looks for the backup once the NVR has not listened for a while, moves there, and from then on it is the hub's home.
-static void the_hub_moves_to_the_network_the_nvr_is_on_and_stays() {
+// looks for the backup once the NVR has not listened for a while, moves there, and makes it the main network, saved, so
+// it is where the hub goes first after every start and outage.
+static void the_hub_makes_the_network_the_nvr_is_on_its_main_one() {
   NvrAway w;
   TEST_ASSERT_EQUAL(0, w.at(w.t + CAM_WIFI_NVR_AWAY_MS - 1));
   TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_NVR_AWAY_MS));
@@ -280,23 +281,29 @@ static void the_hub_moves_to_the_network_the_nvr_is_on_and_stays() {
   TEST_ASSERT_EQUAL(0, w.at(w.t += 100));
   w.p.connected = true;
   w.p.nvrElsewhere = false;  // the NVR's address is on the backup
-  TEST_ASSERT_EQUAL(0, w.at(w.t += 5000));
-  TEST_ASSERT_EQUAL(1, w.plan.home(true));
-  TEST_ASSERT_EQUAL(0, w.at(w.t += CAM_WIFI_BACK_MOST_MS));  // home: the main network is not looked for
+  TEST_ASSERT_EQUAL(CamWifiPlan::SWAP, w.at(w.t += 5000));
+  w.plan.networksSwapped();  // as the board does once it saved them
+  TEST_ASSERT_EQUAL(0, w.plan.trying());
+  TEST_ASSERT_FALSE(w.plan.seekingNvr());
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));                   // once
+  TEST_ASSERT_EQUAL(0, w.at(w.t += CAM_WIFI_BACK_MOST_MS));  // on the main network, with the NVR: nothing looked for
   TEST_ASSERT_EQUAL(0, w.at(w.t += CAM_WIFI_BACK_MOST_MS));
-  // Lost, its home is tried first, then the main network.
+  // Lost, its new main network is tried first.
   w.p.connected = false;
   w.p.justLost = true;
-  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(w.t += 1000));
-  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_MAIN, w.at(w.t += CAM_WIFI_TRY_MS + 1));
-  // Back on the main network after an outage of its home, it looks for the backup as away from home, without waiting
-  // for the NVR.
-  w.p.connected = true;
-  w.p.nvrElsewhere = true;
-  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
-  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_BACK_FIRST_MS));
-  w.p.scanDone = w.p.backupSeen = true;
-  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(w.t += 1000));
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_MAIN, w.at(w.t += 1000));
+}
+
+// Only a backup gone to for the NVR is made the main network: one joined in an outage of the main network stays the
+// backup, as an older firmware made a backup the main network after one outage, and kept the hub away from it for good.
+static void a_backup_joined_in_an_outage_is_not_made_the_main_network() {
+  Wifi w;
+  w.p.nvrSet = true;
+  TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(1001 + CAM_WIFI_TRY_MS));
+  w.p.connected = true;  // the backup, where the NVR's address is
+  TEST_ASSERT_EQUAL(0, w.at(2000 + CAM_WIFI_TRY_MS));
+  TEST_ASSERT_EQUAL(1, w.plan.trying());
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(2000 + CAM_WIFI_TRY_MS + CAM_WIFI_BACK_FIRST_MS));  // the main looked for, as ever
 }
 
 // An NVR that listens across a router, its address on another network, keeps the hub where it is.
@@ -313,9 +320,9 @@ static void a_network_without_the_nvr_either_is_not_tried_again() {
   w.p.scanDone = w.p.backupSeen = true;
   TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(w.t += 1000));
   w.p.scanDone = w.p.backupSeen = false;
-  TEST_ASSERT_EQUAL(0, w.at(w.t += 5000));  // joined the backup, where the NVR's address is not either
-  TEST_ASSERT_EQUAL(0, w.plan.home(true));
-  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_BACK_FIRST_MS));  // away from home: looks for it
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 5000));  // joined the backup, where the NVR's address is not either: no swap
+  TEST_ASSERT_EQUAL(1, w.plan.trying());
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_BACK_FIRST_MS));  // on the backup: looks for the main
   w.p.scanDone = w.p.mainSeen = true;
   TEST_ASSERT_EQUAL(CamWifiPlan::TRY_MAIN, w.at(w.t += 1000));
   w.p.scanDone = w.p.mainSeen = false;
@@ -351,7 +358,8 @@ void runBoardTests() {
   RUN_TEST(someone_on_the_setup_network_stops_the_tries_until_they_leave);
   RUN_TEST(a_lost_connection_tries_the_main_network_at_once);
   RUN_TEST(an_address_is_on_a_network_by_its_mask);
-  RUN_TEST(the_hub_moves_to_the_network_the_nvr_is_on_and_stays);
+  RUN_TEST(the_hub_makes_the_network_the_nvr_is_on_its_main_one);
+  RUN_TEST(a_backup_joined_in_an_outage_is_not_made_the_main_network);
   RUN_TEST(an_nvr_that_listens_from_another_network_keeps_the_hub_where_it_is);
   RUN_TEST(a_network_without_the_nvr_either_is_not_tried_again);
   RUN_TEST(a_try_for_the_nvr_that_fails_goes_home_and_waits_longer);
