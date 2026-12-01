@@ -1,6 +1,7 @@
 #include "cam_auth.h"
 #include <ctype.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <vector>
 #include "cam_rtp.h"
@@ -265,4 +266,95 @@ void CamLoginGuard::note(uint32_t peer, bool ok, uint32_t now) {
 std::string camSnapshotToken(const std::string& secret, const std::string& password) {
   std::string digest = camHmacSha1(secret, "snapshot:" + password);
   return camHex((const uint8_t*)digest.data(), 8);
+}
+
+// ---- the web pages' login: HTTP Digest ----
+
+const char CamDigestLogin::REALM[] = "SensorCam";
+
+void CamDigestLogin::begin(const uint8_t secret[16]) {
+  memcpy(secret_, secret, sizeof(secret_));
+  nextId_ = 1;
+  pushedOut_ = 0;
+  for (Kept& k : kept_) k = Kept();
+}
+
+static void putHex32(char* out, uint32_t v) { snprintf(out, 9, "%08x", (unsigned)v); }
+
+static bool hex32(const std::string& s, size_t at, uint32_t& out) {
+  if (at + 8 > s.size()) return false;
+  out = 0;
+  for (size_t i = at; i < at + 8; i++) {
+    char c = s[i];
+    int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+    if (d < 0) return false;
+    out = out << 4 | (uint32_t)d;
+  }
+  return true;
+}
+
+// Its number, its time, then 16 hex digits of an HMAC of both under the secret: 32 characters.
+std::string CamDigestLogin::nonceFor(uint32_t id, uint32_t at) const {
+  char head[17];
+  putHex32(head, id);
+  putHex32(head + 8, at);
+  uint8_t mac[20];
+  camHmacSha1(secret_, sizeof(secret_), (const uint8_t*)head, 16, nullptr, 0, mac);
+  std::string out(head, 16);
+  char b[3];
+  for (int i = 0; i < 8; i++) {
+    snprintf(b, sizeof(b), "%02x", mac[i]);
+    out += b;
+  }
+  return out;
+}
+
+std::string CamDigestLogin::challenge(uint32_t now, bool stale) {
+  std::string nonce = nonceFor(nextId_++, now);
+  return std::string("Digest realm=\"") + REALM + "\", qop=\"auth\", algorithm=MD5, nonce=\"" + nonce + "\"" + (stale ? ", stale=true" : "");
+}
+
+CamDigestResult CamDigestLogin::check(const std::string& auth, const std::string& method, const std::string& target, const std::string& user,
+                                      const std::string& password, uint32_t now) {
+  if (auth.compare(0, 7, "Digest ") != 0) return CAM_DIGEST_NONE;
+  std::string nonce = camAuthParam(auth, "nonce"), algorithm = camAuthParam(auth, "algorithm");
+  uint32_t id = 0, at = 0, nc = 0;
+  // A nonce not made by this start, as one from before a restart, or too old: a new one, which the browser takes by itself.
+  if (nonce.size() != 32 || !hex32(nonce, 0, id) || !hex32(nonce, 8, at) || !camSameText(nonce, nonceFor(id, at))) return CAM_DIGEST_STALE;
+  if (now - at >= CAM_DIGEST_NONCE_MS) return CAM_DIGEST_STALE;
+  std::string uri = camAuthParam(auth, "uri"), qop = camAuthParam(auth, "qop"), ncText = camAuthParam(auth, "nc"),
+              cnonce = camAuthParam(auth, "cnonce");
+  // The login must be for this very request, and with a count and a nonce of the browser's own, as qop=auth has them.
+  if (camAuthParam(auth, "username") != user || camAuthParam(auth, "realm") != REALM || (!algorithm.empty() && algorithm != "MD5") || qop != "auth" ||
+      uri != target || ncText.size() != 8 || !hex32(ncText, 0, nc) || !nc || cnonce.empty())
+    return CAM_DIGEST_WRONG;
+  std::string ha1 = camMd5Hex(user + ":" + REALM + ":" + password), ha2 = camMd5Hex(method + ":" + uri);
+  if (!camSameText(camAuthParam(auth, "response"), camMd5Hex(ha1 + ":" + nonce + ":" + ncText + ":" + cnonce + ":auth:" + ha2)))
+    return CAM_DIGEST_WRONG;
+  // The right password: this nonce's counts, kept from its first good request on.
+  Kept* k = nullptr;
+  for (Kept& e : kept_)
+    if (e.used && e.id == id) k = &e;
+  if (!k) {
+    if (id <= pushedOut_) return CAM_DIGEST_STALE;  // its counts were forgotten: one of them could be had again
+    k = &kept_[0];
+    for (Kept& e : kept_)
+      if (!e.used || (k->used && now - e.usedAt > now - k->usedAt)) k = &e;
+    if (k->used && k->id > pushedOut_) pushedOut_ = k->id;
+    *k = Kept();
+    k->used = true;
+    k->id = id;
+  }
+  if (nc > k->highest) {
+    uint32_t shift = nc - k->highest;
+    k->seen = shift >= 64 ? 0 : k->seen << shift;
+    k->seen |= 1;
+    k->highest = nc;
+  } else {
+    uint32_t back = k->highest - nc;
+    if (back >= 64 || (k->seen >> back & 1)) return CAM_DIGEST_REPLAY;
+    k->seen |= 1ull << back;
+  }
+  k->usedAt = now;
+  return CAM_DIGEST_OK;
 }

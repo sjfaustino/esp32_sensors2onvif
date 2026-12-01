@@ -546,7 +546,7 @@ def no_memory_left_at_all(s):
 def events_list_tag(s):
     """The Events page asks every 3 seconds; an unchanged list is answered without being built again."""
     def events_tagged(tag=None):
-        headers = {'Authorization': 'Basic ' + base64.b64encode(f'admin:{PASSWORD}'.encode()).decode()} if PASSWORD else {}
+        headers = {'Authorization': login_header('GET', '/api/events')} if PASSWORD else {}
         if tag:
             headers['If-None-Match'] = tag
         c = http.client.HTTPConnection(HOST, WEB, timeout=15)
@@ -677,9 +677,9 @@ def a_firmware_upload_pauses_the_hub(s):
     video, code, _ = rtsp_describe()
     video.settimeout(3)
     upload = socket.create_connection((HOST, WEB), timeout=15)
-    login = base64.b64encode(f'admin:{PASSWORD}'.encode()).decode()
+    login = login_header('PUT', '/api/firmware')
     image = signed(b'\xe9' + b'\x01' * 19999)
-    upload.sendall(f'PUT /api/firmware HTTP/1.1\r\nHost: {HOST}\r\nAuthorization: Basic {login}\r\nContent-Length: {len(image)}\r\n\r\n'.encode() + image[:2000])
+    upload.sendall(f'PUT /api/firmware HTTP/1.1\r\nHost: {HOST}\r\nAuthorization: {login}\r\nContent-Length: {len(image)}\r\n\r\n'.encode() + image[:2000])
     try:
         video_closed = video.recv(100) == b''
     except OSError:

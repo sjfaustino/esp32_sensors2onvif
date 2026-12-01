@@ -1,6 +1,8 @@
 // What the NVR sees: ONVIF requests and answers, event subscriptions, RTP and MQTT.
 #include "tests.h"
 #include "cam_rtsp.h"
+#include <stdio.h>
+#include "cam_auth.h"
 
 static void same_consumer_is_one_subscription() {
   SubTable t;
@@ -302,6 +304,92 @@ static void an_rtsp_request_is_read_and_cannot_write_into_the_reply() {
   TEST_ASSERT_EQUAL_STRING("", camParseRtsp("").method.c_str());
 }
 
+// ---- the web pages' login: HTTP Digest ----
+
+namespace {
+// A browser's Digest login: its answer to the hub's challenge for one request, with a count of its own.
+struct Browser {
+  std::string nonce, password = "pw-secret-1";
+  std::string login(const std::string& method, const std::string& uri, uint32_t nc, const std::string& user = "admin") const {
+    char ncText[9];
+    snprintf(ncText, sizeof(ncText), "%08x", (unsigned)nc);
+    std::string ha1 = camMd5Hex(user + ":" + CamDigestLogin::REALM + ":" + password), ha2 = camMd5Hex(method + ":" + uri);
+    std::string response = camMd5Hex(ha1 + ":" + nonce + ":" + ncText + ":c0ffee:auth:" + ha2);
+    return "Digest username=\"" + user + "\", realm=\"" + CamDigestLogin::REALM + "\", nonce=\"" + nonce + "\", uri=\"" + uri +
+           "\", algorithm=MD5, qop=auth, nc=" + ncText + ", cnonce=\"c0ffee\", response=\"" + response + "\"";
+  }
+};
+
+std::string nonceOf(const std::string& challenge) { return camAuthParam(challenge.substr(7), "nonce"); }
+
+const uint8_t SECRET[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+}  // namespace
+
+// The password never crosses the network: a login is a digest of it for one request, which the hub checks.
+static void a_digest_login_is_taken_for_its_own_request_only() {
+  CamDigestLogin hub;
+  hub.begin(SECRET);
+  std::string challenge = hub.challenge(1000, false);
+  TEST_ASSERT_TRUE(challenge.find("qop=\"auth\"") != std::string::npos && challenge.find("stale") == std::string::npos);
+  Browser b;
+  b.nonce = nonceOf(challenge);
+  TEST_ASSERT_EQUAL(CAM_DIGEST_OK, hub.check(b.login("GET", "/api/info", 1), "GET", "/api/info", "admin", "pw-secret-1", 1100));
+  // For another request, method or address, it is not taken: a login recorded for one cannot open another.
+  TEST_ASSERT_EQUAL(CAM_DIGEST_WRONG, hub.check(b.login("GET", "/api/info", 2), "POST", "/api/arm", "admin", "pw-secret-1", 1100));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_WRONG, hub.check(b.login("GET", "/api/info", 3), "GET", "/api/other", "admin", "pw-secret-1", 1100));
+  b.password = "wrong";
+  TEST_ASSERT_EQUAL(CAM_DIGEST_WRONG, hub.check(b.login("GET", "/", 4), "GET", "/", "admin", "pw-secret-1", 1100));
+  b.password = "pw-secret-1";
+  TEST_ASSERT_EQUAL(CAM_DIGEST_WRONG, hub.check(b.login("GET", "/", 5, "root"), "GET", "/", "admin", "pw-secret-1", 1100));
+  // Basic is not a Digest login at all: refused, but not counted as a wrong password.
+  TEST_ASSERT_EQUAL(CAM_DIGEST_NONE, hub.check("Basic YWRtaW46cHctc2VjcmV0LTE=", "GET", "/", "admin", "pw-secret-1", 1100));
+}
+
+// A request recorded on the network and sent again is refused, as is its login with another body; counts that arrive
+// out of order, as a browser's parallel requests do, are taken.
+static void a_recorded_digest_login_cannot_be_sent_again() {
+  CamDigestLogin hub;
+  hub.begin(SECRET);
+  Browser b;
+  b.nonce = nonceOf(hub.challenge(1000, false));
+  std::string first = b.login("POST", "/api/arm", 1);
+  TEST_ASSERT_EQUAL(CAM_DIGEST_OK, hub.check(first, "POST", "/api/arm", "admin", "pw-secret-1", 1100));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_REPLAY, hub.check(first, "POST", "/api/arm", "admin", "pw-secret-1", 1200));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_OK, hub.check(b.login("GET", "/a", 5), "GET", "/a", "admin", "pw-secret-1", 1300));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_OK, hub.check(b.login("GET", "/b", 3), "GET", "/b", "admin", "pw-secret-1", 1300));  // later
+  TEST_ASSERT_EQUAL(CAM_DIGEST_REPLAY, hub.check(b.login("GET", "/b", 3), "GET", "/b", "admin", "pw-secret-1", 1300));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_OK, hub.check(b.login("GET", "/c", 200), "GET", "/c", "admin", "pw-secret-1", 1400));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_REPLAY, hub.check(b.login("GET", "/d", 4), "GET", "/d", "admin", "pw-secret-1", 1400));  // too far back
+}
+
+// An old nonce, one from before a restart, and one whose counts were pushed out by newer ones are stale: the 401 says so,
+// and the browser takes a new one without asking the person.
+static void a_stale_digest_nonce_is_renewed_without_asking() {
+  CamDigestLogin hub;
+  hub.begin(SECRET);
+  Browser b;
+  b.nonce = nonceOf(hub.challenge(1000, false));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_STALE, hub.check(b.login("GET", "/", 1), "GET", "/", "admin", "pw-secret-1", 1000 + CAM_DIGEST_NONCE_MS));
+  TEST_ASSERT_TRUE(hub.challenge(2000, true).find("stale=true") != std::string::npos);
+  CamDigestLogin restarted;
+  uint8_t otherSecret[16] = {9};
+  restarted.begin(otherSecret);
+  b.nonce = nonceOf(hub.challenge(3000, false));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_STALE, restarted.check(b.login("GET", "/", 1), "GET", "/", "admin", "pw-secret-1", 3100));
+  // More browsers than kept: the first's counts go, so its nonce is stale, never good again.
+  CamDigestLogin full;
+  full.begin(SECRET);
+  Browser first;
+  first.nonce = nonceOf(full.challenge(1000, false));
+  TEST_ASSERT_EQUAL(CAM_DIGEST_OK, full.check(first.login("GET", "/", 1), "GET", "/", "admin", "pw-secret-1", 1001));
+  for (int i = 0; i < CamDigestLogin::KEPT; i++) {
+    Browser other;
+    other.nonce = nonceOf(full.challenge(2000, false));
+    TEST_ASSERT_EQUAL(CAM_DIGEST_OK, full.check(other.login("GET", "/", 1), "GET", "/", "admin", "pw-secret-1", 2000 + (uint32_t)i));
+  }
+  TEST_ASSERT_EQUAL(CAM_DIGEST_STALE, full.check(first.login("GET", "/", 2), "GET", "/", "admin", "pw-secret-1", 3000));
+}
+
 void runOnvifTests() {
   RUN_TEST(an_rtsp_request_is_read_and_cannot_write_into_the_reply);
   RUN_TEST(a_probe_cannot_write_into_the_answer);
@@ -322,4 +410,7 @@ void runOnvifTests() {
   RUN_TEST(rtp_reassembles_to_the_original_nals);
   RUN_TEST(mqtt_packets_match_the_standard);
   RUN_TEST(rtp_time_follows_the_clock_when_frames_are_skipped);
+  RUN_TEST(a_digest_login_is_taken_for_its_own_request_only);
+  RUN_TEST(a_recorded_digest_login_cannot_be_sent_again);
+  RUN_TEST(a_stale_digest_nonce_is_renewed_without_asking);
 }

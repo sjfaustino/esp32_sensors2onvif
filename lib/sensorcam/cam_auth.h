@@ -26,6 +26,46 @@ bool camDigestValid(const std::string& authorization, const std::string& method,
                     const std::string& realm, const std::string& nonce);
 bool camBasicValid(const std::string& authorization, const std::string& user, const std::string& password);
 
+// ---- the web pages' login: HTTP Digest ----
+//
+// RFC 7616 Digest with MD5 and qop=auth, which browsers speak by themselves, so the password never crosses the network,
+// as it did with Basic. A nonce is the hub's own, made and checked with no list: its number, the time it was made and
+// an HMAC of both under a secret drawn at each start. It lasts CAM_DIGEST_NONCE_MS; after that, or after a restart, the
+// browser is told it is stale and takes a new one without asking the person. Each nonce in use keeps the request counts
+// (nc) it has had, so a request recorded on the network cannot be sent again, nor its login with another body. A nonce
+// gets that memory only once a request with it carries the right password, so nobody without it can push another's
+// out; one pushed out by newer ones is stale, never good again.
+enum CamDigestResult {
+  CAM_DIGEST_NONE,  // no Digest login: not a wrong password
+  CAM_DIGEST_OK,
+  CAM_DIGEST_STALE,   // a nonce too old, from before a restart, or pushed out: a new one, and the browser tries again
+  CAM_DIGEST_WRONG,   // the wrong user or password, or a login for another request: counted as a wrong password
+  CAM_DIGEST_REPLAY,  // a request count this nonce has had: a recording sent again
+};
+class CamDigestLogin {
+ public:
+  static const int KEPT = 16;  // nonces in use whose request counts are kept
+  void begin(const uint8_t secret[16]);
+  // The WWW-Authenticate header's value, with a new nonce; stale says the browser's was, so it renews without asking.
+  std::string challenge(uint32_t now, bool stale);
+  // target: the request's own, method and URI as the request line has them, which the login must name.
+  CamDigestResult check(const std::string& authorization, const std::string& method, const std::string& target, const std::string& user,
+                        const std::string& password, uint32_t now);
+  static const char REALM[];
+
+ private:
+  std::string nonceFor(uint32_t id, uint32_t at) const;
+  uint8_t secret_[16] = {0};
+  uint32_t nextId_ = 1;
+  uint32_t pushedOut_ = 0;  // the highest number of a nonce pushed out: none below it is taken again
+  struct Kept {
+    bool used = false;
+    uint32_t id = 0, highest = 0, usedAt = 0;
+    uint64_t seen = 0;  // bit i: count highest - i has been had
+  };
+  Kept kept_[KEPT];
+};
+
 // A value derived from the password and a secret kept on the hub, for a snapshot address that a client can fetch
 // without logging in again.
 std::string camSnapshotToken(const std::string& secret, const std::string& password);

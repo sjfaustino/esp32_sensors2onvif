@@ -31,6 +31,11 @@ network has no password, so anyone in range could set the hub up as their own. T
 which only someone holding the hub can press. A board without that button can be built with `SETUP_BUTTON_PIN` set to
 `-1` in `include/config.h`; its setup network then opens at once, so set it up as soon as it first starts.
 
+The page logs in with HTTP Digest, which every browser speaks by itself: the user is `admin`, and the password itself
+never crosses the network, only a digest of it made for each request, which cannot be sent again. The hub takes no
+Basic login on its web port, which would send the password readably. A script that calls the hub's API logs in the
+same way, as `tools/hub_login.py` does.
+
 ### Status lights
 
 Two LEDs, a green and a red, can tell someone standing by the hub how it is without a phone. They are a choice: a hub
@@ -886,7 +891,8 @@ there, and whether it is looking for the NVR.
 | `GET /status` | Active sensors, subscribers, streams and each sensor's last contact, as JSON. |
 | `GET /events` | The last 64 events, newest first, with true event times. Kept across restarts. |
 
-Sensor reports need `&token=<value>`, using the token shown on the HTTP page. `/status` and `/events` need the hub login.
+Sensor reports need `&token=<value>`, using the token shown on the HTTP page. `/status` and `/events` need the hub login,
+in Digest.
 Unknown sensors get a 404. The 200 reply is the confirmation and comes only once the report is saved; if it could
 not be saved the reply is 507, and the sensor should send it again. A report for a paired node's sensor raises its
 alert, but does not count as the node being heard and its battery reading is ignored: HTTP carries neither the node's

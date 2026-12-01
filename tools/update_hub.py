@@ -20,7 +20,6 @@ until the hub says its firmware check is Good and it has run for --watch minutes
 if it went back. The hub's password is read from HUB_PASSWORD, or else include/secrets.h, and never printed.
 """
 import argparse
-import base64
 import hashlib
 import http.client
 import json
@@ -32,6 +31,7 @@ import sys
 import tempfile
 import time
 
+from hub_login import DigestLogin, send
 from hub_reach import diagnose
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -63,21 +63,20 @@ def password():
 
 
 class Hub:
+    """The hub's web API, logged in with Digest (tools/hub_login.py), as its pages are: the password never crosses the
+    network."""
+
     def __init__(self, host, secret, port=80):
         self.host = host
         self.port = port
-        self.auth = {'Authorization': 'Basic ' + base64.b64encode(f'admin:{secret}'.encode()).decode()}
+        self.login = DigestLogin('admin', secret)
 
     def request(self, method, path, body=None, timeout=10):
-        c = http.client.HTTPConnection(self.host, self.port, timeout=timeout)
-        headers = dict(self.auth)
-        if body is not None:
-            headers['Content-Length'] = str(len(body))
-        c.request(method, path, body, headers)
-        r = c.getresponse()
-        data = r.read()
-        c.close()
-        return r.status, data
+        # A large body is not sent only to be refused for want of a nonce: one is taken first.
+        if body is not None and len(body) > 4096 and not self.login.ready():
+            self.login.prime(self.host, self.port, timeout)
+        status, _, data = send(self.host, self.port, method, path, self.login, body, timeout=timeout)
+        return status, data
 
     def json(self, path):
         status, data = self.request('GET', path)

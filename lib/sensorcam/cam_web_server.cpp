@@ -456,15 +456,43 @@ void CamWeb::noteOnvifCode(const std::string& body) {
   onvifCodeNext_ = (onvifCodeNext_ + 1) % 64;
 }
 
-// Checks the login and keeps count of wrong ones.
-bool CamWeb::authorized(const HttpConn& c, const std::string& headers) {
+// Checks the login, Digest only, and keeps count of wrong ones: Basic would send the password itself across the network.
+// Once a request: see HttpConn::login.
+bool CamWeb::authorized(HttpConn& c, const std::string& headers) {
   if (webPassword_.empty()) return true;
+  if (c.login >= 0) return c.login == 1;
+  c.login = 0;
   std::string auth = headerValue(headers, "authorization");
   uint32_t now = millis_();
   if (auth.empty() || !logins_.allowed(c.peer, now)) return false;
-  bool ok = camBasicValid(auth, HUB_USER, webPassword_);
-  logins_.note(c.peer, ok, now);
-  return ok;
+  readyLogin();
+  size_t sp1 = headers.find(' '), sp2 = sp1 == std::string::npos ? sp1 : headers.find_first_of(" \r\n", sp1 + 1);
+  std::string method = headers.substr(0, sp1), target = sp2 == std::string::npos ? std::string() : headers.substr(sp1 + 1, sp2 - sp1 - 1);
+  CamDigestResult r = webLogin_.check(auth, method, target, HUB_USER, webPassword_, now);
+  c.loginStale = r == CAM_DIGEST_STALE;
+  if (r == CAM_DIGEST_OK || r == CAM_DIGEST_WRONG) logins_.note(c.peer, r == CAM_DIGEST_OK, now);
+  c.login = r == CAM_DIGEST_OK ? 1 : 0;
+  return c.login == 1;
+}
+
+// The secret the nonces are made with, drawn once, at the first login or challenge, when the radio gives the chip true
+// randomness. Without it, from the time: a nonce's secret only, never the password's.
+void CamWeb::readyLogin() {
+  if (webLoginReady_) return;
+  uint8_t secret[16];
+  for (int i = 0; i < 4; i++) {
+    uint32_t r = 0;
+    if (!chip_->random32(r)) r = (millis_() + (uint32_t)i) * 2654435761u ^ (uint32_t)(uintptr_t)this;
+    memcpy(secret + 4 * i, &r, 4);
+  }
+  webLogin_.begin(secret);
+  webLoginReady_ = true;
+}
+
+std::string CamWeb::unauthorized(const HttpConn& c) {
+  readyLogin();
+  return "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: " + webLogin_.challenge(millis_(), c.loginStale) +
+         "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 }
 
 void CamWeb::finishFirmware(HttpConn& c, bool ok, uint32_t now) {
@@ -543,7 +571,7 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
   };
   // The same for a missing login, on the requests that are acted on before their body has arrived.
   auto needLogin = [&](size_t drainLimit) {
-    c.out = UNAUTHORIZED;
+    c.out = unauthorized(c);
     c.answered = true;
     size_t got = c.in.size() - (headEnd + 4);
     c.discardLeft = contentLength > got && contentLength <= drainLimit ? contentLength - got : 0;
@@ -671,7 +699,7 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
     else
       serveSnapshot(c);
   } else if (isGet && (target.compare(0, 7, "/status") == 0 || target.compare(0, 7, "/events") == 0) && !authorized(c, headers)) {
-    c.out = UNAUTHORIZED;
+    c.out = unauthorized(c);
   } else if (isGet && target.compare(0, 7, "/sensor") == 0) {
     std::string body = handleSensor(target, status);
     reply(c, status, JSON_TYPE, std::move(body));

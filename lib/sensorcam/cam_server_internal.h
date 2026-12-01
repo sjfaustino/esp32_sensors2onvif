@@ -27,8 +27,6 @@ static const char JSON_OK[] = "{\"ok\":true}\n";
 // a frame only by the hub's own pages, as the Wi-Fi page shows the setup page: framed by another site, the login the
 // browser keeps for the hub would go with it, and that site could lead someone to click Disarm unseen.
 static const char PAGE_HEADERS[] = "Content-Encoding: gzip\r\nCache-Control: no-cache\r\nContent-Security-Policy: frame-ancestors 'self'\r\n";
-static const char UNAUTHORIZED[] =
-    "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"SensorCam\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 static const size_t HISTORY_ROOM = 64 * 1024;  // beyond the event logs: the waiting alerts, settings files and room to rewrite them
 static const int WEAK_SIGNAL_DBM = -80;        // smoothed ESP-NOW signal below this is reported as weak
 static const char ALIVE_FILE[] = "alive.bin";

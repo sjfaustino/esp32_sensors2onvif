@@ -1091,7 +1091,7 @@ def test_a_blank_hub_is_set_up(browser):
         code = api('GET', '/api/tree', auth=False)[0]
         check('the new password guards the hub at once, before any restart', code == 401, code)
         c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-        c.request('GET', '/api/tree', headers={'Authorization': 'Basic ' + base64.b64encode(b'admin:first-password').decode()})
+        c.request('GET', '/api/tree', headers={'Authorization': login_header('GET', '/api/tree', 'first-password')})
         r = c.getresponse()
         r.read()
         c.close()

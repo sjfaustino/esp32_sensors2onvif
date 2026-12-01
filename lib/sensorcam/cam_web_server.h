@@ -85,6 +85,9 @@ class CamWeb {
     std::string in, out;
     size_t outPos = 0;
     bool answered = false;
+    // This request's web login, checked once: a second check of the same request count would read as a replay.
+    int8_t login = -1;                 // -1 not checked yet, 0 refused, 1 good
+    bool loginStale = false;           // refused for a stale nonce: the 401 says so, and the browser renews it by itself
     const char* staticBody = nullptr;  // sent after out without being copied into it: flash data, or the borrowed buffer
     size_t staticLen = 0;
     std::string body;            // a reply too large to copy; staticBody points into it
@@ -132,7 +135,11 @@ class CamWeb {
   bool handleHttp(HttpConn& c, uint32_t now);
   std::string handleOnvif(HttpConn& c, const std::string& headers, const std::string& body, uint32_t now, int& status);
   std::string handleSensor(const std::string& target, int& status);
-  bool authorized(const HttpConn& c, const std::string& headers);
+  bool authorized(HttpConn& c, const std::string& headers);
+  std::string unauthorized(const HttpConn& c);  // the 401, with a new nonce for the browser's Digest login
+  CamDigestLogin webLogin_;
+  bool webLoginReady_ = false;  // see readyLogin
+  void readyLogin();
   bool knownHost(const std::string& hostHeader) const;
   static void sendBody(HttpConn& c, const char* type, const char* data, size_t len, const std::string& extraHeaders = std::string());
   // One of the built-in pages, with its tag, or 304 when the browser has that one already, so a page opened again

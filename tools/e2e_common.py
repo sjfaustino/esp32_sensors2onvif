@@ -4,6 +4,7 @@ import base64, datetime, gzip, hashlib, hmac, http.client, http.server, json, os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')  # a failure's details may hold the pages' signal bars
+from hub_login import DigestLogin
 import make_frames
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -99,18 +100,48 @@ def body_of(r):
 last_encoding = last_transfer = last_etag = None
 
 
+_logins = {}  # one Digest login for each password, with its nonce and count: tools/hub_login.py
+
+
+def login_for(password, source=None):
+    """The Digest login for this password, with a nonce, from the hub if it has none yet."""
+    key = (password, source)
+    if key not in _logins:
+        _logins[key] = DigestLogin('admin', password)
+    login = _logins[key]
+    if not login.ready():
+        login.prime(HOST, WEB, source=source)
+    return login
+
+
+def login_header(method, path, password=None, source=None):
+    """An Authorization header for one request, as a browser makes it: Digest, never the password itself."""
+    return login_for(PASSWORD if password is None else password, source).header(method, path)
+
+
+def _with_login(method, path, body, headers, auth, timeout=15):
+    """Sends with the login, taking a new nonce and sending again when the hub gives one, as at first or once stale."""
+    for attempt in range(3):
+        h = dict(headers)
+        if auth and PASSWORD:
+            h['Authorization'] = login_header(method, path)
+        c = http.client.HTTPConnection(HOST, WEB, timeout=timeout)  # a busy hub leaves it waiting, up to its 10 s stall limit
+        c.request(method, path, body, h)
+        r = c.getresponse()
+        if r.status == 401 and auth and PASSWORD and attempt < 2 and login_for(PASSWORD).take(r.getheader('WWW-Authenticate')):
+            r.read()
+            c.close()
+            continue
+        data = body_of(r)
+        c.close()
+        return r.status, data
+
+
 def get(path):
-    headers = {}
-    if PASSWORD:
-        headers['Authorization'] = 'Basic ' + base64.b64encode(f'admin:{PASSWORD}'.encode()).decode()
     if TOKEN and path.startswith('/sensor'):
         path += f'&token={TOKEN}'
-    c = http.client.HTTPConnection(HOST, WEB, timeout=15)  # a busy hub leaves it waiting, up to its 10 s stall limit
-    c.request('GET', path, headers=headers)
-    r = c.getresponse()
-    data = body_of(r).decode()
-    c.close()
-    return r.status, data
+    code, data = _with_login('GET', path, None, {}, True)
+    return code, data.decode()
 
 
 def http_status(path):
@@ -146,14 +177,7 @@ def api(method, path, body=None, auth=True, origin=None, headers=None):
     headers = dict(headers or {})
     if origin:
         headers['Origin'] = origin
-    if auth and PASSWORD:
-        headers['Authorization'] = 'Basic ' + base64.b64encode(f'admin:{PASSWORD}'.encode()).decode()
-    c = http.client.HTTPConnection(HOST, WEB, timeout=15)
-    c.request(method, path, body, headers)
-    r = c.getresponse()
-    data = body_of(r)
-    c.close()
-    return r.status, data
+    return _with_login(method, path, body, headers, auth)
 
 
 def get_json(path):
@@ -168,7 +192,7 @@ def raw_get(path, host=None, source=None, password=None):
     if host is not None:
         c.putheader('Host', host)
     if password is not None:
-        c.putheader('Authorization', 'Basic ' + base64.b64encode(f'admin:{password}'.encode()).decode())
+        c.putheader('Authorization', login_header('GET', path, password, source))
     c.endheaders()
     r = c.getresponse()
     r.read()

@@ -7,6 +7,13 @@ before that, a new minor version may change settings or the messages.
 
 ### Changed
 
+- The web pages log in with HTTP Digest, which browsers speak by themselves, instead of Basic, which sent the hub
+  password readably with every request: anything on the Wi-Fi could read it, and with it every node's key. Each request
+  carries a digest made for it alone, under a nonce the hub made, with a count the hub keeps, so a request recorded on
+  the network cannot be sent again, nor its login with another body. A nonce lasts 30 minutes, or until a restart; the
+  browser then takes a new one without asking. The hub refuses Basic on its web port; the video's Basic login for NVRs
+  is unchanged. The tools log in the same way (`tools/hub_login.py`), and use Basic only with a hub from before this
+  that offers nothing else, and never once the hub has offered Digest.
 - `tools/watch_hub.py` sends its notification even when this computer looks off its own network, saying so: a router
   that ignores ping had kept it quiet for good. `tools/hub_reach.py` takes a router that ignores ping but takes a
   connection as reachable. The watcher keeps its state and log in `~/.sensors2onvif-watch`, apart from the signing key.

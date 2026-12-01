@@ -144,12 +144,12 @@ void CamWeb::handleApi(HttpConn& c, const std::string& method, const std::string
   for (size_t i = 0; i < count && !found; i++)
     if (route == list[i].path && (list[i].method[0] == '*' || method == list[i].method)) found = &list[i];
   if (found && found->access == LOGOUT) {
-    c.out = UNAUTHORIZED;
+    c.out = unauthorized(c);
     return;
   }
   bool open = found && found->access == SETUP && radio_->setupActive();
   if (!open && !authorized(c, headers)) {  // before saying whether a route exists, so nothing is told without the login
-    c.out = UNAUTHORIZED;
+    c.out = unauthorized(c);
     return;
   }
   if (!found) {

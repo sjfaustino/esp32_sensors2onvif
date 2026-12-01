@@ -282,7 +282,7 @@ def headers_that_protect_the_pages(s):
     """Never framed by another site, which could lead someone to click Disarm unseen, and the backup never cached."""
     for path in ('/', '/setup'):
         c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-        c.request('GET', path, headers={'Authorization': 'Basic ' + base64.b64encode(f'admin:{PASSWORD}'.encode()).decode()} if PASSWORD else {})
+        c.request('GET', path, headers={'Authorization': login_header('GET', path)} if PASSWORD else {})
         r = c.getresponse()
         r.read()
         c.close()
@@ -290,7 +290,7 @@ def headers_that_protect_the_pages(s):
               and r.getheader('Content-Security-Policy') == "frame-ancestors 'self'" and r.getheader('X-Content-Type-Options') == 'nosniff',
               (r.getheader('X-Frame-Options'), r.getheader('Content-Security-Policy')))
     c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-    login = {'Authorization': 'Basic ' + base64.b64encode(f'admin:{PASSWORD}'.encode()).decode()} if PASSWORD else {}
+    login = {'Authorization': login_header('POST', '/api/backup')} if PASSWORD else {}
     c.request('POST', '/api/backup', f'key={"00" * 32}&salt={"00" * 16}&rounds=100000', login)
     r = c.getresponse()
     r.read()
@@ -380,7 +380,7 @@ def hub_settings(s):
     check('settings need the web password',api('POST', '/api/settings', 'web=8080', auth=False)[0] == 401)
     def with_login(password, method, path, body=None, host=None):
         c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-        headers = {'Authorization': 'Basic ' + base64.b64encode(f'admin:{password}'.encode()).decode()}
+        headers = {'Authorization': login_header(method, path, password)}
         if host:
             headers['Host'] = host
         c.request(method, path, body, headers)

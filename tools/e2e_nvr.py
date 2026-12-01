@@ -201,7 +201,7 @@ def other_names_for_the_hub(s):
     """Other names the hub answers to, besides its own."""
     def asked_as(host):
         c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-        c.request('GET', '/status', headers={'Host': host, 'Authorization': 'Basic ' + base64.b64encode(f'admin:{PASSWORD}'.encode()).decode()})
+        c.request('GET', '/status', headers={'Host': host, 'Authorization': login_header('GET', '/status')})
         r = c.getresponse()
         r.read()
         c.close()
