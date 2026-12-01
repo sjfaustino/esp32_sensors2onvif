@@ -4607,3 +4607,9 @@ msgstr "o firmware deste nó é anterior aos testes a partir do nó: atualize-o 
 
 msgid "this node's firmware runs one sensor: update it to v0.6.0 or later for a second"
 msgstr "o firmware deste nó trabalha com um só sensor: atualize-o para a v0.6.0 ou posterior para ter um segundo"
+
+msgid "a node's key is never sent; it leaves the hub only sealed, in a full backup"
+msgstr "a chave de um nó nunca é enviada; só sai da central selada, numa cópia de segurança completa"
+
+msgid "this node is paired already: unpair it before putting another key in its place"
+msgstr "este nó já está emparelhado: desemparelhe-o antes de pôr outra chave no seu lugar"

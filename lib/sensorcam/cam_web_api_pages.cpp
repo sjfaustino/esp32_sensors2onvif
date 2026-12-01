@@ -250,6 +250,19 @@ void CamWeb::apiFiles(const ApiRequest& r) {
     c.out = jsonFail(400, "invalid path");
     return;
   }
+  // A node's key leaves the hub only sealed, in a full backup: read, anyone with the hub's login, which crosses the
+  // network as it does, could forge the node's reports. Written only where there is none, as an older backup puts one
+  // back; over one, it would silence the node, whose reports would then fail their signature.
+  if (fileRoute && camEndsWith(path, "/pairing.txt")) {
+    if (method == "GET") {
+      c.out = jsonFail(403, "a node's key is never sent; it leaves the hub only sealed, in a full backup");
+      return;
+    }
+    if (method == "PUT" && storage_.exists(path)) {
+      c.out = jsonFail(409, "this node is paired already: unpair it before putting another key in its place");
+      return;
+    }
+  }
   if (method != "GET" && method != "DELETE" && !table_.sensorFits(path)) {  // it would be stored and then never do anything
     c.out = jsonFail(409, "the hub already has its limit of {n} sensors; delete one first", {{"n", std::to_string(CAM_MAX_SENSORS)}});
     return;

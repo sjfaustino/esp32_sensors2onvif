@@ -719,13 +719,18 @@ def a_recorded_node_info_is_ignored(s, node):
 @case(pc=True)
 @with_node
 def a_backup_keeps_node_keys_sealed(s, node):
-    """A paired node's key goes in the sealed settings backup, never in the clear, and comes back with it."""
-    kept = api('GET', f'/api/file?path={node.folder}/pairing.txt')[1]
-    key = kept.split(b'key=')[1].split(b'\n')[0] if b'key=' in kept else b'none'
+    """A paired node's key goes in the sealed settings backup, never in the clear, and comes back with it. It is never
+    sent otherwise, nor written over a node's key."""
+    key = node.key.hex().encode()
+    check("a node's key is not sent through the file API", api('GET', f'/api/file?path={node.folder}/pairing.txt')[0] == 403)
+    other = b'public=' + b'00' * 32 + b'\nkey=' + b'00' * 20 + b'\n'
+    check('nor written over the one it has', api('PUT', f'/api/file?path={node.folder}/pairing.txt', other)[0] == 409)
+    check('which is left as it was', node.confirmed()[:1] == bytes([3]))
     code, sealed = sealed_backup()
-    check("the node's key is not readable in the backup", code == 200 and key not in sealed and node.folder.encode() not in sealed)
+    check("the node's key is not readable in the backup",
+          code == 200 and key not in sealed and key.upper() not in sealed and node.folder.encode() not in sealed)
     api('DELETE', f'/api/file?path={node.folder}/pairing.txt')
     check('without its key, the node is no longer paired', node.tree().get('paired') is False, node.tree())
     code, reply = api('POST', '/api/restore', sealed, headers=backup_key(sealed))
-    check('restored, its key comes back as it was', code == 200 and api('GET', f'/api/file?path={node.folder}/pairing.txt')[1] == kept, reply)
-    check('and the node is paired again, its reports taken', node.tree().get('paired') is True and node.confirmed()[:1] == bytes([3]), node.tree())
+    check('restored, its key comes back as it was: the node is paired again, its reports taken with that key',
+          code == 200 and node.tree().get('paired') is True and node.confirmed()[:1] == bytes([3]), (reply, node.tree()))

@@ -49,6 +49,10 @@ before that, a new minor version may change settings or the messages.
 
 ### Fixed
 
+- A node's key could be read through the file API, `GET /api/file?path=<node>/pairing.txt`, by anyone with the hub's
+  login, which crosses the network readably, and written over, which silenced the node. Keys leave the hub only
+  sealed, in a full backup, as that backup already took for granted: the file API refuses to send one, and writes one
+  only for a node with none, as an older backup restores it.
 - **Fix** beside "A test alert sent, and its recording found on the NVR" in the Overview's list did nothing: it
   linked to the Overview, already open. It opens **Test everything**, as the Getting started button does.
 - The hub's own events from its first seconds after a start, before the clock is set, such as **on backup network**,
