@@ -279,10 +279,14 @@ void CamAlarm::restoreHeard(uint32_t now) {
     if (end == std::string::npos) end = text.size();
     std::string line = text.substr(at, end - at);
     at = end + 1;
-    char name[40];
-    long long t = 0;
-    int told = 0;
-    if (sscanf(line.c_str(), "%39s %lld %d", name, &t, &told) != 3) continue;
+    // "AA-BB-CC-DD-EE-01/1 1794000000 0": the sensor, its last report and whether it was told silent.
+    size_t a = line.find(' '), b = a == std::string::npos ? a : line.find(' ', a + 1);
+    if (b == std::string::npos || b + 2 != line.size() || (line[b + 1] != '0' && line[b + 1] != '1')) continue;
+    std::string name = line.substr(0, a), when = line.substr(a + 1, b - a - 1);
+    char* rest = nullptr;
+    long long t = strtoll(when.c_str(), &rest, 10);
+    if (when.empty() || *rest) continue;
+    bool told = line[b + 1] == '1';
     int id = table_.slotForPath(name);
     if (!id || table_.healthOf(id).heard) continue;
     int64_t ago = wall - t - (int64_t)(CAM_ALIVE_EVERY_MS / 1000);
@@ -290,7 +294,7 @@ void CamAlarm::restoreHeard(uint32_t now) {
     Health& h = table_.healthOf(id);
     h.heard = true;
     h.heardAt = now - (uint32_t)(ago * 1000);
-    h.silent = told == 1;
+    h.silent = told;
   }
 }
 
