@@ -1,6 +1,6 @@
 #include "cam_confirm_rules.h"
 
-CamConfirmHow camConfirmRules(const CamConfirmFacts& f, CamForNode& extra) {
+CamConfirmHow camConfirmRules(const CamConfirmFacts& f, S2oForNode& extra) {
   CamConfirmHow how;
   // A paired node's report without the hub's number may be a recording, played back to keep a stolen node looking alive:
   // it is asked to prove it is there, with a new number.

@@ -1,3 +1,4 @@
+#include "cam_hex.h"
 #include "cam_backup.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -49,19 +50,8 @@ bool camBackupIsSealed(const std::string& text) {
   return text.compare(0, sizeof(SEALED) - 1, SEALED) == 0;
 }
 
-static bool hexInto(const std::string& text, uint8_t* out, size_t n) {
-  if (text.size() != 2 * n) return false;
-  for (size_t i = 0; i < 2 * n; i++) {
-    char ch = text[i];
-    int digit = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : -1;
-    if (digit < 0) return false;
-    out[i / 2] = (uint8_t)(i % 2 ? out[i / 2] << 4 | digit : digit);
-  }
-  return true;
-}
-
-bool camBackupKeyFrom(const std::string& keyHex, uint8_t key[CAM_BACKUP_KEY]) { return hexInto(keyHex, key, CAM_BACKUP_KEY); }
-bool camBackupSaltFrom(const std::string& saltHex, uint8_t salt[CAM_BACKUP_SALT]) { return hexInto(saltHex, salt, CAM_BACKUP_SALT); }
+bool camBackupKeyFrom(const std::string& keyHex, uint8_t key[CAM_BACKUP_KEY]) { return camParseHex(keyHex, key, CAM_BACKUP_KEY); }
+bool camBackupSaltFrom(const std::string& saltHex, uint8_t salt[CAM_BACKUP_SALT]) { return camParseHex(saltHex, salt, CAM_BACKUP_SALT); }
 bool camBackupRoundsValid(uint32_t rounds) { return rounds >= CAM_BACKUP_MIN_ROUNDS && rounds <= CAM_BACKUP_MAX_ROUNDS; }
 
 static std::string base64(const uint8_t* d, size_t n) {

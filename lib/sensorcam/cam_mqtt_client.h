@@ -34,7 +34,7 @@ class CamMqttClient {
   struct Shown {  // a sensor's state as last published, so only a change is sent
     bool told = false;
     bool alert = false, silent = false, low = false, weak = false;
-    uint8_t battery = CAM_BATTERY_UNKNOWN;
+    uint8_t battery = S2O_BATTERY_UNKNOWN;
     int8_t rssi = 0;
     uint32_t at = 0;
   };

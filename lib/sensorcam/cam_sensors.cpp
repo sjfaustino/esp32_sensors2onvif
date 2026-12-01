@@ -16,29 +16,27 @@ static CamPacketCheck checkSignature(const uint8_t mac[6], const uint8_t* d, int
   return s2oSignatureOk(keyOf(key), mac, d, len) ? CAM_PACKET_SIGNED : CAM_PACKET_BAD_SIGNATURE;
 }
 
-bool parseSensorPacket(const uint8_t* d, int len, SensorReport& out) {
-  return len > CAM_SIGNATURE_LEN && s2oReadReport(d, len - CAM_SIGNATURE_LEN, out);
-}
+bool parseSensorPacket(const uint8_t* d, int len, S2oReport& out) { return len > S2O_SIG_LEN && s2oReadReport(d, len - S2O_SIG_LEN, out); }
 
 std::string camPacketSignature(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key) {
-  uint8_t s[CAM_SIGNATURE_LEN];
+  uint8_t s[S2O_SIG_LEN];
   s2oSign(keyOf(key), mac, d, len, s);
-  return std::string((const char*)s, CAM_SIGNATURE_LEN);
+  return std::string((const char*)s, S2O_SIG_LEN);
 }
 
-CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, SensorReport& out) {
+CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, S2oReport& out) {
   return parseSensorPacket(d, len, out) ? checkSignature(mac, d, len, key) : CAM_PACKET_INVALID;
 }
 
 static bool printable(const std::string& t) {
   for (char ch : t)
     if (ch < 0x20 || ch > 0x7E) return false;
-  return t.size() <= (size_t)CAM_NODE_TEXT_MAX;
+  return t.size() <= (size_t)S2O_TEXT_MAX;
 }
 
 CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, CamNodeInfo& out) {
   S2oInfo i;
-  if (len <= CAM_SIGNATURE_LEN || !s2oReadInfo(d, len - CAM_SIGNATURE_LEN, i)) return CAM_PACKET_INVALID;
+  if (len <= S2O_SIG_LEN || !s2oReadInfo(d, len - S2O_SIG_LEN, i)) return CAM_PACKET_INVALID;
   CamNodeInfo info;
   info.everyS = i.everyS;
   info.saving = i.saving;
@@ -167,7 +165,7 @@ std::string camChipName(uint16_t chip) {
     case 12: return "ESP32-C2";
     case 13: return "ESP32-C6";
     case 16: return "ESP32-H2";
-    case CAM_CHIP_UNKNOWN: return "unknown";
+    case S2O_CHIP_UNKNOWN: return "unknown";
     default: return "chip " + std::to_string(chip);
   }
 }
@@ -212,13 +210,13 @@ uint32_t camAutoSilentS(uint32_t everyS) {
   return s < CAM_MIN_SILENT_S ? CAM_MIN_SILENT_S : s > CAM_MAX_SILENT_S ? CAM_MAX_SILENT_S : (uint32_t)s;
 }
 
-int camConfirmationInto(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key,
-                        uint8_t out[CAM_CONFIRMATION_LEN_MAX]) {
+int camConfirmationInto(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key,
+                        uint8_t out[S2O_CONFIRMATION_LEN_MAX]) {
   return s2oAddSignature(keyOf(key), sensorMac, out, camConfirmationBody(r, extra, out));
 }
 
-std::string camConfirmation(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key) {
-  uint8_t out[CAM_CONFIRMATION_LEN_MAX];
+std::string camConfirmation(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key) {
+  uint8_t out[S2O_CONFIRMATION_LEN_MAX];
   int len = camConfirmationInto(sensorMac, r, extra, key, out);
   return std::string((const char*)out, (size_t)len);
 }
@@ -228,7 +226,7 @@ int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int inn
 }
 
 int camOpenSealed(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax, bool* old) {
-  int inner = s2oOpen(keyOf(key), mac, d, len, fromHub, out, outMax - CAM_SIGNATURE_LEN, old);
+  int inner = s2oOpen(keyOf(key), mac, d, len, fromHub, out, outMax - S2O_SIG_LEN, old);
   return inner > 0 ? s2oAddSignature(keyOf(key), mac, out, inner) : inner;
 }
 
@@ -243,7 +241,7 @@ int camFirmwarePart(const uint8_t nodeMac[6], uint32_t image, uint32_t size, uin
 
 bool camCheckNodeImage(const std::function<bool(size_t, char*, size_t)>& read, size_t size, CamNodeImage& out) {
   static const size_t BLOCK = 1024;
-  static const size_t markLen = sizeof(S2O_NODE_IMAGE_MARK) - 1, keep = markLen + CAM_NODE_TEXT_MAX;
+  static const size_t markLen = sizeof(S2O_NODE_IMAGE_MARK) - 1, keep = markLen + S2O_TEXT_MAX;
   if (size < 64 || size > CAM_MAX_NODE_IMAGE) return false;
   // Read in blocks, each with the end of the one before, so a version that spans two is still found.
   char buf[BLOCK + keep];  // a block, after the end of the one before
@@ -262,9 +260,9 @@ bool camCheckNodeImage(const std::function<bool(size_t, char*, size_t)>& read, s
     for (size_t i = 0; i < n; i++) hash = (hash ^ (uint8_t)buf[carried + i]) * 16777619u;
     size_t total = carried + n;
     for (size_t i = 0; !found && i + markLen <= total; i++) {
-      if (memcmp(buf + i, CAM_NODE_IMAGE_MARK, markLen) != 0) continue;
+      if (memcmp(buf + i, S2O_NODE_IMAGE_MARK, markLen) != 0) continue;
       size_t j = i + markLen;
-      while (j < total && buf[j] && j - (i + markLen) <= (size_t)CAM_NODE_TEXT_MAX) j++;
+      while (j < total && buf[j] && j - (i + markLen) <= (size_t)S2O_TEXT_MAX) j++;
       if (j == total && at + n < size) break;  // the version runs into the next block, which brings it whole
       version.assign(buf + i + markLen, j - (i + markLen));
       found = true;
@@ -487,7 +485,7 @@ int camBatteryDaysLeft(const std::vector<CamBatteryPoint>& points) {
   return days < 0 ? 0 : days > 9999 ? 9999 : (int)days;
 }
 
-uint8_t reportDirection(const SensorReport& r) {
+uint8_t reportDirection(const S2oReport& r) {
   if (r.targetCount == 0) return 0;
   int best = 0;
   for (int i = 1; i < r.targetCount; i++)

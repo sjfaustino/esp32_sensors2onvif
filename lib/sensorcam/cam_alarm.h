@@ -54,11 +54,11 @@ class CamAlarm {
   int clearWaiting();
   void saveNow();  // writes any events not yet saved; before a restart
   // A report, node info, or a sealed one of those, from ESP-NOW; anything else is left alone. From the task that calls tick().
-  // sealed: how it came, inside a sealed message: CAM_SEALED, CAM_SEALED_OLD, or 0 as it is.
+  // sealed: how it came, inside a sealed message: S2O_SEALED_AEAD, S2O_SEALED, or 0 as it is.
   void espNowReport(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi, uint8_t sealed = 0);
   // A report over HTTP, whose reply is its confirmation: 200 once it is on storage, 404 for no such sensor, 507 when it
   // could not be saved.
-  int webReport(const uint8_t mac[6], uint8_t input, const SensorReport& r);
+  int webReport(const uint8_t mac[6], uint8_t input, const S2oReport& r);
 
   // ---- arming: cam_alarm_arming.cpp ----
   bool armed() const { return armMode_ != CAM_DISARMED; }
@@ -122,9 +122,9 @@ class CamAlarm {
 
  private:
   uint32_t holdFor(int id) const;
-  bool applyReport(int id, const SensorReport& report, uint32_t now, bool present = true);
-  void logEvent(int id, const SensorReport& report, bool delayed, CamEventKind kind = CAM_EVENT_REPORT);
-  void addEvent(const char* sensor, const char* text, const SensorReport& report, bool delayed, CamEventKind kind, uint32_t offS = CAM_AGE_UNKNOWN,
+  bool applyReport(int id, const S2oReport& report, uint32_t now, bool present = true);
+  void logEvent(int id, const S2oReport& report, bool delayed, CamEventKind kind = CAM_EVENT_REPORT);
+  void addEvent(const char* sensor, const char* text, const S2oReport& report, bool delayed, CamEventKind kind, uint32_t offS = S2O_AGE_UNKNOWN,
                 time_t received = 0);  // 0: now
   // The hub's own events from before the clock is set, as in its first seconds after a start: kept back, and logged
   // with their times once it is, rather than with none for good. Only the hub's: a sensor's must be on storage before
@@ -150,16 +150,16 @@ class CamAlarm {
   void serviceDelayed(uint32_t now);
   void noteSignal(int id, int8_t rssi);
   void checkJamming(uint32_t now);
-  void queueDelayed(int id, const SensorReport& r, uint32_t now);
+  void queueDelayed(int id, const S2oReport& r, uint32_t now);
   void interruptPastEvent(uint32_t now);
   bool quietNow(int id) const;
   // How an alert is logged when the arm mode holds it back from the NVR, or CAM_EVENT_REPORT when it counts.
-  CamEventKind heldAs(int id, const SensorReport& r, uint32_t now) const;
+  CamEventKind heldAs(int id, const S2oReport& r, uint32_t now) const;
   void rearmWhenDue(uint32_t now);
   void nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len);
   void nodeEvent(int id, CamEventKind kind, bool send);
   void sealedPacket(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi);
-  CamForNode forNode(int id) const;  // what goes to a node with each confirmation
+  S2oForNode forNode(int id) const;  // what goes to a node with each confirmation
   void noteBattery(int id, uint8_t percent);
   uint32_t freshNumber();
 #ifdef CAM_TEST_HOOKS
@@ -188,7 +188,7 @@ class CamAlarm {
     uint8_t mac[6];
     uint8_t len;
     bool usualMode;  // in the usual mode even to a node answered in Long Range (cam_confirm_rules.h)
-    uint8_t message[CAM_SEALED_EXTRA + CAM_CONFIRMATION_LEN_MAX];
+    uint8_t message[S2O_SEALED_EXTRA + S2O_CONFIRMATION_LEN_MAX];
   };
   static const int MAX_CONFIRMATIONS = 32;
   uint32_t unsavedSince_ = 0;  // saves have failed since then, by millis; 0 while they work

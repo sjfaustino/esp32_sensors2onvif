@@ -137,7 +137,7 @@ void CamWeb::postNodeHardware(const ApiRequest& r) {
     c.out = jsonFail(400, "give the sensor, its pin, and the tamper switch's and battery's pins, empty for none, and the battery's kind");
   } else if (hw.sensor2 != S2O_SENSOR_NONE && !(info && info->takesMore)) {
     c.out = jsonFail(409, "this node's firmware runs one sensor: update it to v0.6.0 or later for a second");
-  } else if (!s2oHardwareValid(hw, info ? info->chip : CAM_CHIP_UNKNOWN, &why)) {
+  } else if (!s2oHardwareValid(hw, info ? info->chip : S2O_CHIP_UNKNOWN, &why)) {
     c.out = jsonFail(400, why);
   } else {
     uint32_t last = s.hwSet ? s.hw.number : 0, runs = info && info->hasHardware ? info->hardware.number : 0;

@@ -1,4 +1,5 @@
 #pragma once
+#include "cam_hex.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string>
@@ -31,5 +32,4 @@ size_t rtpNextPacket(RtpSend& s, RtpState& st, int channel, uint8_t* out);
 void rtpAppendFrame(const CamFrame& frame, RtpState& st, int channel, uint32_t nowMs, std::string& out);
 
 std::string base64(const uint8_t* data, size_t len);
-std::string camHex(const uint8_t* data, size_t len);  // lowercase
 std::string cameraSdp();

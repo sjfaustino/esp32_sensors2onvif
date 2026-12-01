@@ -7,8 +7,8 @@
 namespace {
 
 // What forNode() gives a node from v0.6.0 on, asked for a test of its own.
-CamForNode newer() {
-  CamForNode e;
+S2oForNode newer() {
+  S2oForNode e;
   e.more = true;
   e.testAlert = true;
   return e;
@@ -24,7 +24,7 @@ CamConfirmFacts paired(bool present = true) {
 }  // namespace
 
 static void a_first_report_keeps_the_longer_form_and_the_test() {
-  CamForNode e = newer();
+  S2oForNode e = newer();
   CamConfirmHow how = camConfirmRules(paired(), e);
   TEST_ASSERT_TRUE(e.more);
   TEST_ASSERT_TRUE(e.testAlert);
@@ -33,11 +33,11 @@ static void a_first_report_keeps_the_longer_form_and_the_test() {
 }
 
 static void a_report_without_the_hubs_number_is_asked_to_prove_itself() {
-  CamForNode e;
+  S2oForNode e;
   camConfirmRules(paired(false), e);
   TEST_ASSERT_TRUE(e.prove);
   CamConfirmFacts shared;  // on the shared key: it has no number to show
-  CamForNode s;
+  S2oForNode s;
   camConfirmRules(shared, s);
   TEST_ASSERT_FALSE(s.prove);
 }
@@ -47,7 +47,7 @@ static void a_resend_is_confirmed_in_the_shorter_form() {
   CamConfirmFacts f = paired();
   f.resend = true;
   f.resends = 1;
-  CamForNode e = newer();
+  S2oForNode e = newer();
   camConfirmRules(f, e);
   TEST_ASSERT_FALSE(e.more);
   TEST_ASSERT_FALSE(e.testAlert);  // it needs the second byte of flags, which the shorter form has not
@@ -57,7 +57,7 @@ static void a_resend_is_confirmed_in_the_shorter_form() {
 static void resends_to_a_long_range_node_go_in_turn_in_each_mode() {
   CamConfirmFacts f = paired();
   f.inLongRange = true;
-  CamForNode e;
+  S2oForNode e;
   TEST_ASSERT_FALSE(camConfirmRules(f, e).usualMode);  // the report itself: in Long Range, as the node said
   f.resend = true;
   const bool expected[] = {true, false, true, false};
@@ -75,12 +75,12 @@ static void resends_to_a_long_range_node_go_in_turn_in_each_mode() {
 static void a_test_from_the_node_rides_only_on_a_quiet_report() {
   CamConfirmFacts f = paired();
   f.active = true;
-  CamForNode alert = newer();
+  S2oForNode alert = newer();
   camConfirmRules(f, alert);
   TEST_ASSERT_FALSE(alert.testAlert);
   TEST_ASSERT_TRUE(alert.more);
   f.active = false;
-  CamForNode quiet = newer();
+  S2oForNode quiet = newer();
   camConfirmRules(f, quiet);
   TEST_ASSERT_TRUE(quiet.testAlert);
 }

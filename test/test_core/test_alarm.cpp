@@ -97,8 +97,8 @@ struct Rig {
     if (settings) storage.writeFile(std::string(path) + "/settings.txt", settings, strlen(settings));
   }
   void start() { alarm.begin(); }
-  int report(const uint8_t mac[6], uint8_t input, bool active, uint32_t ageS = 0, uint8_t battery = CAM_BATTERY_UNKNOWN) {
-    SensorReport r;
+  int report(const uint8_t mac[6], uint8_t input, bool active, uint32_t ageS = 0, uint8_t battery = S2O_BATTERY_UNKNOWN) {
+    S2oReport r;
     r.active = active;
     r.age = ageS;
     r.battery = battery;
@@ -446,14 +446,14 @@ static void a_live_alert_pauses_a_past_event_which_plays_in_full_afterwards() {
 static void an_http_report_does_not_keep_a_paired_node_alive() {
   Rig r("cam_alarm_http_paired");
   r.sensor("AA-BB-CC-DD-EE-01/1");
-  std::string pairing = "public=" + std::string(2 * CAM_X25519_LEN, '1') + "\nkey=" + std::string(2 * CAM_NODE_KEY_LEN, '2') + "\n";
+  std::string pairing = "public=" + std::string(2 * S2O_X25519_LEN, '1') + "\nkey=" + std::string(2 * S2O_NODE_KEY_LEN, '2') + "\n";
   r.storage.writeFile("AA-BB-CC-DD-EE-01/pairing.txt", pairing.data(), pairing.size());
   r.start();
   TEST_ASSERT_TRUE(r.table.nodeOf(r.id()).paired);
   TEST_ASSERT_EQUAL(200, r.report(DOOR, 1, true, 0, 80));
   TEST_ASSERT_TRUE(r.on());  // the alert counts
   TEST_ASSERT_FALSE(r.table.healthOf(r.id()).heard);
-  TEST_ASSERT_EQUAL(CAM_BATTERY_UNKNOWN, r.table.healthOf(r.id()).battery);
+  TEST_ASSERT_EQUAL(S2O_BATTERY_UNKNOWN, r.table.healthOf(r.id()).battery);
 
   Rig plain("cam_alarm_http_plain");  // a node on the shared key is taken at its word, over HTTP as over ESP-NOW
   plain.sensor("AA-BB-CC-DD-EE-01/1");
@@ -468,7 +468,7 @@ static void an_http_report_does_not_keep_a_paired_node_alive() {
 static void a_damaged_pairing_file_keeps_the_key_and_a_deleted_one_unpairs() {
   Rig r("cam_alarm_pairing_kept");
   r.sensor("AA-BB-CC-DD-EE-01/1");
-  std::string pairing = "public=" + std::string(2 * CAM_X25519_LEN, '1') + "\nkey=" + std::string(2 * CAM_NODE_KEY_LEN, '2') + "\n";
+  std::string pairing = "public=" + std::string(2 * S2O_X25519_LEN, '1') + "\nkey=" + std::string(2 * S2O_NODE_KEY_LEN, '2') + "\n";
   r.storage.writeFile("AA-BB-CC-DD-EE-01/pairing.txt", pairing.data(), pairing.size());
   r.start();
   TEST_ASSERT_TRUE(r.table.nodeOf(r.id()).paired);
@@ -490,7 +490,7 @@ static void only_a_correctly_signed_stranger_is_listed() {
   start.espNowKey = "shared-key";
   Rig r("cam_alarm_strangers", start);
   r.start();
-  uint8_t p[S2O_REPORT_HEAD + 8] = {CAM_REPORT, 1, 1, 90, 4, 3, 2, 1};
+  uint8_t p[S2O_REPORT_HEAD + 8] = {S2O_REPORT, 1, 1, 90, 4, 3, 2, 1};
   std::string sig = camPacketSignature(STRANGER, p, S2O_REPORT_HEAD, "another-key");
   memcpy(p + S2O_REPORT_HEAD, sig.data(), 8);
   r.alarm.espNowReport(STRANGER, p, sizeof(p), -60);
@@ -724,7 +724,7 @@ static void the_start_waits_for_the_clock_before_it_is_logged() {
   r.chip.wall = 1794000000;
   r.run(100);
   TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_HUB_STARTED));
-  TEST_ASSERT_EQUAL(CAM_AGE_UNKNOWN, r.alarm.log().recent(0).offS);  // no earlier run left a time
+  TEST_ASSERT_EQUAL(S2O_AGE_UNKNOWN, r.alarm.log().recent(0).offS);  // no earlier run left a time
 }
 
 static void a_battery_that_will_run_out_within_a_week_is_reported_once() {

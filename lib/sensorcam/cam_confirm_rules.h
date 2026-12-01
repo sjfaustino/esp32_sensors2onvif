@@ -21,4 +21,4 @@ struct CamConfirmHow {
 };
 
 // Puts right what forNode() gave for this report, as extra, and says how the confirmation goes.
-CamConfirmHow camConfirmRules(const CamConfirmFacts& f, CamForNode& extra);
+CamConfirmHow camConfirmRules(const CamConfirmFacts& f, S2oForNode& extra);

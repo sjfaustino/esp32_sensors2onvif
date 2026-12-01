@@ -126,11 +126,11 @@ void SensorCamServer::pollOnce(int maxWaitMs) {
 // runs out of memory drops only itself: the hub keeps running, and a report left unconfirmed is sent again.
 void SensorCamServer::espNowPacket(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi) {
   try {
-    if (len >= 1 && data[0] == CAM_FIRMWARE_ASK)
+    if (len >= 1 && data[0] == S2O_FIRMWARE_ASK)
       nodes_.firmwareAsk(mac, data, len);
     else if (len >= 1 && data[0] == S2O_HARDWARE_ASK)
       nodes_.hardwareAsk(mac, data, len);
-    else if (len >= 1 && data[0] == CAM_HELLO)
+    else if (len >= 1 && data[0] == S2O_HELLO)
       nodes_.hello(mac, data, len, rssi);
     else
       alarm_.espNowReport(mac, data, len, rssi);

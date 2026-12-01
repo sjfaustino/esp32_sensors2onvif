@@ -30,7 +30,7 @@ void camCopyText(char* out, size_t size, const char* text) {
 static void eventJson(std::string& out, const CamEvent& e, const std::string& camera) {
   CamJson j(out);
   bool clockOk = e.received >= CAM_CLOCK_VALID_AFTER;
-  bool ageKnown = e.age != CAM_AGE_UNKNOWN;
+  bool ageKnown = e.age != S2O_AGE_UNKNOWN;
   bool hub = strcmp(e.sensor, "hub") == 0;
   j.object().str("sensor", e.sensor).str("name", hub ? "" : e.text).str("event", camEventName(e.kind, e.active, e.delayed));
   if (hub) j.str("detail", e.text);
@@ -38,12 +38,12 @@ static void eventJson(std::string& out, const CamEvent& e, const std::string& ca
   j.num("kind", e.kind).flag("active", e.active).flag("delayed", e.delayed);
   j.str("received", clockOk, clockOk ? iso(e.received) : std::string());
   j.str("happened", clockOk && ageKnown, clockOk && ageKnown ? iso(e.received - (time_t)e.age) : std::string());
-  j.num("age_s", ageKnown, e.age).num("battery", e.battery != CAM_BATTERY_UNKNOWN, e.battery);
-  if (e.kind == CAM_EVENT_HUB_STARTED || e.kind == CAM_EVENT_NETWORK_LOST) j.num("off_s", e.offS != CAM_AGE_UNKNOWN, e.offS);
+  j.num("age_s", ageKnown, e.age).num("battery", e.battery != S2O_BATTERY_UNKNOWN, e.battery);
+  if (e.kind == CAM_EVENT_HUB_STARTED || e.kind == CAM_EVENT_NETWORK_LOST) j.num("off_s", e.offS != S2O_AGE_UNKNOWN, e.offS);
   j.array("targets");
   for (int i = 0; i < e.targetCount; i++)
     j.object()
-        .num("distance_cm", e.targets[i].distanceCm != CAM_DISTANCE_UNKNOWN, e.targets[i].distanceCm)
+        .num("distance_cm", e.targets[i].distanceCm != S2O_DISTANCE_UNKNOWN, e.targets[i].distanceCm)
         .num("direction", e.targets[i].direction)
         .end();
   j.end().end();
@@ -242,7 +242,7 @@ std::string CamWeb::statusJson(uint32_t now) {
       j.object()
           .str("sensor", table_.slotName(id))
           .num("last_heard_s", (now - h.heardAt) / 1000)
-          .num("battery", h.battery != CAM_BATTERY_UNKNOWN, h.battery)
+          .num("battery", h.battery != S2O_BATTERY_UNKNOWN, h.battery)
           .flag("silent", h.silent)
           .end();
     }

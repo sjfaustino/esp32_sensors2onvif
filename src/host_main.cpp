@@ -56,7 +56,7 @@ void operator delete(void* p, size_t) noexcept { free(p); }
 // Sends a report the way a sensor node would, signed with key.
 static void radio(SensorCamServer* hub, uint8_t last, uint32_t counter, uint8_t battery, int8_t rssi, const char* key, bool active = false) {
   uint8_t mac[6] = {2, 0, 0, 0, 0, last};
-  SensorReport r;
+  S2oReport r;
   r.active = active;
   r.battery = battery;
   r.counter = counter;

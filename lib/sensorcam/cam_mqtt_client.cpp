@@ -340,7 +340,7 @@ bool CamMqttClient::sensorState(int i, bool alertsOnly, uint32_t now, std::strin
   bool signal = h.rssi != s.rssi && (s.rssi == 0 || h.rssi == 0 || moved >= 3 || moved <= -3) && now - s.at >= CAM_MQTT_SIGNAL_MS;
   if (!changed && h.silent == s.silent && h.lowBattery == s.low && h.weak == s.weak && h.battery == s.battery && !signal) return false;
   std::string json = jsonObject([&](CamJson& j) {
-    j.str("alert", alert ? "ON" : "OFF").num("battery", h.battery != CAM_BATTERY_UNKNOWN, h.battery).num("rssi", h.rssi != 0, h.rssi);
+    j.str("alert", alert ? "ON" : "OFF").num("battery", h.battery != S2O_BATTERY_UNKNOWN, h.battery).num("rssi", h.rssi != 0, h.rssi);
     j.str("problem", h.silent || h.lowBattery || h.weak ? "ON" : "OFF")
         .flag("silent", h.silent)
         .flag("low_battery", h.lowBattery)
@@ -384,7 +384,7 @@ bool CamMqttClient::eventMessage(std::string& out) {
   std::string who = hub ? cfg_.hostName : e.text[0] ? std::string(e.text) + " (" + e.sensor + ")" : std::string(e.sensor);
   std::string json = jsonObject([&](CamJson& j) {
     j.str("event_type", camEventName(e.kind, e.active, e.delayed)).str("sensor", e.sensor).str(hub ? "detail" : "name", e.text);
-    j.num("battery", e.battery != CAM_BATTERY_UNKNOWN, e.battery).str("time", clockOk, clockOk ? iso(e.received) : std::string());
+    j.num("battery", e.battery != S2O_BATTERY_UNKNOWN, e.battery).str("time", clockOk, clockOk ? iso(e.received) : std::string());
     j.str("message", camEventMessage(e.kind, who, hub ? e.text : "", e.offS, e.delayed));
   });
   uint16_t id = io_.nextId;

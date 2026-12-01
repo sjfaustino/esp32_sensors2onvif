@@ -121,22 +121,22 @@ static void messages_can_be_in_portuguese() {
       "central verificação diária: 2 de 3 nós ouvidos no último dia; problemas: Portão: em silêncio; 1 alerta no último dia, todos "
       "entregues ao NVR; o NVR está a ouvir; armada em casa; último alerta de teste há 3 dias 0 h",
       camDailyMessage(d).c_str());
-  TEST_ASSERT_EQUAL_STRING("Portão (X/1): alerta", camEventMessage(CAM_EVENT_REPORT, "Portão (X/1)", "", CAM_AGE_UNKNOWN, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Portão (X/1): alerta", camEventMessage(CAM_EVENT_REPORT, "Portão (X/1)", "", S2O_AGE_UNKNOWN, false).c_str());
   TEST_ASSERT_EQUAL_STRING("central foi desarmada a partir de a página web, durante 1 h: os alertas ficam registados mas não são enviados ao NVR",
-                           camEventMessage(CAM_EVENT_DISARMED, "central", "the web page, for 1 h", CAM_AGE_UNKNOWN, false).c_str());
+                           camEventMessage(CAM_EVENT_DISARMED, "central", "the web page, for 1 h", S2O_AGE_UNKNOWN, false).c_str());
   TEST_ASSERT_EQUAL_STRING("central arrancou (ligação à corrente ou botão de reinício), depois de desligada até 2 h 0 min",
                            camEventMessage(CAM_EVENT_HUB_STARTED, "central", "Power on or reset button", 7200, false).c_str());
   TEST_ASSERT_EQUAL_STRING(
       "central: 3 nós deixaram de comunicar ao mesmo tempo. As baterias falham uma de cada vez, por isso algo pode estar a "
       "bloquear o rádio, como um bloqueador",
-      camEventMessage(CAM_EVENT_JAMMING, "central", "3 nodes", CAM_AGE_UNKNOWN, false).c_str());
+      camEventMessage(CAM_EVENT_JAMMING, "central", "3 nodes", S2O_AGE_UNKNOWN, false).c_str());
   TEST_ASSERT_EQUAL_STRING(
       "central: uma leitura NTP teria atrasado o relógio 3 h 0 min, por isso foi recusada. Alguém pode estar a falsificar a hora; se o "
       "relógio estiver errado, guarde a página Hora para aceitar a leitura seguinte",
-      camEventMessage(CAM_EVENT_TIME_REFUSED, "central", "-10800 s", CAM_AGE_UNKNOWN, false).c_str());
+      camEventMessage(CAM_EVENT_TIME_REFUSED, "central", "-10800 s", S2O_AGE_UNKNOWN, false).c_str());
   TEST_ASSERT_EQUAL_STRING("5 dias 2 h", camDurationText(5 * 86400 + 2 * 3600).c_str());
   camSetTextLanguage("en");
-  TEST_ASSERT_EQUAL_STRING("Gate (X/1): alert", camEventMessage(CAM_EVENT_REPORT, "Gate (X/1)", "", CAM_AGE_UNKNOWN, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Gate (X/1): alert", camEventMessage(CAM_EVENT_REPORT, "Gate (X/1)", "", S2O_AGE_UNKNOWN, false).c_str());
 }
 
 // Each language the build put in, from i18n/*.po: every event's name is in it, so no message is half English, and a
@@ -208,9 +208,9 @@ static void durations_read_as_people_say_them() {
 }
 
 static void each_notification_has_one_wording() {
-  TEST_ASSERT_EQUAL_STRING("Gate (X/1): alert", camEventMessage(CAM_EVENT_REPORT, "Gate (X/1)", "", CAM_AGE_UNKNOWN, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Gate (X/1): alert", camEventMessage(CAM_EVENT_REPORT, "Gate (X/1)", "", S2O_AGE_UNKNOWN, false).c_str());
   TEST_ASSERT_EQUAL_STRING("Gate (X/1): delayed alert not delivered, because the NVR is not listening",
-                           camEventMessage(CAM_EVENT_NOT_DELIVERED, "Gate (X/1)", "", CAM_AGE_UNKNOWN, true).c_str());
+                           camEventMessage(CAM_EVENT_NOT_DELIVERED, "Gate (X/1)", "", S2O_AGE_UNKNOWN, true).c_str());
   TEST_ASSERT_EQUAL_STRING("hub.local started (Power on), after being off for up to 2 h 0 min",
                            camEventMessage(CAM_EVENT_HUB_STARTED, "hub.local", "Power on", 7200, false).c_str());
 }

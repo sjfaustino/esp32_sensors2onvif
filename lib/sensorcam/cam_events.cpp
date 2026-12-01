@@ -91,7 +91,7 @@ static std::string fromText(const std::string& detail) {
 }
 
 std::string camEventMessage(uint8_t kind, const std::string& who, const std::string& detail, uint32_t offS, bool delayed) {
-  bool known = offS != CAM_AGE_UNKNOWN;
+  bool known = offS != S2O_AGE_UNKNOWN;
   switch (kind) {
     case CAM_EVENT_NOT_DELIVERED: return camText("{0}: {1}, because the NVR is not listening", {who, camText(camEventName(kind, true, delayed))});
     case CAM_EVENT_NVR_GONE: return camText("The NVR is not listening to {0}: alerts are not reaching it", {who});
@@ -288,7 +288,7 @@ void camEventEncode(const CamEvent& e, uint8_t out[CAM_EVENT_RECORD]) {
   put32(out + 12, e.age);
   put32(out + 16, e.offS);
   out[20] = e.targetCount;
-  for (int i = 0; i < CAM_MAX_TARGETS; i++) {
+  for (int i = 0; i < S2O_MAX_TARGETS; i++) {
     out[21 + 3 * i] = (uint8_t)e.targets[i].distanceCm;
     out[22 + 3 * i] = (uint8_t)(e.targets[i].distanceCm >> 8);
     out[23 + 3 * i] = e.targets[i].direction;
@@ -302,7 +302,7 @@ void camEventEncode(const CamEvent& e, uint8_t out[CAM_EVENT_RECORD]) {
 }
 
 bool camEventDecode(const uint8_t in[CAM_EVENT_RECORD], CamEvent& out) {
-  if (in[0] != RECORD_VERSION || get32(in + 92) != checksum(in, 92) || in[20] > CAM_MAX_TARGETS) return false;
+  if (in[0] != RECORD_VERSION || get32(in + 92) != checksum(in, 92) || in[20] > S2O_MAX_TARGETS) return false;
   CamEvent e;
   e.kind = in[1];
   e.active = in[2] & 1;
@@ -312,7 +312,7 @@ bool camEventDecode(const uint8_t in[CAM_EVENT_RECORD], CamEvent& out) {
   e.age = get32(in + 12);
   e.offS = get32(in + 16);
   e.targetCount = in[20];
-  for (int i = 0; i < CAM_MAX_TARGETS; i++) {
+  for (int i = 0; i < S2O_MAX_TARGETS; i++) {
     e.targets[i].distanceCm = (uint16_t)(in[21 + 3 * i] | (in[22 + 3 * i] << 8));
     e.targets[i].direction = in[23 + 3 * i];
   }
@@ -347,23 +347,23 @@ static std::string englishDuration(uint32_t seconds) {
 
 std::string camEventCsvLine(const CamEvent& e) {
   static const char* const DIRECTIONS[] = {"", "approaching", "moving away", "left to right", "right to left"};
-  bool clockOk = e.received >= CAM_CLOCK_VALID_AFTER, ageKnown = e.age != CAM_AGE_UNKNOWN;
+  bool clockOk = e.received >= CAM_CLOCK_VALID_AFTER, ageKnown = e.age != S2O_AGE_UNKNOWN;
   std::string what = camEventName(e.kind, e.active, e.delayed);
-  if (e.offS != CAM_AGE_UNKNOWN && (e.kind == CAM_EVENT_HUB_STARTED || e.kind == CAM_EVENT_NETWORK_LOST))
+  if (e.offS != S2O_AGE_UNKNOWN && (e.kind == CAM_EVENT_HUB_STARTED || e.kind == CAM_EVENT_NETWORK_LOST))
     what += " for up to " + englishDuration(e.offS);
   int nearest = -1;
   for (int i = 0; i < e.targetCount; i++)
     if (nearest < 0 || e.targets[i].distanceCm < e.targets[nearest].distanceCm) nearest = i;
   std::string distance, direction;
   if (nearest >= 0) {
-    const SensorTarget& t = e.targets[nearest];
+    const S2oTarget& t = e.targets[nearest];
     char metres[16];
     snprintf(metres, sizeof(metres), "%.2f", t.distanceCm / 100.0);
-    if (t.distanceCm != CAM_DISTANCE_UNKNOWN) distance = metres;
+    if (t.distanceCm != S2O_DISTANCE_UNKNOWN) distance = metres;
     if (t.direction < CAM_DIRECTIONS) direction = DIRECTIONS[t.direction];
   }
   return (clockOk ? iso(e.received) : std::string()) + "," + (clockOk && ageKnown ? iso(e.received - (time_t)e.age) : std::string()) + "," +
-         e.sensor + "," + csvText(e.text) + "," + what + "," + (e.battery == CAM_BATTERY_UNKNOWN ? std::string() : std::to_string(e.battery)) + "," +
+         e.sensor + "," + csvText(e.text) + "," + what + "," + (e.battery == S2O_BATTERY_UNKNOWN ? std::string() : std::to_string(e.battery)) + "," +
          distance + "," + direction + "\n";
 }
 
@@ -405,9 +405,9 @@ static void convertLegacy(const CamStorage& storage) {
       e.active = old.active;
       e.delayed = old.delayed;
       e.battery = old.battery;
-      e.targetCount = old.targetCount <= CAM_MAX_TARGETS ? old.targetCount : 0;
+      e.targetCount = old.targetCount <= S2O_MAX_TARGETS ? old.targetCount : 0;
       memcpy(e.targets, old.targets, sizeof(e.targets));
-      e.offS = size == sizeof(CamLegacyEvent) ? old.offS : CAM_AGE_UNKNOWN;
+      e.offS = size == sizeof(CamLegacyEvent) ? old.offS : S2O_AGE_UNKNOWN;
       uint8_t r[CAM_EVENT_RECORD];
       camEventEncode(e, r);
       records.append((const char*)r, sizeof(r));

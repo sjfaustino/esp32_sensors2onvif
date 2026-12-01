@@ -31,10 +31,10 @@ bool camTimedDisarmOver(int64_t until, time_t wallNow, uint32_t msSinceStart, ui
 // Disarmed, no sensor counts; armed home, interior ones do not. A report of something that happened while its sensor
 // still counted counts, and so does one whose time is not known: a false alert is better than a missed one. A mode
 // kept from before the start counts from the start, as nothing earlier is known.
-CamEventKind CamAlarm::heldAs(int id, const SensorReport& r, uint32_t now) const {
+CamEventKind CamAlarm::heldAs(int id, const S2oReport& r, uint32_t now) const {
   bool interior = table_.slotOf(id).settings.interior;
   bool held = armMode() == CAM_DISARMED || (armMode() == CAM_ARMED_HOME && interior);
-  if (!held || r.age == CAM_AGE_UNKNOWN) return CAM_EVENT_REPORT;
+  if (!held || r.age == S2O_AGE_UNKNOWN) return CAM_EVENT_REPORT;
   uint32_t offAt = interior ? interiorOffAt_ : perimeterOffAt_;
   if ((uint64_t)r.age * 1000 > (uint64_t)(now - offAt)) return CAM_EVENT_REPORT;
   return armed() ? CAM_EVENT_HOME_ALERT : CAM_EVENT_DISARMED_ALERT;
@@ -58,7 +58,7 @@ bool CamAlarm::setArmMode(CamArmMode mode, const std::string& from, uint32_t min
   disarmEndsAt_ = now + minutes * minuteMs_;
   std::string detail = minutes ? from + ", for " + camMinutesText(minutes) : from;
   CamEventKind kind = mode == CAM_ARMED_AWAY ? CAM_EVENT_ARMED : mode == CAM_ARMED_HOME ? CAM_EVENT_ARMED_HOME : CAM_EVENT_DISARMED;
-  hubEvent(kind, detail, CAM_AGE_UNKNOWN, camEventMessage(kind, cfg_.hostName, detail, CAM_AGE_UNKNOWN, false));
+  hubEvent(kind, detail, S2O_AGE_UNKNOWN, camEventMessage(kind, cfg_.hostName, detail, S2O_AGE_UNKNOWN, false));
   return true;
 }
 
@@ -69,7 +69,7 @@ bool CamAlarm::testAlert(int id) {
   bool wasActive = sensors_.active(id);
   sensors_.trigger(id, now, 0, false, holdFor(id));
   if (!wasActive) startAlert(id, false, now);  // checked as delivered, as a real one is: that is part of what is tested
-  SensorReport r;
+  S2oReport r;
   r.active = true;
   r.battery = table_.healthOf(id).battery;
   logEvent(id, r, false, CAM_EVENT_TEST_ALERT);

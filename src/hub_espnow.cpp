@@ -10,12 +10,12 @@ struct SensorMessage {
   uint8_t mac[6];
   int8_t rssi;
   uint8_t len;
-  uint8_t data[CAM_SEALED_EXTRA + CAM_NODE_INFO_MAX];  // the longest the hub reads, sealed node info; anything longer is dropped
+  uint8_t data[S2O_SEALED_EXTRA + S2O_INFO_MAX];  // the longest the hub reads, sealed node info; anything longer is dropped
 };
 // A message longer than the queue's room is dropped without a word, so each one the hub reads must fit.
 static_assert(sizeof(SensorMessage::data) >= S2O_REPORT_MAX, "a report with every target must fit");
-static_assert(sizeof(SensorMessage::data) >= CAM_HELLO_LEN, "a pairing hello must fit");
-static_assert(sizeof(SensorMessage::data) >= CAM_SEALED_EXTRA + S2O_REPORT_MAX, "a sealed report with every target must fit");
+static_assert(sizeof(SensorMessage::data) >= S2O_HELLO_LEN, "a pairing hello must fit");
+static_assert(sizeof(SensorMessage::data) >= S2O_SEALED_EXTRA + S2O_REPORT_MAX, "a sealed report with every target must fit");
 
 static QueueHandle_t queue = nullptr;
 static volatile uint32_t dropped = 0;

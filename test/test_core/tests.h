@@ -15,6 +15,6 @@
 #include "cam_soap.h"
 #include "cam_storage.h"
 #include "cam_subs.h"
-#include "cam_x25519.h"
+#include "s2o_x25519.h"
 #include <stdio.h>
 #include <stdlib.h>

@@ -154,7 +154,7 @@ const CamSetting CAM_SETTINGS[] = {
     {"net", "hosts", CAM_KIND_TEXT, 0, 0, camHostListValid},
     {"net", "pairkey", CAM_KIND_TEXT, 0, 0,
      [](const std::string& v) {
-       uint8_t k[CAM_X25519_LEN];
+       uint8_t k[S2O_X25519_LEN];
        return camParseHex(v, k, sizeof(k));
      }},
     {"net", "rearm", CAM_KIND_PORT, 0, CAM_MAX_DISARM_MINUTES, nullptr},

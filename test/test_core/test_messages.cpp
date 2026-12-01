@@ -6,7 +6,7 @@ static void signed_messages_are_checked() {
   uint8_t p[17 + 8] = {2, 1, 1, 90, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   std::string sig = camPacketSignature(mac, p, 17, "key-1");
   memcpy(p + 17, sig.data(), 8);
-  SensorReport r;
+  S2oReport r;
   TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckPacket(mac, p, sizeof(p), "key-1", r));
   TEST_ASSERT_EQUAL(0x01020304u, r.counter);
   TEST_ASSERT_EQUAL(CAM_PACKET_BAD_SIGNATURE, camCheckPacket(mac, p, sizeof(p), "key-2", r));
@@ -24,11 +24,11 @@ static void node_info_is_read_signed_and_kept() {
   const uint8_t mac[6] = {2, 0, 0, 0, 0, 9};
   const std::string key = "node-key";
   // every 7200 s, saving, a brownout, 3 restarts, 180 ms, an ESP32-C6, refused image 5, then the texts
-  uint8_t m[80] = {CAM_NODE_INFO, 0x20, 0x1C, 0, 0, 1, CAM_RESTART_BROWNOUT, 3, 0, 180, 0, 13, 0, 5, 0, 0, 0, 3, 'P', 'I', 'R', 2, 'v', '1'};
+  uint8_t m[80] = {S2O_INFO, 0x20, 0x1C, 0, 0, 1, CAM_RESTART_BROWNOUT, 3, 0, 180, 0, 13, 0, 5, 0, 0, 0, 3, 'P', 'I', 'R', 2, 'v', '1'};
   int len = 24;
-  memcpy(m + len, camPacketSignature(mac, m, len, key).data(), CAM_SIGNATURE_LEN);
+  memcpy(m + len, camPacketSignature(mac, m, len, key).data(), S2O_SIG_LEN);
   CamNodeInfo info;
-  TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckNodeInfo(mac, m, len + CAM_SIGNATURE_LEN, key, info));
+  TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckNodeInfo(mac, m, len + S2O_SIG_LEN, key, info));
   TEST_ASSERT_EQUAL(7200, info.everyS);
   TEST_ASSERT_TRUE(info.saving);
   TEST_ASSERT_EQUAL(CAM_RESTART_BROWNOUT, info.restart);
@@ -40,15 +40,15 @@ static void node_info_is_read_signed_and_kept() {
   TEST_ASSERT_EQUAL(5, info.refused);
   TEST_ASSERT_EQUAL_STRING("PIR", info.sensor.c_str());
   TEST_ASSERT_EQUAL_STRING("v1", info.version.c_str());
-  TEST_ASSERT_EQUAL(CAM_PACKET_BAD_SIGNATURE, camCheckNodeInfo(mac, m, len + CAM_SIGNATURE_LEN, "other", info));
-  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckNodeInfo(mac, m, len + CAM_SIGNATURE_LEN - 1, key, info));  // a text runs past the end
-  m[17] = 30;                                                                                               // longer than a text may be
-  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckNodeInfo(mac, m, len + CAM_SIGNATURE_LEN, key, info));
+  TEST_ASSERT_EQUAL(CAM_PACKET_BAD_SIGNATURE, camCheckNodeInfo(mac, m, len + S2O_SIG_LEN, "other", info));
+  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckNodeInfo(mac, m, len + S2O_SIG_LEN - 1, key, info));  // a text runs past the end
+  m[17] = 30;                                                                                         // longer than a text may be
+  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckNodeInfo(mac, m, len + S2O_SIG_LEN, key, info));
   m[17] = 3, m[19] = '\n';
-  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckNodeInfo(mac, m, len + CAM_SIGNATURE_LEN, key, info));
+  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckNodeInfo(mac, m, len + S2O_SIG_LEN, key, info));
   m[19] = 'I', m[6] = CAM_RESTART_KINDS;  // a reason this hub does not know
-  memcpy(m + len, camPacketSignature(mac, m, len, key).data(), CAM_SIGNATURE_LEN);
-  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckNodeInfo(mac, m, len + CAM_SIGNATURE_LEN, key, info));
+  memcpy(m + len, camPacketSignature(mac, m, len, key).data(), S2O_SIG_LEN);
+  TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckNodeInfo(mac, m, len + S2O_SIG_LEN, key, info));
 
   CamNodeInfo back;
   info.sensor = "PIR";
@@ -64,14 +64,14 @@ static void node_info_is_read_signed_and_kept() {
 
 static void battery_outside_0_to_100_is_unknown() {
   uint8_t p[] = {2, 2, 1, 100, 4, 3, 2, 1, 44, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};  // the last 8 stand for the signature
-  SensorReport r;
+  S2oReport r;
   TEST_ASSERT_TRUE(parseSensorPacket(p, sizeof(p), r));
   TEST_ASSERT_EQUAL(100, r.battery);
   p[3] = 101;
   TEST_ASSERT_TRUE(parseSensorPacket(p, sizeof(p), r));
-  TEST_ASSERT_EQUAL(CAM_BATTERY_UNKNOWN, r.battery);
-  TEST_ASSERT_EQUAL(CAM_BATTERY_UNKNOWN, camBatteryPercent(300));
-  TEST_ASSERT_EQUAL(CAM_BATTERY_UNKNOWN, camBatteryPercent(-1));
+  TEST_ASSERT_EQUAL(S2O_BATTERY_UNKNOWN, r.battery);
+  TEST_ASSERT_EQUAL(S2O_BATTERY_UNKNOWN, camBatteryPercent(300));
+  TEST_ASSERT_EQUAL(S2O_BATTERY_UNKNOWN, camBatteryPercent(-1));
   TEST_ASSERT_EQUAL(0, camBatteryPercent(0));
 }
 
@@ -79,7 +79,7 @@ static void parses_report_with_no_targets() {
   // a report, input, active, battery, counter 0x01020304, age 300, fresh 0x0A0B0C0D, no targets, then 8 bytes for the
   // signature, unchecked here
   const uint8_t p[] = {2, 2, 1, 80, 4, 3, 2, 1, 44, 1, 0, 0, 0x0D, 0x0C, 0x0B, 0x0A, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-  SensorReport r;
+  S2oReport r;
   TEST_ASSERT_TRUE(parseSensorPacket(p, sizeof(p), r));
   TEST_ASSERT_EQUAL(2, r.input);
   TEST_ASSERT_TRUE(r.active);
@@ -95,18 +95,18 @@ static void parses_three_targets_and_picks_nearest() {
                        0x96, 0x00, 2,                                                              // 150 cm, moving away
                        0xFF, 0xFF, 3,                                                              // unknown distance
                        0,    0,    0, 0,    0, 0, 0, 0};                                           // the signature, unchecked here
-  SensorReport r;
+  S2oReport r;
   TEST_ASSERT_TRUE(parseSensorPacket(p, sizeof(p), r));
   TEST_ASSERT_EQUAL(3, r.targetCount);
   TEST_ASSERT_EQUAL_UINT16(400, r.targets[0].distanceCm);
   TEST_ASSERT_EQUAL_UINT16(150, r.targets[1].distanceCm);
-  TEST_ASSERT_EQUAL_UINT16(CAM_DISTANCE_UNKNOWN, r.targets[2].distanceCm);
+  TEST_ASSERT_EQUAL_UINT16(S2O_DISTANCE_UNKNOWN, r.targets[2].distanceCm);
   TEST_ASSERT_EQUAL(2, reportDirection(r));
 }
 
 static void rejects_malformed_reports() {
   const uint8_t good[] = {2, 1, 1, 80, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 10, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0};
-  SensorReport r;
+  S2oReport r;
   TEST_ASSERT_TRUE(parseSensorPacket(good, sizeof(good), r));
   uint8_t bad[sizeof(good)];
   struct {
@@ -124,11 +124,11 @@ static void rejects_malformed_reports() {
 
 static void confirmation_is_signed_for_that_sensor() {
   uint8_t mac[6] = {2, 0, 0, 0, 0, 1}, other[6] = {2, 0, 0, 0, 0, 2};
-  SensorReport r;
+  S2oReport r;
   r.input = 2;
   r.active = true;
   r.counter = 0x01020304;
-  CamForNode e;
+  S2oForNode e;
   e.hubTime = 0x0A0B0C0D;
   e.everyS = 3600;
   e.repeatS = 4;
@@ -137,22 +137,22 @@ static void confirmation_is_signed_for_that_sensor() {
   e.prove = true;
   e.fresh = 0x5EED0001;
   std::string c = camConfirmation(mac, r, e, "key");
-  TEST_ASSERT_EQUAL(CAM_CONFIRMATION_LEN, (int)c.size());
+  TEST_ASSERT_EQUAL(S2O_CONFIRMATION_LEN, (int)c.size());
   TEST_ASSERT_EQUAL_MEMORY("\x03\x02\x01\x04\x03\x02\x01\x0D\x0C\x0B\x0A\x10\x0E\x00\x00\x04\x00\x65\x0E\x0B\x0A\x03\x01\x00\xED\x5E", c.data(),
-                           CAM_CONFIRMATION_BODY);
-  TEST_ASSERT_TRUE(c.substr(CAM_CONFIRMATION_BODY) == camPacketSignature(mac, (const uint8_t*)c.data(), CAM_CONFIRMATION_BODY, "key"));
-  TEST_ASSERT_FALSE(c.substr(CAM_CONFIRMATION_BODY) == camPacketSignature(other, (const uint8_t*)c.data(), CAM_CONFIRMATION_BODY, "key"));
+                           S2O_CONFIRMATION_BODY);
+  TEST_ASSERT_TRUE(c.substr(S2O_CONFIRMATION_BODY) == camPacketSignature(mac, (const uint8_t*)c.data(), S2O_CONFIRMATION_BODY, "key"));
+  TEST_ASSERT_FALSE(c.substr(S2O_CONFIRMATION_BODY) == camPacketSignature(other, (const uint8_t*)c.data(), S2O_CONFIRMATION_BODY, "key"));
 }
 
 // The expected bytes were worked out in Python from the description in docs/protocol.md.
 static void sealed_messages_hide_what_they_say() {
   const uint8_t mac[6] = {2, 0, 0, 0, 0, 0x55};
   const std::string key(20, '\x22');
-  const uint8_t report[17] = {CAM_REPORT, 1, 1, 80, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  const uint8_t report[17] = {S2O_REPORT, 1, 1, 80, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   uint8_t sealed[64], opened[64];
   int len = camSeal(mac, 0x11223344, report, sizeof(report), key, false, sealed);
   TEST_ASSERT_EQUAL(S2O_SEALED_HEAD + 17 + S2O_SEALED_TAG, len);
-  TEST_ASSERT_TRUE(len <= CAM_SEALED_EXTRA + 17 + CAM_SIGNATURE_LEN);  // what buffers make room for
+  TEST_ASSERT_TRUE(len <= S2O_SEALED_EXTRA + 17 + S2O_SIG_LEN);  // what buffers make room for
   char hex[2 * 64 + 1] = "";
   for (int i = 0; i < len; i++) snprintf(hex + 2 * i, 3, "%02x", sealed[i]);
   // XChaCha20-Poly1305 as tools/s2o_seal.py makes it independently, with Python's cryptography package.
@@ -160,8 +160,8 @@ static void sealed_messages_hide_what_they_say() {
   bool old = true;
   int n = camOpenSealed(mac, sealed, len, key, false, opened, sizeof(opened), &old);
   TEST_ASSERT_FALSE(old);
-  TEST_ASSERT_EQUAL(17 + CAM_SIGNATURE_LEN, n);
-  SensorReport r;
+  TEST_ASSERT_EQUAL(17 + S2O_SIG_LEN, n);
+  S2oReport r;
   TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckPacket(mac, opened, n, key, r));  // reads as if it had been sent plain
   TEST_ASSERT_EQUAL(7, r.counter);
   // Read as from the hub it is not genuine: the direction is part of the nonce, so a message cannot be sent back.
@@ -177,27 +177,27 @@ static void sealed_messages_hide_what_they_say() {
   TEST_ASSERT_EQUAL(-1, camOpenSealed(otherMac, sealed, len, key, false, opened, sizeof(opened)));  // another node's
   // The form from before, which a node on older firmware sends: read, and answered in kind.
   len = camSeal(mac, 0x11223344, report, sizeof(report), key, false, sealed, true);
-  TEST_ASSERT_EQUAL(S2O_SEALED_HEAD + 17 + CAM_SIGNATURE_LEN, len);
+  TEST_ASSERT_EQUAL(S2O_SEALED_HEAD + 17 + S2O_SIG_LEN, len);
   hex[0] = 0;
   for (int i = 0; i < len; i++) snprintf(hex + 2 * i, 3, "%02x", sealed[i]);
   TEST_ASSERT_EQUAL_STRING("0744332211bd9133a3e584d49750a42c9ee767185a68f21fe3b7906fbb0b", hex);
   n = camOpenSealed(mac, sealed, len, key, false, opened, sizeof(opened), &old);
   TEST_ASSERT_TRUE(old);
-  TEST_ASSERT_EQUAL(17 + CAM_SIGNATURE_LEN, n);
+  TEST_ASSERT_EQUAL(17 + S2O_SIG_LEN, n);
 }
 
 static void firmware_goes_in_signed_parts() {
   const uint8_t mac[6] = {2, 0, 0, 0, 0, 0x55};
   const std::string key = "node-key";
-  uint8_t ask[CAM_FIRMWARE_ASK_LEN] = {CAM_FIRMWARE_ASK, 9, 0, 0, 0, 0x90, 1, 0, 0};
-  memcpy(ask + 9, camPacketSignature(mac, ask, 9, key).data(), CAM_SIGNATURE_LEN);
+  uint8_t ask[S2O_ASK_LEN] = {S2O_FIRMWARE_ASK, 9, 0, 0, 0, 0x90, 1, 0, 0};
+  memcpy(ask + 9, camPacketSignature(mac, ask, 9, key).data(), S2O_SIG_LEN);
   CamFirmwareAsk a;
   TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckFirmwareAsk(mac, ask, sizeof(ask), key, a));
   TEST_ASSERT_EQUAL(9, a.image);
   TEST_ASSERT_EQUAL(400, a.offset);
   TEST_ASSERT_EQUAL(CAM_PACKET_BAD_SIGNATURE, camCheckFirmwareAsk(mac, ask, sizeof(ask), "other", a));
   TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckFirmwareAsk(mac, ask, sizeof(ask) - 1, key, a));
-  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_MAX, a.partMax);  // a node that says nothing takes the small parts
+  TEST_ASSERT_EQUAL(S2O_PART_MAX, a.partMax);  // a node that says nothing takes the small parts
   // A node that takes bigger parts says how big, in the longer form.
   uint8_t big[S2O_ASK_BIG_LEN];
   s2oAskBig({(const uint8_t*)key.data(), key.size()}, mac, 9, 400, 1440, big);
@@ -205,20 +205,19 @@ static void firmware_goes_in_signed_parts() {
   TEST_ASSERT_EQUAL(400, a.offset);
   TEST_ASSERT_EQUAL(1440, a.partMax);
   TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckFirmwareAsk(mac, big, sizeof(big) - 1, key, a));
-  static uint8_t data[CAM_FIRMWARE_PART_BIG_MAX + 10], out[S2O_PART_LEN_BIG];
+  static uint8_t data[S2O_PART_BIG_MAX + 10], out[S2O_PART_LEN_BIG];
   memset(data, 0xAB, sizeof(data));
-  int len = camFirmwarePart(mac, 9, 1000, 400, data, CAM_FIRMWARE_PART_MAX, key, out);
-  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_LEN_MAX, len);
+  int len = camFirmwarePart(mac, 9, 1000, 400, data, S2O_PART_MAX, key, out);
+  TEST_ASSERT_EQUAL(S2O_PART_LEN_MAX, len);
   S2oPart got;
   TEST_ASSERT_TRUE(s2oReadPart(out, len, got));
-  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_MAX, got.len);
+  TEST_ASSERT_EQUAL(S2O_PART_MAX, got.len);
   TEST_ASSERT_EQUAL(S2O_PART_LEN_BIG, camFirmwarePart(mac, 9, 1000, 400, data, sizeof(data), key, out));  // cut to the most a part holds
   TEST_ASSERT_TRUE(s2oReadPart(out, S2O_PART_LEN_BIG, got));
-  TEST_ASSERT_EQUAL(CAM_FIRMWARE_PART_BIG_MAX, got.len);
-  len = camFirmwarePart(mac, 9, 1000, 400, data, CAM_FIRMWARE_PART_MAX, key, out);
-  TEST_ASSERT_EQUAL_MEMORY("\x09\x09\x00\x00\x00\xE8\x03\x00\x00\x90\x01\x00\x00", out, CAM_FIRMWARE_PART_HEAD);
-  TEST_ASSERT_TRUE(std::string((const char*)out + len - CAM_SIGNATURE_LEN, CAM_SIGNATURE_LEN) ==
-                   camPacketSignature(mac, out, len - CAM_SIGNATURE_LEN, key));
+  TEST_ASSERT_EQUAL(S2O_PART_BIG_MAX, got.len);
+  len = camFirmwarePart(mac, 9, 1000, 400, data, S2O_PART_MAX, key, out);
+  TEST_ASSERT_EQUAL_MEMORY("\x09\x09\x00\x00\x00\xE8\x03\x00\x00\x90\x01\x00\x00", out, S2O_PART_HEAD);
+  TEST_ASSERT_TRUE(std::string((const char*)out + len - S2O_SIG_LEN, S2O_SIG_LEN) == camPacketSignature(mac, out, len - S2O_SIG_LEN, key));
 }
 
 // Every parser of what arrives from outside, fed seeds and many changed copies of them: none may throw, which on the
@@ -291,12 +290,12 @@ static void parsers_survive_any_input() {
         camBackupValueValid("net.web", in);
         const uint8_t* d = (const uint8_t*)in.data();
         int len = (int)in.size();
-        SensorReport r;
+        S2oReport r;
         camCheckPacket(mac, d, len, "k", r);
         camCheckNodeInfo(mac, d, len, "k", info);
         CamFirmwareAsk ask;
         camCheckFirmwareAsk(mac, d, len, "k", ask);
-        uint8_t opened[CAM_SEALED_MAX_INNER + CAM_SIGNATURE_LEN];
+        uint8_t opened[S2O_SEALED_MAX_INNER + S2O_SIG_LEN];
         camOpenSealed(mac, d, len, "k", false, opened, sizeof(opened));
         uint8_t inputs;
         camParseHello(d, len, inputs, pub);

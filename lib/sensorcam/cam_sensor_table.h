@@ -17,7 +17,7 @@ class CamSensorTable {
     uint32_t heardAt = 0;
     uint32_t watchedAt = 0;  // when the hub started expecting reports, so a node dead since before a restart is still noticed
     bool silent = false;
-    uint8_t battery = CAM_BATTERY_UNKNOWN;
+    uint8_t battery = S2O_BATTERY_UNKNOWN;
     bool counterSeen = false;
     uint32_t counter = 0;    // the last report number, used only to ignore resends
     uint32_t counterAt = 0;  // when it arrived
@@ -42,7 +42,7 @@ class CamSensorTable {
     // From pairing.txt: its own key, which its messages must be signed with instead of the shared one.
     bool paired = false;
     std::string key;
-    uint8_t publicKey[CAM_X25519_LEN] = {0};
+    uint8_t publicKey[S2O_X25519_LEN] = {0};
     int64_t batteryAt = 0;  // the newest reading in battery.txt
     int daysLeft = -1;      // how long its battery will last, from that file; -1 unknown
     // Only in memory:

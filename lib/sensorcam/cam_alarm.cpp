@@ -117,18 +117,18 @@ void CamAlarm::tick(uint32_t now) {
   checkJamming(now);
 }
 
-int CamAlarm::webReport(const uint8_t mac[6], uint8_t input, const SensorReport& r) {
+int CamAlarm::webReport(const uint8_t mac[6], uint8_t input, const S2oReport& r) {
   int id = table_.findSlot(mac, input);
   // A paired node proves it is there with its own key and the hub's number, and HTTP carries neither: its alert counts,
   // but not as the node being there, or anyone with the shared token could keep a stolen node looking alive.
   bool present = id && !table_.nodeOf(id).paired;
   if (!applyReport(id, r, millis_(), present)) return 404;
-  if (present && r.battery != CAM_BATTERY_UNKNOWN) noteBattery(id, r.battery);
+  if (present && r.battery != S2O_BATTERY_UNKNOWN) noteBattery(id, r.battery);
   return persist() ? 200 : 507;
 }
 
 // Written straight into the event, without using the heap, so an alert is logged even when memory has run out.
-void CamAlarm::logEvent(int id, const SensorReport& r, bool delayed, CamEventKind kind) {
+void CamAlarm::logEvent(int id, const S2oReport& r, bool delayed, CamEventKind kind) {
   const Slot& s = table_.slotOf(id);
   char sensor[sizeof(CamEvent::sensor)];
   snprintf(sensor, sizeof(sensor), "%02X-%02X-%02X-%02X-%02X-%02X/%u", s.mac[0], s.mac[1], s.mac[2], s.mac[3], s.mac[4], s.mac[5], (unsigned)s.input);
@@ -140,7 +140,7 @@ void CamAlarm::hubEvent(CamEventKind kind, const std::string& detail, uint32_t o
   if (chip_->wallTime() < CAM_CLOCK_VALID_AFTER && millis_() - beganAt_ < CAM_START_CLOCK_WAIT_MS && early_.size() < CAM_EARLY_EVENTS) {
     early_.push_back(EarlyEvent{detail, flag, kind, offS, millis_()});
   } else {
-    SensorReport r;  // age 0: it happened when it was logged
+    S2oReport r;  // age 0: it happened when it was logged
     r.active = flag;
     addEvent("hub", detail.c_str(), r, false, kind, offS);
   }
@@ -155,15 +155,14 @@ void CamAlarm::logEarly(uint32_t now) {
   bool clockOk = t >= CAM_CLOCK_VALID_AFTER;
   if (!clockOk && now - beganAt_ < CAM_START_CLOCK_WAIT_MS) return;
   for (const EarlyEvent& e : early_) {
-    SensorReport r;
+    S2oReport r;
     r.active = e.flag;
     addEvent("hub", e.detail.c_str(), r, false, e.kind, e.offS, clockOk ? t - (time_t)((now - e.at) / 1000) : 0);
   }
   std::vector<EarlyEvent>().swap(early_);
 }
 
-void CamAlarm::addEvent(const char* sensor, const char* text, const SensorReport& r, bool delayed, CamEventKind kind, uint32_t offS,
-                        time_t received) {
+void CamAlarm::addEvent(const char* sensor, const char* text, const S2oReport& r, bool delayed, CamEventKind kind, uint32_t offS, time_t received) {
   CamEvent e;
   e.received = received ? received : chip_->wallTime();
   e.age = r.age;
@@ -175,7 +174,7 @@ void CamAlarm::addEvent(const char* sensor, const char* text, const SensorReport
   e.delayed = delayed;
   e.battery = r.battery;
   e.targetCount = r.targetCount;
-  for (int i = 0; i < CAM_MAX_TARGETS; i++) e.targets[i] = r.targets[i];
+  for (int i = 0; i < S2O_MAX_TARGETS; i++) e.targets[i] = r.targets[i];
   if (kind == CAM_EVENT_TEST_ALERT && e.received > lastTestAt_) lastTestAt_ = e.received;
   log_.add(e);
 }
@@ -258,19 +257,19 @@ void CamAlarm::networkLost(uint32_t seconds) {
 
 // The main network is where the NVR is meant to be: off it, alerts may not reach it, so each move is told at once.
 void CamAlarm::backupNetwork(bool on, const std::string& name) {
-  hubEvent(CAM_EVENT_BACKUP_NETWORK, name, CAM_AGE_UNKNOWN, camEventMessage(CAM_EVENT_BACKUP_NETWORK, cfg_.hostName, name, CAM_AGE_UNKNOWN, !on), on);
+  hubEvent(CAM_EVENT_BACKUP_NETWORK, name, S2O_AGE_UNKNOWN, camEventMessage(CAM_EVENT_BACKUP_NETWORK, cfg_.hostName, name, S2O_AGE_UNKNOWN, !on), on);
 }
 
 // Told at once: the saved networks changed, which nobody did by hand.
 void CamAlarm::networksSwapped(const std::string& main) {
-  hubEvent(CAM_EVENT_NETWORKS_SWAPPED, main, CAM_AGE_UNKNOWN,
-           camEventMessage(CAM_EVENT_NETWORKS_SWAPPED, cfg_.hostName, main, CAM_AGE_UNKNOWN, false));
+  hubEvent(CAM_EVENT_NETWORKS_SWAPPED, main, S2O_AGE_UNKNOWN,
+           camEventMessage(CAM_EVENT_NETWORKS_SWAPPED, cfg_.hostName, main, S2O_AGE_UNKNOWN, false));
 }
 
 // A faked time could move quiet hours over an alert, so a reading refused for it is the hub's problem to report.
 void CamAlarm::timeRefused(int64_t stepS) {
   std::string detail = (stepS > 0 ? "+" : "") + std::to_string((long long)stepS) + " s";
-  hubEvent(CAM_EVENT_TIME_REFUSED, detail, CAM_AGE_UNKNOWN, camEventMessage(CAM_EVENT_TIME_REFUSED, cfg_.hostName, detail, CAM_AGE_UNKNOWN, false));
+  hubEvent(CAM_EVENT_TIME_REFUSED, detail, S2O_AGE_UNKNOWN, camEventMessage(CAM_EVENT_TIME_REFUSED, cfg_.hostName, detail, S2O_AGE_UNKNOWN, false));
 }
 
 int CamAlarm::clearWaiting() {
@@ -282,8 +281,8 @@ int CamAlarm::clearWaiting() {
   delivery_.forgetChecks();  // whether alerts already sent reached the NVR: not counted, as none is an alert waiting
   waitingDirty_ = true;      // saved on the next pass, so a restart does not bring them back
   std::string detail = std::to_string(n);
-  hubEvent(CAM_EVENT_WAITING_CLEARED, detail, CAM_AGE_UNKNOWN,
-           camEventMessage(CAM_EVENT_WAITING_CLEARED, cfg_.hostName, detail, CAM_AGE_UNKNOWN, false));
+  hubEvent(CAM_EVENT_WAITING_CLEARED, detail, S2O_AGE_UNKNOWN,
+           camEventMessage(CAM_EVENT_WAITING_CLEARED, cfg_.hostName, detail, S2O_AGE_UNKNOWN, false));
   return n;
 }
 
@@ -293,8 +292,8 @@ void CamAlarm::noteHubStart(uint32_t now) {
   bool clockOk = t >= CAM_CLOCK_VALID_AFTER;
   if (startNoted_ || !networkSeen_ || (!clockOk && now - beganAt_ < CAM_START_CLOCK_WAIT_MS)) return;
   startNoted_ = true;
-  bool offKnown = clockOk && lastAlive_ >= CAM_CLOCK_VALID_AFTER && t >= lastAlive_ && (int64_t)(t - lastAlive_) < (int64_t)CAM_AGE_UNKNOWN;
-  uint32_t off = offKnown ? (uint32_t)(t - lastAlive_) : CAM_AGE_UNKNOWN;
+  bool offKnown = clockOk && lastAlive_ >= CAM_CLOCK_VALID_AFTER && t >= lastAlive_ && (int64_t)(t - lastAlive_) < (int64_t)S2O_AGE_UNKNOWN;
+  uint32_t off = offKnown ? (uint32_t)(t - lastAlive_) : S2O_AGE_UNKNOWN;
   // The detail, kept in the history in English and translated where it is shown: why, and the firmware it runs now if
   // that changed. The message says what it ran before too, and how many notifications the restart lost, which nothing
   // else would show.
@@ -315,7 +314,7 @@ void CamAlarm::noteHubStart(uint32_t now) {
   }
   if (starts < RESTART_LOOP_STARTS) return;
   std::string detail = std::to_string(starts) + " times in an hour";
-  hubEvent(CAM_EVENT_RESTART_LOOP, detail, CAM_AGE_UNKNOWN, camEventMessage(CAM_EVENT_RESTART_LOOP, cfg_.hostName, detail, CAM_AGE_UNKNOWN, false));
+  hubEvent(CAM_EVENT_RESTART_LOOP, detail, S2O_AGE_UNKNOWN, camEventMessage(CAM_EVENT_RESTART_LOOP, cfg_.hostName, detail, S2O_AGE_UNKNOWN, false));
 }
 
 #ifdef CAM_TEST_HOOKS
@@ -345,10 +344,10 @@ void CamAlarm::checkNvr(uint32_t now) {
   }
   if (listening) {
     nvrSeenAt_ = now;
-    if (nvrGone_) hubEvent(CAM_EVENT_NVR_BACK, "", CAM_AGE_UNKNOWN, camEventMessage(CAM_EVENT_NVR_BACK, cfg_.hostName, "", CAM_AGE_UNKNOWN, false));
+    if (nvrGone_) hubEvent(CAM_EVENT_NVR_BACK, "", S2O_AGE_UNKNOWN, camEventMessage(CAM_EVENT_NVR_BACK, cfg_.hostName, "", S2O_AGE_UNKNOWN, false));
     nvrGone_ = false;
   } else if (!nvrGone_ && now - nvrSeenAt_ >= nvrGoneMs_) {
-    hubEvent(CAM_EVENT_NVR_GONE, "", CAM_AGE_UNKNOWN, camEventMessage(CAM_EVENT_NVR_GONE, cfg_.hostName, "", CAM_AGE_UNKNOWN, false));
+    hubEvent(CAM_EVENT_NVR_GONE, "", S2O_AGE_UNKNOWN, camEventMessage(CAM_EVENT_NVR_GONE, cfg_.hostName, "", S2O_AGE_UNKNOWN, false));
     nvrGone_ = true;  // after, so one that ran out of memory is tried again
   }
   notGot_.clear();
@@ -356,7 +355,7 @@ void CamAlarm::checkNvr(uint32_t now) {
   for (const CamDeliveryWatch::Missed& m : notGot_) {
     waitingDirty_ = true;
     if (!m.log || !table_.slotOf(m.id).used) continue;  // a replay that failed again waits again, without a second entry
-    SensorReport r;
+    S2oReport r;
     r.battery = table_.healthOf(m.id).battery;
     r.active = true;
     logEvent(m.id, r, m.delayed, CAM_EVENT_NOT_DELIVERED);
@@ -365,7 +364,7 @@ void CamAlarm::checkNvr(uint32_t now) {
 }
 
 void CamAlarm::healthAlert(int id, CamEventKind kind, uint32_t now) {
-  SensorReport r;
+  S2oReport r;
   r.battery = table_.healthOf(id).battery;
   logEvent(id, r, false, kind);
   outside_.notifyHook(id, kind, false);
@@ -383,7 +382,7 @@ bool CamAlarm::quietNow(int id) const { return camQuiet(table_.slotOf(id).settin
 
 // present: the report shows the sensor is there now. One that may have been recorded and played back still raises its
 // alert, as a false alert is better than a missed one, but says nothing of the node being there or of its battery.
-bool CamAlarm::applyReport(int id, const SensorReport& r, uint32_t now, bool present) {
+bool CamAlarm::applyReport(int id, const S2oReport& r, uint32_t now, bool present) {
   if (id < 1 || id > sensors_.count()) return false;
   Health& h = table_.healthOf(id);
   if (present) {
@@ -392,7 +391,7 @@ bool CamAlarm::applyReport(int id, const SensorReport& r, uint32_t now, bool pre
     h.silent = false;
   }
   bool batteryWentLow = false;
-  if (present && r.battery != CAM_BATTERY_UNKNOWN) {  // a report without a reading must not erase the last one
+  if (present && r.battery != S2O_BATTERY_UNKNOWN) {  // a report without a reading must not erase the last one
     h.battery = r.battery;
     if (r.battery <= LOW_BATTERY_PERCENT && !h.lowBattery) {
       h.lowBattery = true;
@@ -448,9 +447,9 @@ void CamAlarm::interruptPastEvent(uint32_t now) {
 }
 
 // A late alert waits for its own NVR record; CamDelayedQueue decides which alerts share one.
-void CamAlarm::queueDelayed(int id, const SensorReport& r, uint32_t now) {
+void CamAlarm::queueDelayed(int id, const S2oReport& r, uint32_t now) {
   const Slot& s = table_.slotOf(id);
-  bool known = r.age != CAM_AGE_UNKNOWN && r.age < 1000000;  // the millisecond clock covers 49 days
+  bool known = r.age != S2O_AGE_UNKNOWN && r.age < 1000000;  // the millisecond clock covers 49 days
   delayed_.add(s.mac, s.input, reportDirection(r), known, known ? now - r.age * 1000 : now, holdFor(id));
   waitingDirty_ = true;
 }
@@ -469,15 +468,15 @@ void CamAlarm::forgetWaiting() {
 #endif
 
 void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi, uint8_t sealed) {
-  if (!sealed && len >= 1 && (data[0] == CAM_SEALED || data[0] == CAM_SEALED_OLD)) {
+  if (!sealed && len >= 1 && (data[0] == S2O_SEALED_AEAD || data[0] == S2O_SEALED)) {
     sealedPacket(mac, data, len, rssi);
     return;
   }
-  if (len >= 1 && data[0] == CAM_NODE_INFO) {
+  if (len >= 1 && data[0] == S2O_INFO) {
     nodeInfoPacket(mac, data, len);
     return;
   }
-  SensorReport r;
+  S2oReport r;
   if (!parseSensorPacket(data, len, r)) return;
   // A paired node signs with its own key, and only that key is accepted from it; the others share the ESP-NOW key.
   int id = table_.findSlot(mac, r.input);
@@ -543,7 +542,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
   if (confirmCount_ < MAX_CONFIRMATIONS) {
     Confirmation& slot = confirmations_[confirmCount_++];
     memcpy(slot.mac, mac, 6);
-    CamForNode extra = forNode(id);
+    S2oForNode extra = forNode(id);
     CamConfirmFacts facts;
     facts.paired = node->paired;
     facts.present = present;
@@ -571,13 +570,13 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     if (sealed && takeSeal(number)) {
       uint8_t body[S2O_CONFIRMATION_BODY_MAX];
       int len = camConfirmationBody(r, extra, body);
-      slot.len = (uint8_t)camSeal(mac, number, body, len, key, true, slot.message, sealed == CAM_SEALED_OLD);
+      slot.len = (uint8_t)camSeal(mac, number, body, len, key, true, slot.message, sealed == S2O_SEALED);
     } else {
       slot.len = (uint8_t)camConfirmationInto(mac, r, extra, key, slot.message);
     }
   }
   // After the confirmation is queued, as this may need memory, and an alert must not wait on it.
-  if (!resend && present && r.battery != CAM_BATTERY_UNKNOWN) noteBattery(id, r.battery);
+  if (!resend && present && r.battery != S2O_BATTERY_UNKNOWN) noteBattery(id, r.battery);
   if (present && rssi != 0) noteSignalHour(id, rssi);
 }
 
@@ -712,20 +711,20 @@ uint32_t CamAlarm::freshNumber() {
 void CamAlarm::sealedPacket(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi) {
   int id = table_.findNode(mac);
   if (!id) return;
-  uint8_t inner[CAM_SEALED_MAX_INNER + CAM_SIGNATURE_LEN];
+  uint8_t inner[S2O_SEALED_MAX_INNER + S2O_SIG_LEN];
   bool old = false;
   int n = camOpenSealed(mac, data, len, table_.keyFor(&table_.nodeOf(id)), false, inner, sizeof(inner), &old);
   if (n < 0) return refuseSignature(id);
-  if (n == 0 || (inner[0] != CAM_REPORT && inner[0] != CAM_NODE_INFO)) return;
-  espNowReport(mac, inner, n, rssi, old ? CAM_SEALED_OLD : CAM_SEALED);
+  if (n == 0 || (inner[0] != S2O_REPORT && inner[0] != S2O_INFO)) return;
+  espNowReport(mac, inner, n, rssi, old ? S2O_SEALED : S2O_SEALED_AEAD);
 }
 
 // What a node gets with each confirmation: the hub's time, its settings from the page, a walk test, and whether a
 // firmware update is ready. No heap, as it is part of confirming an alert.
-CamForNode CamAlarm::forNode(int id) const {
+S2oForNode CamAlarm::forNode(int id) const {
   const Slot& s = table_.slotOf(id);
   const Node& node = table_.nodeOf(id);
-  CamForNode e;
+  S2oForNode e;
   time_t t = chip_->wallTime();
   if (t >= CAM_CLOCK_VALID_AFTER) e.hubTime = (uint32_t)t;
   e.everyS = node.settings.everyS;
@@ -808,7 +807,7 @@ void CamAlarm::noteBattery(int id, uint8_t percent) {
     int first = table_.findNode(node.mac);  // logged once for the node, on its first sensor
     if (days >= 0 && days < 7 && !node.runningOut) {
       node.runningOut = true;
-      SensorReport r;
+      S2oReport r;
       r.battery = percent;
       logEvent(first, r, false, CAM_EVENT_BATTERY_RUNNING_OUT);
       outside_.notifyHook(first, CAM_EVENT_BATTERY_RUNNING_OUT, false);
@@ -845,14 +844,14 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
     node.foundAt = millis_();
   }
   CamNodeInfo old = node.info;
-  if (info.responseMs == CAM_RESPONSE_UNKNOWN) {
+  if (info.responseMs == S2O_RESPONSE_UNKNOWN) {
     info.responseMs = old.responseMs;
     info.sends = old.sends;
   }
   if (!info.hasExtras) info.lost = old.lost;  // said only to a hub that reads it, and kept
   // The first info after an alert says how long that alert took to reach the hub, and in how many sends.
   uint32_t now = millis_();
-  if (node.alertTimeDue && now - node.alertAt < CAM_ALERT_TIME_DUE_MS && info.responseMs != CAM_RESPONSE_UNKNOWN) {
+  if (node.alertTimeDue && now - node.alertAt < CAM_ALERT_TIME_DUE_MS && info.responseMs != S2O_RESPONSE_UNKNOWN) {
     for (int i = Node::ALERT_TIMES_KEPT - 1; i > 0; i--) node.alertTimes[i] = node.alertTimes[i - 1];
     node.alertTimes[0] = {now, info.responseMs, info.sends};
     if (node.alertTimeCount < Node::ALERT_TIMES_KEPT) node.alertTimeCount++;
@@ -892,7 +891,7 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
 
 // A node's own event, logged on its first sensor with the battery it last said, and sent if send.
 void CamAlarm::nodeEvent(int id, CamEventKind kind, bool send) {
-  SensorReport r;
+  S2oReport r;
   r.battery = table_.healthOf(id).battery;
   logEvent(id, r, false, kind);
   if (send) outside_.notifyHook(id, kind, false);
@@ -925,7 +924,7 @@ void CamAlarm::checkJamming(uint32_t now) {
   int together = jam_.update(overdue, count, now);
   if (!together) return;
   std::string detail = std::to_string(together) + " nodes";
-  hubEvent(CAM_EVENT_JAMMING, detail, CAM_AGE_UNKNOWN, camEventMessage(CAM_EVENT_JAMMING, cfg_.hostName, detail, CAM_AGE_UNKNOWN, false));
+  hubEvent(CAM_EVENT_JAMMING, detail, S2O_AGE_UNKNOWN, camEventMessage(CAM_EVENT_JAMMING, cfg_.hostName, detail, S2O_AGE_UNKNOWN, false));
   if (!healthAlarm_) return;  // as for a silent node: the NVR records it as an alert from each of them
   interruptPastEvent(now);
   for (int n = 0; n < count; n++)
@@ -941,7 +940,7 @@ void CamAlarm::noteSignal(int id, int8_t rssi) {
   if (h.rssiCount < 255) h.rssiCount++;
   if (!h.weak && h.rssiCount >= 3 && h.rssiAvg8 < WEAK_SIGNAL_DBM * 8) {
     h.weak = true;
-    SensorReport r;
+    S2oReport r;
     r.battery = h.battery;
     logEvent(id, r, false, CAM_EVENT_WEAK_SIGNAL);
     outside_.notifyHook(id, CAM_EVENT_WEAK_SIGNAL, false);

@@ -1,4 +1,5 @@
 #include "cam_auth.h"
+#include "cam_hex.h"
 #include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -279,34 +280,21 @@ void CamDigestLogin::begin(const uint8_t secret[16]) {
   for (Kept& k : kept_) k = Kept();
 }
 
-static void putHex32(char* out, uint32_t v) { snprintf(out, 9, "%08x", (unsigned)v); }
-
+// 8 hex digits as a number, as a nonce and a request count carry them.
 static bool hex32(const std::string& s, size_t at, uint32_t& out) {
-  if (at + 8 > s.size()) return false;
-  out = 0;
-  for (size_t i = at; i < at + 8; i++) {
-    char c = s[i];
-    int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
-    if (d < 0) return false;
-    out = out << 4 | (uint32_t)d;
-  }
+  uint8_t b[4];
+  if (at + 8 > s.size() || !camParseHex(s.substr(at, 8), b, 4)) return false;
+  out = (uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3];
   return true;
 }
 
 // Its number, its time, then 16 hex digits of an HMAC of both under the secret: 32 characters.
 std::string CamDigestLogin::nonceFor(uint32_t id, uint32_t at) const {
   char head[17];
-  putHex32(head, id);
-  putHex32(head + 8, at);
+  snprintf(head, sizeof(head), "%08x%08x", (unsigned)id, (unsigned)at);
   uint8_t mac[20];
   camHmacSha1(secret_, sizeof(secret_), (const uint8_t*)head, 16, nullptr, 0, mac);
-  std::string out(head, 16);
-  char b[3];
-  for (int i = 0; i < 8; i++) {
-    snprintf(b, sizeof(b), "%02x", mac[i]);
-    out += b;
-  }
-  return out;
+  return std::string(head, 16) + camHex(mac, 8);
 }
 
 std::string CamDigestLogin::challenge(uint32_t now, bool stale) {

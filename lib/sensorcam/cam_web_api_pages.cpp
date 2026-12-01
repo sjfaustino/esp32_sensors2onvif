@@ -92,7 +92,7 @@ std::string CamWeb::treeJson() {
     j.num("walkLeft", walk);
     // Its hardware: as set here, and as the node says it runs it, with its chip, which decides the pins it can use.
     const CamNodeInfo* info = any ? &table_.nodeOf(any).info : nullptr;
-    j.num("chip", info && info->chip != CAM_CHIP_UNKNOWN, info ? info->chip : 0);
+    j.num("chip", info && info->chip != S2O_CHIP_UNKNOWN, info ? info->chip : 0);
     j.str("hwSet", node.hwSet ? camHardwareText(node.hw) : std::string());
     j.str("hwRuns", info && info->hasHardware ? camHardwareText(info->hardware) : std::string());
     j.num("longRange", node.longRange)

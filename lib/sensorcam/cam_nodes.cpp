@@ -15,21 +15,21 @@
 
 void CamNodes::begin() {
   images_.load();
-  pairingReady_ = camParseHex(cfg_.pairingKey, hubPrivate_, CAM_X25519_LEN);
-  if (pairingReady_) camX25519Public(hubPublic_, hubPrivate_);
+  pairingReady_ = camParseHex(cfg_.pairingKey, hubPrivate_, S2O_X25519_LEN);
+  if (pairingReady_) s2oX25519Public(hubPublic_, hubPrivate_);
 }
 
 void CamNodes::hello(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi) {
-  uint8_t inputs = 0, key[CAM_X25519_LEN];
+  uint8_t inputs = 0, key[S2O_X25519_LEN];
   if (!pairingReady_ || !camParseHello(data, len, inputs, key)) return;
   uint32_t now = millis_();
   uint8_t channel = (uint8_t)radio_->wifiChannel();
-  uint8_t answer[CAM_ANSWER_LEN];
+  uint8_t answer[S2O_ANSWER_LEN];
   // A paired node asking again, to find the hub's channel: answered at any time, signed so it can trust the answer.
   int id = table_.findNode(mac);
-  if (id && table_.nodeOf(id).paired && memcmp(table_.nodeOf(id).publicKey, key, CAM_X25519_LEN) == 0) {
-    camHelloAnswer(mac, CAM_PAIR_PAIRED, channel, hubPublic_, (const uint8_t*)table_.nodeOf(id).key.data(), answer);
-    radio_->espNowSend(mac, answer, CAM_ANSWER_LEN);
+  if (id && table_.nodeOf(id).paired && memcmp(table_.nodeOf(id).publicKey, key, S2O_X25519_LEN) == 0) {
+    camHelloAnswer(mac, S2O_PAIRED, channel, hubPublic_, (const uint8_t*)table_.nodeOf(id).key.data(), answer);
+    radio_->espNowSend(mac, answer, S2O_ANSWER_LEN);
     return;
   }
   if (!pairingOpen(now)) return;  // anything else only while pairing is open, so nothing can fill the list at other times
@@ -49,11 +49,11 @@ void CamNodes::hello(const uint8_t mac[6], const uint8_t* data, int len, int8_t 
     memcpy(entry->mac, mac, 6);
   }
   entry->inputs = inputs;
-  memcpy(entry->publicKey, key, CAM_X25519_LEN);  // a node that made a new key is shown with the new one
+  memcpy(entry->publicKey, key, S2O_X25519_LEN);  // a node that made a new key is shown with the new one
   entry->heardAt = now;
   entry->rssi = rssi;
-  camHelloAnswer(mac, CAM_PAIR_WAITING, channel, hubPublic_, nullptr, answer);
-  radio_->espNowSend(mac, answer, CAM_ANSWER_LEN);
+  camHelloAnswer(mac, S2O_WAITING, channel, hubPublic_, nullptr, answer);
+  radio_->espNowSend(mac, answer, S2O_ANSWER_LEN);
 }
 
 // Takes tens of milliseconds on the board, once per node.
@@ -79,7 +79,7 @@ bool CamNodes::approve(const uint8_t mac[6], const std::string& fingerprint, std
     error = "the hub has room for " + std::to_string(CAM_MAX_SENSORS) + " sensors, and this node's would go beyond that";
     return false;
   }
-  uint8_t key[CAM_NODE_KEY_LEN];
+  uint8_t key[S2O_NODE_KEY_LEN];
   if (!camNodeKey(hubPrivate_, hubPublic_, request->publicKey, key)) {
     error = "that node's public key cannot be used";
     return false;
@@ -158,24 +158,21 @@ void CamNodes::firmwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
   const CamNodeImage* f = images_.forChip(node.info.chip);
   if (!f) return;
   const CamNodeImage& image = *f;
-  uint8_t out[CAM_FIRMWARE_PART_LEN_MAX];
+  uint8_t out[S2O_PART_LEN_MAX];
   // Only asking what the update is does not make a node updating: it may find it already runs that version, and it
   // would then show as stalled.
-  if (ask.offset == CAM_FIRMWARE_DESCRIBE || ask.image != image.number) {  // a node asking for another image learns of this one
-    int n = camFirmwarePart(mac, image.number, image.size, CAM_FIRMWARE_DESCRIBE, (const uint8_t*)image.version.data(), (int)image.version.size(),
-                            key, out);
+  if (ask.offset == S2O_DESCRIBE || ask.image != image.number) {  // a node asking for another image learns of this one
+    int n = camFirmwarePart(mac, image.number, image.size, S2O_DESCRIBE, (const uint8_t*)image.version.data(), (int)image.version.size(), key, out);
     radio_->espNowSend(mac, out, n);
     return;
   }
   if (ask.offset >= image.size) return;
   // As big as the node takes, up to what ESP-NOW carries: a node that says nothing takes the small ones.
-  uint32_t part = ask.partMax < CAM_FIRMWARE_PART_MAX       ? CAM_FIRMWARE_PART_MAX
-                  : ask.partMax > CAM_FIRMWARE_PART_BIG_MAX ? CAM_FIRMWARE_PART_BIG_MAX
-                                                            : ask.partMax;
-  uint32_t length = image.size - ask.offset < CAM_FIRMWARE_WINDOW * part ? image.size - ask.offset : CAM_FIRMWARE_WINDOW * part;
+  uint32_t part = ask.partMax < S2O_PART_MAX ? S2O_PART_MAX : ask.partMax > S2O_PART_BIG_MAX ? S2O_PART_BIG_MAX : ask.partMax;
+  uint32_t length = image.size - ask.offset < S2O_WINDOW * part ? image.size - ask.offset : S2O_WINDOW * part;
   // On the heap, as a window of big parts would take too much of the loop's stack, and read in one go, as each read opens
   // the file. Without the memory nothing is sent, and the node asks again.
-  std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[length + CAM_FIRMWARE_PART_HEAD + part + CAM_SIGNATURE_LEN]);
+  std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[length + S2O_PART_HEAD + part + S2O_SIG_LEN]);
   if (!buf) return;
   uint8_t *window = buf.get(), *message = buf.get() + length;
   if (!images_.read(image.chip, ask.offset, window, length)) return;

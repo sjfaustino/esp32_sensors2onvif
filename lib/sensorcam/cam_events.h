@@ -104,10 +104,10 @@ struct CamEvent {
   uint8_t kind = CAM_EVENT_REPORT;  // a CamEventKind
   bool active = false;
   bool delayed = false;
-  uint8_t battery = CAM_BATTERY_UNKNOWN;
+  uint8_t battery = S2O_BATTERY_UNKNOWN;
   uint8_t targetCount = 0;
-  SensorTarget targets[CAM_MAX_TARGETS];
-  uint32_t offS = CAM_AGE_UNKNOWN;  // how long the hub was off or off the network, at most, for those events
+  S2oTarget targets[S2O_MAX_TARGETS];
+  uint32_t offS = S2O_AGE_UNKNOWN;  // how long the hub was off or off the network, at most, for those events
 };
 
 // An event as the older firmware kept it, as a copy of its memory, before the history was a file of records: the layout
@@ -122,7 +122,7 @@ struct CamLegacyEvent {
   bool delayed;
   uint8_t battery;
   uint8_t targetCount;
-  SensorTarget targets[CAM_MAX_TARGETS];
+  S2oTarget targets[S2O_MAX_TARGETS];
   uint32_t offS;
 };
 

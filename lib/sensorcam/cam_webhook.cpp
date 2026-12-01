@@ -21,7 +21,7 @@ void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
   try {
     std::string event = camEventName(kind, true, delayed);
     std::string sensor = table_.slotName(id), name = table_.slotOf(id).name;
-    std::string message = camEventMessage(kind, name.empty() ? sensor : name + " (" + sensor + ")", "", CAM_AGE_UNKNOWN, delayed);
+    std::string message = camEventMessage(kind, name.empty() ? sensor : name + " (" + sensor + ")", "", S2O_AGE_UNKNOWN, delayed);
     const std::string& camera = table_.slotOf(id).settings.camera;
     if (!camera.empty()) message += "; look at " + camera;
     int priority = kind == CAM_EVENT_REPORT || kind == CAM_EVENT_NOT_DELIVERED ? 5 : kind == CAM_EVENT_TEST_ALERT ? 3 : 4;
@@ -29,7 +29,7 @@ void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
     time_t now = chip_->wallTime();
     bool clockOk = now >= CAM_CLOCK_VALID_AFTER;
     queue(event + ": " + (name.empty() ? sensor : name), priority, message, jsonObject([&](CamJson& j) {
-            j.str("event", event).str("sensor", sensor).str("name", name).num("battery", battery != CAM_BATTERY_UNKNOWN, battery);
+            j.str("event", event).str("sensor", sensor).str("name", name).num("battery", battery != S2O_BATTERY_UNKNOWN, battery);
             j.str("camera", camera);
             j.str("time", clockOk, clockOk ? iso(now) : std::string()).str("hub", cfg_.hostName).str("message", message);
           }));
@@ -221,10 +221,7 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
 static std::string nodeLabel(const CamSensorTable& table, int node) {
   for (int id = 1; id <= CAM_MAX_SENSORS; id++)
     if (table.slotOf(id).used && table.slotOf(id).node == node && !table.slotOf(id).name.empty()) return table.slotOf(id).name;
-  char mac[18];
-  const uint8_t* m = table.nodeAt(node).mac;
-  snprintf(mac, sizeof(mac), "%02X-%02X-%02X-%02X-%02X-%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
-  return mac;
+  return camMacText(table.nodeAt(node).mac);
 }
 
 // The past week from the history on storage, which goes back further than the events kept in memory: up to 2000

@@ -7,76 +7,53 @@
 #include "cam_timing.h"
 #include "s2o_messages.h"
 
-const int CAM_MAX_TARGETS = S2O_MAX_TARGETS;
 const int CAM_MAX_SENSORS = 32;  // the hub's sensor table
-const uint32_t CAM_AGE_UNKNOWN = S2O_AGE_UNKNOWN;
-const uint16_t CAM_DISTANCE_UNKNOWN = S2O_DISTANCE_UNKNOWN;
-const uint8_t CAM_BATTERY_UNKNOWN = S2O_BATTERY_UNKNOWN;
-inline uint8_t camBatteryPercent(int value) { return value >= 0 && value <= 100 ? (uint8_t)value : CAM_BATTERY_UNKNOWN; }
+inline uint8_t camBatteryPercent(int value) { return value >= 0 && value <= 100 ? (uint8_t)value : S2O_BATTERY_UNKNOWN; }
 
 // One report from a device, as the library shared with the nodes reads it (s2o_messages.h).
-using SensorTarget = S2oTarget;
-using SensorReport = S2oReport;
 
 // A report on the air is signed as s2o_messages.h says. parseSensorPacket reads it without checking the signature;
 // camCheckPacket checks it too.
-const uint8_t CAM_REPORT = S2O_REPORT;
-const int CAM_SIGNATURE_LEN = S2O_SIG_LEN;
-bool parseSensorPacket(const uint8_t* data, int len, SensorReport& out);
+bool parseSensorPacket(const uint8_t* data, int len, S2oReport& out);
 enum CamPacketCheck { CAM_PACKET_INVALID, CAM_PACKET_SIGNED, CAM_PACKET_BAD_SIGNATURE };
-CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, SensorReport& out);
+CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, S2oReport& out);
 // The signature for a message of len bytes, without its own signature. For senders and tests.
 std::string camPacketSignature(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key);
 
 // What the hub sends back once it has accepted a report, so the sensor can stop resending, and what it has for the node.
 // The layout is in s2o_messages.h.
-const uint8_t CAM_CONFIRMATION = S2O_CONFIRMATION;
-const int CAM_CONFIRMATION_BODY = S2O_CONFIRMATION_BODY;
-const int CAM_CONFIRMATION_LEN = S2O_CONFIRMATION_LEN, CAM_CONFIRMATION_LEN_MAX = S2O_CONFIRMATION_LEN_MAX;
-using CamForNode = S2oForNode;
-// Its length: one more to a node that takes more (CamForNode::more).
-inline int camConfirmationBody(const SensorReport& r, const CamForNode& extra, uint8_t out[S2O_CONFIRMATION_BODY_MAX]) {
+// Its length: one more to a node that takes more (S2oForNode::more).
+inline int camConfirmationBody(const S2oReport& r, const S2oForNode& extra, uint8_t out[S2O_CONFIRMATION_BODY_MAX]) {
   return s2oConfirmationBody(r, extra, out);
 }
-std::string camConfirmation(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key);
+std::string camConfirmation(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key);
 // Without using the heap. out gets the body and its signature.
 // Its length, with the signature.
-int camConfirmationInto(const uint8_t sensorMac[6], const SensorReport& r, const CamForNode& extra, const std::string& key,
-                        uint8_t out[CAM_CONFIRMATION_LEN_MAX]);
+int camConfirmationInto(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key,
+                        uint8_t out[S2O_CONFIRMATION_LEN_MAX]);
 
 // A sealed message hides what a report says from anyone listening; see s2o_messages.h.
-const uint8_t CAM_SEALED = S2O_SEALED_AEAD, CAM_SEALED_OLD = S2O_SEALED;
-const int CAM_SEALED_EXTRA = S2O_SEALED_EXTRA;  // the type and the number
-const int CAM_SEALED_MAX_INNER = S2O_SEALED_MAX_INNER;
 // The message inside, with a signature made with key added, so it reads as if sent plain: its length, 0 for one that is
 // not a sealed message, or -1 for a wrong signature. mac is always the node's. Without using the heap.
 int camOpenSealed(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax,
                   bool* old = nullptr);  // old: it came in the form from before (s2o_messages.h)
-// The sealed form of inner, which has no signature: its length, at most CAM_SEALED_EXTRA + innerLen + CAM_SIGNATURE_LEN.
+// The sealed form of inner, which has no signature: its length, at most S2O_SEALED_EXTRA + innerLen + S2O_SIG_LEN.
 // old: in the form from before, for a node that still sends it.
 int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int innerLen, const std::string& key, bool fromHub, uint8_t* out,
             bool old = false);
 
 // A node fetches a firmware update from the hub in parts; see s2o_messages.h.
-const uint8_t CAM_FIRMWARE_ASK = S2O_FIRMWARE_ASK, CAM_FIRMWARE_PART = S2O_FIRMWARE_PART;
-const uint32_t CAM_FIRMWARE_DESCRIBE = S2O_DESCRIBE;
-const int CAM_FIRMWARE_ASK_LEN = S2O_ASK_LEN;
-const int CAM_FIRMWARE_PART_HEAD = S2O_PART_HEAD;
-const int CAM_FIRMWARE_PART_MAX = S2O_PART_MAX, CAM_FIRMWARE_PART_BIG_MAX = S2O_PART_BIG_MAX;
-const int CAM_FIRMWARE_PART_LEN_MAX = S2O_PART_LEN_MAX;
-const int CAM_FIRMWARE_WINDOW = S2O_WINDOW;
 struct CamFirmwareAsk {
   uint32_t image = 0, offset = 0;
-  uint16_t partMax = CAM_FIRMWARE_PART_MAX;  // the most the node takes in a part
+  uint16_t partMax = S2O_PART_MAX;  // the most the node takes in a part
 };
 CamPacketCheck camCheckFirmwareAsk(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamFirmwareAsk& out);
-// Its length. out has room for CAM_FIRMWARE_PART_HEAD + partLen + CAM_SIGNATURE_LEN.
+// Its length. out has room for S2O_PART_HEAD + partLen + S2O_SIG_LEN.
 int camFirmwarePart(const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen,
                     const std::string& key, uint8_t* out);
 
 // A node firmware file put on the hub: an ESP32 app image, with its chip in the header and its version after the text
-// CAM_NODE_IMAGE_MARK, as the node's firmware has it. Its number is the FNV-1a hash of the whole file, never 0.
-const char* const CAM_NODE_IMAGE_MARK = S2O_NODE_IMAGE_MARK;
+// S2O_NODE_IMAGE_MARK, as the node's firmware has it. Its number is the FNV-1a hash of the whole file, never 0.
 const uint32_t CAM_PILOT_S = 86400;  // a day
 struct CamNodeImage {
   uint16_t chip = 0;
@@ -141,16 +118,12 @@ bool camParseNodeSettings(const std::string& text, CamNodeSettings& out);  // fa
 std::string camNodeSettingsText(const CamNodeSettings& s);
 
 // What a node says about itself. It sends this with its regular reports, so the hub learns it again after any change; the
-// hub keeps it in node.txt in the node's folder. On the air: CAM_NODE_INFO, how often it reports in seconds (u32, 0 when
+// hub keeps it in node.txt in the node's folder. On the air: S2O_INFO, how often it reports in seconds (u32, 0 when
 // it does not say), flags (bit 0: saving its battery, so reporting less often), why it last restarted (CamNodeRestart),
 // how many times it has restarted (u16), how long its last alert took to be confirmed in milliseconds (u16, 0xFFFF for
 // none), its chip as in its firmware's header (u16, 0xFFFF unknown), the firmware update it refused because it was
 // undone (u32, 0 for none), the length (0 to 24) and text of its sensor's kind, the same for its firmware version, then a
 // report's 8-byte signature. Texts are printable ASCII.
-const uint8_t CAM_NODE_INFO = S2O_INFO;
-const int CAM_NODE_TEXT_MAX = S2O_TEXT_MAX;
-const int CAM_NODE_INFO_HEAD = S2O_INFO_HEAD;
-const int CAM_NODE_INFO_MAX = S2O_INFO_MAX;
 enum CamNodeRestart {
   CAM_RESTART_UNKNOWN,
   CAM_RESTART_POWER,
@@ -165,14 +138,13 @@ const char* camRestartName(uint8_t reason);  // "brownout", for the page and the
 inline bool camRestartIsFault(uint8_t reason) {
   return reason == CAM_RESTART_CRASH || reason == CAM_RESTART_WATCHDOG || reason == CAM_RESTART_BROWNOUT;
 }
-const uint16_t CAM_RESPONSE_UNKNOWN = S2O_RESPONSE_UNKNOWN, CAM_CHIP_UNKNOWN = S2O_CHIP_UNKNOWN;
 struct CamNodeInfo {
   uint32_t everyS = 0;
   bool saving = false;
   uint8_t restart = CAM_RESTART_UNKNOWN;
   uint16_t restarts = 0;
-  uint16_t responseMs = CAM_RESPONSE_UNKNOWN;  // not kept in node.txt, as it changes with every alert
-  uint16_t chip = CAM_CHIP_UNKNOWN;
+  uint16_t responseMs = S2O_RESPONSE_UNKNOWN;  // not kept in node.txt, as it changes with every alert
+  uint16_t chip = S2O_CHIP_UNKNOWN;
   uint32_t refused = 0;
   std::string sensor, version;
   bool hasHardware = false;  // what the node says it runs; a node from before hardware settings says nothing
@@ -274,7 +246,7 @@ int camSignalUsual(const std::vector<CamSignalPoint>& points);
 const int CAM_SIGNAL_DROP_DB = 12, CAM_SIGNAL_BACK_DB = 6, CAM_SIGNAL_DROP_HOURS = 2;
 
 // Direction of the nearest target, which is the one shown in the picture.
-uint8_t reportDirection(const SensorReport& r);
+uint8_t reportDirection(const S2oReport& r);
 
 // Sensor state. Ids are 1-based slots in the hub's sensor table.
 class SensorBoard {

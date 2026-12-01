@@ -841,11 +841,11 @@ std::string CamWeb::handleSensor(const std::string& target, int& status) {
   }
   bool macOk = camParseMac(queryParam(target, "mac"), mac);
   std::string state = queryParam(target, "state");
-  SensorReport r;
+  S2oReport r;
   r.active = !(state == "clear" || state == "off");
   std::string age = queryParam(target, "age");
   uint32_t ageS = 0;
-  r.age = age.empty() ? 0 : camNumber(age, ageS) ? ageS : CAM_AGE_UNKNOWN;  // "unknown", or anything else unreadable
+  r.age = age.empty() ? 0 : camNumber(age, ageS) ? ageS : S2O_AGE_UNKNOWN;  // "unknown", or anything else unreadable
   int percent = 0;
   if (camNumber(queryParam(target, "battery"), percent)) r.battery = camBatteryPercent(percent);
   std::string distance = queryParam(target, "distance"), direction = queryParam(target, "direction");

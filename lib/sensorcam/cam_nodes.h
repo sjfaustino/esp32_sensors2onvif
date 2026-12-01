@@ -44,7 +44,7 @@ class CamNodes {
     bool used = false;
     uint8_t mac[6] = {0, 0, 0, 0, 0, 0};
     uint8_t inputs = 1;
-    uint8_t publicKey[CAM_X25519_LEN] = {0};
+    uint8_t publicKey[S2O_X25519_LEN] = {0};
     uint32_t heardAt = 0;
     int8_t rssi = 0;
   };
@@ -57,7 +57,7 @@ class CamNodes {
   std::function<uint32_t()> millis_;
   CamNodeImages& images_;
   bool pairingReady_ = false;
-  uint8_t hubPrivate_[CAM_X25519_LEN] = {0}, hubPublic_[CAM_X25519_LEN] = {0};
+  uint8_t hubPrivate_[S2O_X25519_LEN] = {0}, hubPublic_[S2O_X25519_LEN] = {0};
   bool pairingOpen_ = false;
   uint32_t pairingUntil_ = 0;
   PairRequest pairRequests_[MAX_PAIR_REQUESTS];

@@ -87,16 +87,6 @@ std::string base64(const uint8_t* d, size_t len) {
   return o;
 }
 
-std::string camHex(const uint8_t* d, size_t len) {
-  static const char digits[] = "0123456789abcdef";
-  std::string out;
-  for (size_t i = 0; i < len; i++) {
-    out += digits[d[i] >> 4];
-    out += digits[d[i] & 15];
-  }
-  return out;
-}
-
 std::string cameraSdp() {
   const CamNal& sps = CAM_FRAMES[0].nals[0];
   const CamNal& pps = CAM_FRAMES[0].nals[1];

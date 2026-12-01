@@ -1,5 +1,6 @@
 // The API's system routes: Device Info, crash reports, the Nodes and pairing page's list, the hub's own details, the
 // time and the restart schedule, restarts, new keys and a reset, the alert pictures, and the settings backup.
+#include "cam_hex.h"
 #include "cam_web_server.h"
 #include "cam_number.h"
 #include <ctype.h>
@@ -40,7 +41,7 @@ std::string CamWeb::espNowJson() {
         .str("name", table_.slotOf(id).name)
         .str("node", name.substr(0, name.find('/')))
         .num("input", table_.slotOf(id).input);
-    j.str("state", state).num("ago", h.heard, (now - h.heardAt) / 1000).num("battery", h.heard && h.battery != CAM_BATTERY_UNKNOWN, h.battery);
+    j.str("state", state).num("ago", h.heard, (now - h.heardAt) / 1000).num("battery", h.heard && h.battery != S2O_BATTERY_UNKNOWN, h.battery);
     j.num("rssi", h.rssi != 0, h.rssi)
         .num("counter", h.counterSeen, h.counter)
         .flag("weak", h.weak)
@@ -58,8 +59,8 @@ std::string CamWeb::espNowJson() {
     j.str("restart", told ? camRestartName(info.restart) : "")
         .num("restarts", told, info.restarts)
         .flag("restartFault", told && camRestartIsFault(info.restart));
-    j.num("responseMs", info.responseMs != CAM_RESPONSE_UNKNOWN, info.responseMs)
-        .str("chip", info.chip != CAM_CHIP_UNKNOWN ? camChipName(info.chip) : std::string());
+    j.num("responseMs", info.responseMs != S2O_RESPONSE_UNKNOWN, info.responseMs)
+        .str("chip", info.chip != S2O_CHIP_UNKNOWN ? camChipName(info.chip) : std::string());
     j.num("daysLeft", node.daysLeft >= 0, node.daysLeft).flag("sealed", node.sealed);
     j.num("faultsToday", alarm_.faultsToday(node)).num("sends", info.sends != 0, info.sends).num("lost", info.lost);
     j.num("longRange", node.settings.longRange).flag("inLongRange", info.longRange);
@@ -360,31 +361,6 @@ void CamWeb::postAlerts(const ApiRequest& r) {
 
 // ---- the settings backup, sealed with a passphrase: see cam_backup.h ----
 
-static std::string hexOf(const uint8_t* d, size_t n) {
-  static const char DIGITS[] = "0123456789abcdef";
-  std::string out;
-  for (size_t i = 0; i < n; i++) {
-    out += DIGITS[d[i] >> 4];
-    out += DIGITS[d[i] & 15];
-  }
-  return out;
-}
-
-static bool hexInto(const std::string& text, uint8_t* out, size_t n) {
-  if (text.size() != 2 * n) return false;
-  for (size_t i = 0; i < n; i++) {
-    int value = 0;
-    for (int j = 0; j < 2; j++) {
-      char ch = text[2 * i + j];
-      int digit = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : -1;
-      if (digit < 0) return false;
-      value = value * 16 + digit;
-    }
-    out[i] = (uint8_t)value;
-  }
-  return true;
-}
-
 // Each paired node's key, from its pairing.txt, which a full backup leaves out so the key is only ever sealed.
 std::string CamWeb::pairingLines() const {
   std::string out;
@@ -392,9 +368,9 @@ std::string CamWeb::pairingLines() const {
   if (!storage_.list("", folders)) return out;
   for (const CamFsEntry& f : folders) {
     std::string text;
-    uint8_t mac[6], pub[CAM_X25519_LEN], key[CAM_NODE_KEY_LEN];
+    uint8_t mac[6], pub[S2O_X25519_LEN], key[S2O_NODE_KEY_LEN];
     if (!f.dir || !camParseMac(f.name, mac) || !storage_.readFile(f.name + "/pairing.txt", text, 512) || !camParsePairing(text, pub, key)) continue;
-    out += "pairing." + f.name + "=" + hexOf(pub, sizeof(pub)) + "," + hexOf(key, sizeof(key)) + "\n";
+    out += "pairing." + f.name + "=" + camHex(pub, sizeof(pub)) + "," + camHex(key, sizeof(key)) + "\n";
     crypto_wipe(key, sizeof(key));
   }
   return out;
@@ -469,10 +445,10 @@ void CamWeb::postRestore(const ApiRequest& r) {
         continue;
       }
       size_t eq = line.find('='), comma = line.find(',');
-      uint8_t mac[6], pub[CAM_X25519_LEN], key[CAM_NODE_KEY_LEN];
+      uint8_t mac[6], pub[S2O_X25519_LEN], key[S2O_NODE_KEY_LEN];
       std::string folder = eq == std::string::npos ? "" : line.substr(8, eq - 8);
-      if (comma == std::string::npos || comma < eq || !camParseMac(folder, mac) || !hexInto(line.substr(eq + 1, comma - eq - 1), pub, sizeof(pub)) ||
-          !hexInto(line.substr(comma + 1), key, sizeof(key))) {
+      if (comma == std::string::npos || comma < eq || !camParseMac(folder, mac) ||
+          !camParseHex(line.substr(eq + 1, comma - eq - 1), pub, sizeof(pub)) || !camParseHex(line.substr(comma + 1), key, sizeof(key))) {
         wipe(plain);
         c.out = jsonFail(400, "could not restore that file: it is damaged");
         return;

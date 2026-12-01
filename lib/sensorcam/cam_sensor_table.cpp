@@ -144,12 +144,12 @@ CamSensorTable::Changes CamSensorTable::rescan(uint32_t now) {
     // the next rescan. A node first seen with a damaged file stays unpaired, so its reports are checked with the shared
     // key and refused: it shows on the Nodes and pairing page as refused, rather than being trusted with a key that may
     // not be its own.
-    uint8_t nodeKey[CAM_NODE_KEY_LEN], nodePublic[CAM_X25519_LEN];
+    uint8_t nodeKey[S2O_NODE_KEY_LEN], nodePublic[S2O_X25519_LEN];
     std::string pairing = s.name + "/pairing.txt";
     if (storage_.readFile(pairing, text, 256) && camParsePairing(text, nodePublic, nodeKey)) {
       node->paired = true;
-      memcpy(node->publicKey, nodePublic, CAM_X25519_LEN);
-      node->key = std::string((const char*)nodeKey, CAM_NODE_KEY_LEN);
+      memcpy(node->publicKey, nodePublic, S2O_X25519_LEN);
+      node->key = std::string((const char*)nodeKey, S2O_NODE_KEY_LEN);
     } else if (!storage_.exists(pairing)) {
       node->paired = false;
       node->key.clear();

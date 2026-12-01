@@ -81,7 +81,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       break;
     }
     case 7: {  // the hub's whole checks of a node's message, signature and all
-      SensorReport r;
+      S2oReport r;
       camCheckPacket(MAC, d, len, std::string((const char*)KEY, 32), r);
       CamFirmwareAsk ask;
       camCheckFirmwareAsk(MAC, d, len, std::string((const char*)KEY, 32), ask);
@@ -90,7 +90,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       break;
     }
     case 8: {
-      uint8_t inputs, pub[CAM_X25519_LEN];
+      uint8_t inputs, pub[S2O_X25519_LEN];
       camParseHello(d, len, inputs, pub);
       break;
     }
@@ -116,7 +116,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       break;
     }
     case 13: {
-      uint8_t pub[CAM_X25519_LEN], k[CAM_NODE_KEY_LEN];
+      uint8_t pub[S2O_X25519_LEN], k[S2O_NODE_KEY_LEN];
       camParsePairing(text, pub, k);
       break;
     }

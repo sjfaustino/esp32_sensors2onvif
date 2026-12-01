@@ -203,7 +203,7 @@ static void a_node_image_is_told_from_other_files() {
   std::string file(5000, '\0');
   file[0] = (char)0xE9;
   file[12] = 13;  // an ESP32-C6
-  std::string mark = std::string(CAM_NODE_IMAGE_MARK) + "3f2a1b0";
+  std::string mark = std::string(S2O_NODE_IMAGE_MARK) + "3f2a1b0";
   file.replace(1020, mark.size(), mark);  // across the first two blocks read
   auto reader = [&](const std::string& f) {
     return [&f](size_t offset, char* out, size_t len) {
