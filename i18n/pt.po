@@ -4521,6 +4521,23 @@ msgctxt "message"
 msgid "signal dropped"
 msgstr "sinal caiu"
 
+msgid "networks swapped"
+msgstr "redes trocadas"
+
+msgctxt "message"
+msgid "networks swapped"
+msgstr "redes trocadas"
+
+msgctxt "message"
+msgid "{0} made {1} its main Wi-Fi network, as the NVR's address is on it and not on the main one before, which is now the backup"
+msgstr "{0} fez de {1} a sua rede Wi-Fi principal, porque o endereço do NVR está nela e não na principal anterior, que passa a ser a de reserva"
+
+msgid "The NVR's address was not on the hub's main Wi-Fi network but on its backup, so the hub made the backup its main network, and the main one its backup. It goes to the NVR's network first from now on."
+msgstr "O endereço do NVR não estava na rede Wi-Fi principal do hub mas na de reserva, por isso o hub fez da reserva a sua rede principal, e da principal a de reserva. A partir de agora vai primeiro à rede do NVR."
+
+msgid "Nothing to do if that is where the NVR is. If the hub was moved on purpose, check the networks on the Wi-Fi page."
+msgstr "Nada a fazer se é aí que o NVR está. Se o hub foi mudado de propósito, verifique as redes na página Wi-Fi."
+
 msgctxt "message"
 msgid "{0}: its signal has been far weaker for hours than over its past week, so something may be in the way, or the node was moved. Its alerts may not get through; see the node's page"
 msgstr "{0}: há horas que o sinal está muito mais fraco do que na última semana, por isso algo pode estar no caminho, ou o nó foi mudado de lugar. Os alertas podem não chegar; veja a página do nó"

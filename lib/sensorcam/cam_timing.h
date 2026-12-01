@@ -8,6 +8,7 @@ const uint32_t CAM_REPEAT_TRUE_MS = 1000;           // measured: the NVR ends it
 const uint32_t CAM_NOTIFY_SEND_MS = 2000;           // chosen: for an event push to connect and be sent
 const uint32_t CAM_NOTIFY_CLOSE_MS = 1000;          // measured: the NVR closes without replying, so a push waits this long for it
 const uint32_t CAM_PUSH_RETRY_MS = 30000;           // chosen: a failed event push is tried again this often
+const uint32_t CAM_NVR_VIDEO_GONE_MS = 60000;       // chosen: the NVR's video stopped this long, and not back, it is not listening
 const uint32_t CAM_PULL_ALIVE_MS = 60000;           // chosen: an NVR that pulls events and has not asked for this long is not listening
 const uint32_t CAM_SUB_IDLE_MS = 10UL * 60 * 1000;  // measured: the NVR never renews, so a subscription lives while its NVR talks
 const uint32_t CAM_NVR_GONE_MS = 3UL * 60 * 1000;   // chosen: not listening this long is logged once as the NVR having stopped

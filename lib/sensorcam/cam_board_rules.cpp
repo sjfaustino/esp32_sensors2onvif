@@ -17,6 +17,9 @@ void CamWifiPlan::networksSwapped() {
   int8_t f = fits_[0];
   fits_[0] = fits_[1];
   fits_[1] = f;
+  bool h = heardOn_[0];
+  heardOn_[0] = heardOn_[1];
+  heardOn_[1] = h;
   onBackup_ = scanning_ = returning_ = nvrAway_ = seeking_ = false;
   backWait_ = CAM_WIFI_BACK_FIRST_MS;
   nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
@@ -36,8 +39,10 @@ int CamWifiPlan::step(const Pass& p) {
     if (p.setupOpen) act |= CLOSE_SETUP;
     if (!p.nvrSet) {
       fits_[0] = fits_[1] = -1;
+      heardOn_[0] = heardOn_[1] = false;
     } else {
       fits_[trying_] = p.nvrElsewhere ? 0 : 1;
+      heardOn_[trying_] = heardOn_[trying_] || p.nvrListening;
     }
     // On the backup it went to for the NVR, and the NVR's address is there: the backup is where the hub belongs. Only
     // then, never for an outage, which once made a backup the main network for good.
@@ -49,7 +54,7 @@ int CamWifiPlan::step(const Pass& p) {
       backWait_ = CAM_WIFI_BACK_FIRST_MS;
       // The NVR's address is not on this network and it does not listen: the backup may be where it is, unless it is
       // known not to be.
-      if (trying_ != 0 || !p.haveMain || !p.haveBackup || fits_[0] != 0 || fits_[1] == 0 || p.nvrListening) {
+      if (trying_ != 0 || !p.haveMain || !p.haveBackup || fits_[0] != 0 || fits_[1] == 0 || p.nvrListening || heardOn_[0]) {
         nvrAway_ = scanning_ = false;
         nvrWait_ = CAM_WIFI_NVR_AWAY_MS;
         return act;

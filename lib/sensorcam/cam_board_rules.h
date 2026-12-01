@@ -55,6 +55,9 @@ class CamWifiPlan {
   int trying_ = 0;
   // Whether the NVR's address is on each network, as last joined: -1 not known, 0 no, 1 yes.
   int8_t fits_[2] = {-1, -1};
+  // The NVR listened while the hub was on each network: there it reaches the hub, across a router if not on it, so an
+  // NVR off for a while there is not looked for elsewhere.
+  bool heardOn_[2] = {false, false};
   // On the main network without the NVR, which does not listen: since when, and the wait before looking for the backup,
   // doubled by a try that fails, so a backup that is seen but will not take the hub is not tried over and over.
   bool nvrAway_ = false;

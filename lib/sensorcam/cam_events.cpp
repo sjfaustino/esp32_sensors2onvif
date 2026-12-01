@@ -47,6 +47,7 @@ const char* camEventName(uint8_t kind, bool active, bool delayed) {
     case CAM_EVENT_NODE_UPDATE_UNDONE: return "node update undone";
     case CAM_EVENT_NODE_ALERTS_LOST: return "node lost alerts";
     case CAM_EVENT_SIGNAL_DROPPED: return "signal dropped";
+    case CAM_EVENT_NETWORKS_SWAPPED: return "networks swapped";
     default: return !active ? "clear" : delayed ? "delayed alert" : "alert";
   }
 }
@@ -141,6 +142,9 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
                        "{0} has joined its backup Wi-Fi network, {1}, as its main one is not answering: the NVR gets its alerts only if it is on "
                        "that network too",
                        {who, detail});
+    case CAM_EVENT_NETWORKS_SWAPPED:
+      return camText("{0} made {1} its main Wi-Fi network, as the NVR's address is on it and not on the main one before, which is now the backup",
+                     {who, detail});
     case CAM_EVENT_WAITING_CLEARED:
       return camText("{0}: {1} alerts waiting for the NVR were cleared on the web page, so it will not record them",
                      {who, std::to_string(leadingNumber(detail))});

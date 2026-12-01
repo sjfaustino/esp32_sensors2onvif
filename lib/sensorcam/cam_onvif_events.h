@@ -30,8 +30,12 @@ class CamOnvifEvents {
     return was;
   }
   // The NVR is listening when it holds a subscription and either the last event pushed to it arrived, or, for one that
-  // pulls events, it asked for events within the last minute. With no NVR address set, any subscriber counts.
+  // pulls events, it asked for events within the last minute. With no NVR address set, any subscriber counts. Not once
+  // the video it kept open stopped CAM_NVR_VIDEO_GONE_MS ago and has not started again: its subscription lasts until it
+  // has been quiet for CAM_SUB_IDLE_MS, but an NVR that loses power, as when someone pulls its plug, drops its video at once.
   bool nvrListening(uint32_t now) const;
+  void nvrVideo(bool playing, uint32_t now);               // from CamVideo: the NVR's video started, or its last stream stopped
+  void setVideoGoneMs(uint32_t ms) { videoGoneMs_ = ms; }  // for the PC tests
   // Whether the NVR has been shown an alert on since at; see CamSub::told. With no NVR address set, any subscriber counts.
   bool nvrToldSince(uint32_t at) const;
   const std::string& nvrIp() const { return nvrIp_; }  // empty when not set
@@ -49,6 +53,9 @@ class CamOnvifEvents {
   CamChip* chip_;
   std::function<std::string()> localIp_;
   std::string nvrIp_;
+  bool videoStopped_ = false;
+  uint32_t videoStoppedAt_ = 0;
+  uint32_t videoGoneMs_ = CAM_NVR_VIDEO_GONE_MS;
   SubTable subs_;
   MotionSignal signal_;
   CamPost notify_[SubTable::SIZE];  // the event pushes, one for each subscription

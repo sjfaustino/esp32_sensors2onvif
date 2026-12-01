@@ -44,6 +44,7 @@ class SensorCamServer : private CamAlarmOutside {
   void saveNow() { alarm_.saveNow(); }                                                     // writes any events not yet saved; call before a restart
   void networkLost(uint32_t seconds) { alarm_.networkLost(seconds); }  // call on rejoining Wi-Fi after being off it, without a restart
   void backupNetwork(bool on, const std::string& name) { alarm_.backupNetwork(on, name); }  // see CamAlarm::backupNetwork
+  void networksSwapped(const std::string& main) { alarm_.networksSwapped(main); }           // see CamAlarm::networksSwapped
   void timeRefused(int64_t stepS) { alarm_.timeRefused(stepS); }                            // an NTP reading too far from the clock was refused
   bool updating() const { return web_.updating(); }                                         // a firmware upload is under way
   std::string routes() { return web_.routesText(); }                                        // for the PC tests
@@ -54,13 +55,14 @@ class SensorCamServer : private CamAlarmOutside {
   time_t lastAlive() const { return alarm_.lastAlive(); }                                   // see CamAlarm::lastAlive
   bool nvrListeningNow() const { return nvrListening(millis_()); }                          // see CamOnvifEvents::nvrListening
   const std::string& nvrIp() const { return events_.nvrIp(); }                              // empty when not set
-  uint32_t memoryFailures() const { return failures_.count(); }  // times memory ran out and only that piece of work was dropped
-  int webOpen() const { return web_.openCount(); }               // web connections open now
-  int videoOpen() const { return video_.openCount(); }           // video connections open now
-  CamLedPins ledPins() const { return web_.ledPins(); }          // where the status LEDs are, -1 for none; see cam_status_leds.h
-  CamLeds leds(bool online, bool setupOpen);                     // which of them to light now
-#ifdef CAM_TEST_HOOKS                                            // only in the PC builds, for the tests
-  CamAlarm& alarm() { return alarm_; }                           // its test hooks, such as setMinuteMs, and its arm mode
+  uint32_t memoryFailures() const { return failures_.count(); }        // times memory ran out and only that piece of work was dropped
+  int webOpen() const { return web_.openCount(); }                     // web connections open now
+  int videoOpen() const { return video_.openCount(); }                 // video connections open now
+  CamLedPins ledPins() const { return web_.ledPins(); }                // where the status LEDs are, -1 for none; see cam_status_leds.h
+  CamLeds leds(bool online, bool setupOpen);                           // which of them to light now
+#ifdef CAM_TEST_HOOKS                                                  // only in the PC builds, for the tests
+  void setNvrVideoGoneMs(uint32_t ms) { events_.setVideoGoneMs(ms); }  // for the PC tests
+  CamAlarm& alarm() { return alarm_; }                                 // its test hooks, such as setMinuteMs, and its arm mode
 #endif
 
  private:

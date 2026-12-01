@@ -230,6 +230,12 @@ void CamAlarm::backupNetwork(bool on, const std::string& name) {
   hubEvent(CAM_EVENT_BACKUP_NETWORK, name, CAM_AGE_UNKNOWN, camEventMessage(CAM_EVENT_BACKUP_NETWORK, cfg_.hostName, name, CAM_AGE_UNKNOWN, !on), on);
 }
 
+// Told at once: the saved networks changed, which nobody did by hand.
+void CamAlarm::networksSwapped(const std::string& main) {
+  hubEvent(CAM_EVENT_NETWORKS_SWAPPED, main, CAM_AGE_UNKNOWN,
+           camEventMessage(CAM_EVENT_NETWORKS_SWAPPED, cfg_.hostName, main, CAM_AGE_UNKNOWN, false));
+}
+
 // A faked time could move quiet hours over an alert, so a reading refused for it is the hub's problem to report.
 void CamAlarm::timeRefused(int64_t stepS) {
   std::string detail = (stepS > 0 ? "+" : "") + std::to_string((long long)stepS) + " s";

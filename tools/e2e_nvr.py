@@ -529,6 +529,47 @@ def the_backup_network_is_told(s):
     back = poll(event_list, lambda l: l and l[0]['kind'] == 23 and not l[0]['active'])
     check('getting back on the main network is one too', back and back[0]['event'] == 'back on main network', back[:1])
     check('and the Overview no longer says so', get_json('/api/overview')['network']['backup'] is False)
+    # The NVR found on the backup, which becomes the main network: an event of its own, naming it, not a move.
+    control('networks-swapped')
+    swapped = poll(event_list, lambda l: l and l[0]['kind'] == 29)
+    check('the backup made the main network, as the NVR is on it, is an event of its own, naming it',
+          swapped and swapped[0]['event'] == 'networks swapped' and swapped[0]['detail'] == 'test-backup'
+          and swapped[0]['sensor'] == 'hub', swapped[:1])
+
+
+def rtsp_play():
+    """Opens the video as the NVR does, SETUP and PLAY, and returns the connection, which streams until closed."""
+    v = socket.create_connection((HOST, RTSP), timeout=5)
+    auth = 'Authorization: Basic ' + base64.b64encode(f'admin:{PASSWORD}'.encode()).decode() + '\r\n' if PASSWORD else ''
+    for n, request in enumerate([f'SETUP rtsp://{HOST}:{RTSP}/stream/trackID=0 RTSP/1.0\r\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n',
+                                 f'PLAY rtsp://{HOST}:{RTSP}/stream RTSP/1.0\r\n'], 1):
+        v.sendall(f'{request}CSeq: {n}\r\n{auth}\r\n'.encode())
+        reply = v.recv(4096)
+        if not reply.startswith(b'RTSP/1.0 200'):
+            raise AssertionError(f'the video refused {request.split()[0]}: {reply[:80]!r}')
+    return v
+
+
+@case(pc=True)
+def an_nvr_whose_video_stops_is_not_listening(s):
+    """An NVR that loses power drops the video it keeps open at once, but its event subscription lasts until it has
+    been quiet for 10 minutes. The video stopped, and not started again within a while (a second here, a minute on the
+    board), the NVR is not listening; started again, it is."""
+    listening = lambda: get_json('/api/overview')['nvr']['listening']
+    control('nvr-video-gone-ms 1000')
+    api('POST', '/api/nvr', 'ip=127.0.0.1')
+    try:
+        soap('CreatePullPointSubscription', '/onvif/events')  # this PC listens, as an NVR that pulls events would
+        v = rtsp_play()
+        check('the NVR listens, its video open', wait_until(listening))
+        v.close()
+        check('not a moment after its video stops', wait_until(lambda: not listening(), timeout=10))
+        v = rtsp_play()
+        check('and again once its video starts again', wait_until(listening))
+        v.close()
+    finally:
+        control('nvr-video-gone-ms 60000')
+        api('POST', '/api/nvr', 'ip=')
 
 
 @case(pc=True)

@@ -14,6 +14,7 @@ void CamOnvifEvents::begin() {
 }
 
 void CamOnvifEvents::setNvr(const std::string& ip) {
+  if (ip != nvrIp_) videoStopped_ = false;  // that was another NVR's video
   nvrIp_ = ip;
   subs_.protect(ip.empty() ? 0 : inet_addr(ip.c_str()));
 }
@@ -76,7 +77,13 @@ int CamOnvifEvents::pushCount() const {
   return open;
 }
 
+void CamOnvifEvents::nvrVideo(bool playing, uint32_t now) {
+  videoStopped_ = !playing;
+  videoStoppedAt_ = now;
+}
+
 bool CamOnvifEvents::nvrListening(uint32_t now) const {
+  if (videoStopped_ && now - videoStoppedAt_ >= videoGoneMs_) return false;
   uint32_t nvr = nvrIp_.empty() ? 0 : inet_addr(nvrIp_.c_str());
   for (int i = 0; i < SubTable::SIZE; i++) {
     const CamSub& s = subs_.at(i);

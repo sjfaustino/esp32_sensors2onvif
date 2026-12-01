@@ -154,6 +154,7 @@ void CamVideo::request(RtspConn& c, const std::string& text, uint32_t now) {
   } else if (method == "PLAY") {
     c.out += head + "Session: " + SESSION + "\r\nRange: npt=0.000-\r\n\r\n";
     c.playing = true;
+    if (nvr_ && c.peer == nvr_) events_.nvrVideo(true, now);
   } else if (method == "TEARDOWN") {
     c.out += head + "Session: " + SESSION + "\r\n\r\n";
     c.closeAfterSend = true;
@@ -308,8 +309,13 @@ void CamVideo::releasePicture() {
 }
 
 void CamVideo::closeConn(RtspConn& c) {
+  bool nvrStream = nvr_ && c.playing && c.peer == nvr_;
   if (c.fd >= 0) netClose(c.fd);
   c = RtspConn();
+  if (!nvrStream) return;
+  for (const RtspConn& o : rtsp_)
+    if (o.fd >= 0 && o.playing && o.peer == nvr_) return;  // another of its streams goes on
+  events_.nvrVideo(false, millis_());
 }
 
 void CamVideo::acceptViewer(uint32_t now) {

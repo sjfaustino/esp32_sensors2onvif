@@ -404,6 +404,7 @@ void loop() {
   wasConnected = connected;
   bool guest =
       keepOnNetwork(connected, justLost, server ? server->nvrIp() : std::string(settings.nvrIp.c_str()), server && server->nvrListeningNow());
+  if (takeNetworksSwapped() && server) server->networksSwapped(settings.wifiSsid[0].c_str());
   if (int move = takeNetworkMove())  // logged and sent at once: off the main network, alerts may not reach the NVR
     if (server) server->backupNetwork(move > 0, (move > 0 ? settings.wifiSsid[1] : settings.wifiSsid[0]).c_str());
   serveSetupNetwork();

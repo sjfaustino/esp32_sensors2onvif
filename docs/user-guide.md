@@ -108,9 +108,10 @@ network, and gets the hub's alerts only if it is on the backup too.
 The NVR decides over the order the networks were saved in. On each network it joins, the hub sees whether the NVR's
 address (**Network > NVR**) is on it. On the main network without it, while the NVR does not listen, it looks for the
 backup after 5 minutes and tries it; if the NVR's address is on the backup, the backup becomes the main network and
-the other the backup, saved, logged and sent as **back on main network** with the new main network's name. From then
-on every start and every outage goes to it first. Only a backup the hub went to for the NVR is made the main network,
-never one joined in an outage; an NVR that listens from across a router keeps the hub where it is. So networks saved
+the other the backup, saved, logged and sent as **networks swapped**, naming the new main network. From then on every
+start and every outage goes to it first. Only a backup the hub went to for the NVR is made the main network, never one
+joined in an outage. An NVR that listens from across a router keeps the hub where it is, and so does one that has
+listened there since the hub started, even once it stops: it is across a router, and only switched off. So networks saved
 the wrong way round cannot keep the hub away from its NVR. While the NVR does not listen and its address is not on the
 network joined, the bar at the top of every page says so, with both; and when the fixed address is saved for another
 network, it says that too, as the NVR looks for the hub at that address.
@@ -242,6 +243,8 @@ first Tab offers to skip past the menu, and the menu's groups open with Enter.
 The bar across the top of every page shows the hub's name and the alarm's state in the same colours, and links to the
 Overview. A line below it sums the hub up: green when all is well, yellow when something needs attention (disarmed, a
 sensor problem, or setup left to do, such as the NVR's address), red when the NVR is not listening, so alerts are not recorded.
+The NVR counts as not listening once an alert pushed to it does not get there, once it has been quiet for 10 minutes,
+or a minute after the video it keeps open stops and does not start again, as when its power is cut.
 It is red too once the hub has not answered for 15 seconds, as when it is unplugged, with the time it last did: a page
 left open never goes on saying all is well about a hub that has gone.
 It leads to what it is about: the NVR page when the NVR is not listening, otherwise the Overview, where it shows the setup
@@ -333,7 +336,7 @@ internet, such as Telegram, Pushover or ntfy.sh itself, need https, which the hu
 a server on your network, such as Home Assistant or a self-hosted ntfy that forwards to ntfy.sh. Events are `alert`, `delayed alert`, `went silent`, `low battery`, `weak signal`,
 `node restarted by a fault`, `battery running out`, `possible jamming`, `firing often`, `alert not delivered`, `delayed alert not delivered`, `NVR not listening`,
 `NVR listening again`, `hub started`, `network lost`, `on backup network`, `back on main network`, `time refused`, `waiting alerts cleared`,
-`node update stopped`, `node update undone`, `node lost alerts`, `signal dropped`, `armed`, `disarmed` and `test`.
+`node update stopped`, `node update undone`, `node lost alerts`, `signal dropped`, `networks swapped`, `armed`, `disarmed` and `test`.
 The hub's own events have `"sensor":"hub"` and an empty name, and give the reason a hub started as `"detail"`. An alert not delivered is sent
 whenever alerts or node problems are; the hub's own events are sent with node problems.
 **Daily check at** sends one message a day at that local time, as event `daily check` from `"sensor":"hub"`: how many

@@ -313,6 +313,21 @@ static void an_nvr_that_listens_from_another_network_keeps_the_hub_where_it_is()
   for (int i = 1; i <= 4; i++) TEST_ASSERT_EQUAL(0, w.at(w.t + i * CAM_WIFI_BACK_MOST_MS));
 }
 
+// An NVR across a router that listened, then went off: it was reachable from here, so the hub does not leave to look
+// for it elsewhere, which would move it off its network and its nodes' channel for nothing.
+static void an_nvr_that_listened_here_and_went_off_is_not_looked_for_elsewhere() {
+  NvrAway w;
+  w.p.nvrListening = true;
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
+  w.p.nvrListening = false;  // switched off
+  for (int i = 1; i <= 4; i++) TEST_ASSERT_EQUAL(0, w.at(w.t + i * CAM_WIFI_BACK_MOST_MS));
+  w.p.nvrSet = false;  // its address cleared: what was learnt of it goes too
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 5 * CAM_WIFI_BACK_MOST_MS));
+  w.p.nvrSet = true;
+  TEST_ASSERT_EQUAL(0, w.at(w.t += 1000));
+  TEST_ASSERT_EQUAL(CamWifiPlan::SCAN, w.at(w.t += CAM_WIFI_NVR_AWAY_MS));
+}
+
 // The other network does not have the NVR either: the hub goes home, and does not look again.
 static void a_network_without_the_nvr_either_is_not_tried_again() {
   NvrAway w;
@@ -362,6 +377,7 @@ void runBoardTests() {
   RUN_TEST(a_backup_joined_in_an_outage_is_not_made_the_main_network);
   RUN_TEST(an_nvr_that_listens_from_another_network_keeps_the_hub_where_it_is);
   RUN_TEST(a_network_without_the_nvr_either_is_not_tried_again);
+  RUN_TEST(an_nvr_that_listened_here_and_went_off_is_not_looked_for_elsewhere);
   RUN_TEST(a_try_for_the_nvr_that_fails_goes_home_and_waits_longer);
   RUN_TEST(the_setup_network_password_is_the_compiled_one_or_the_hub_password_or_none);
   RUN_TEST(what_is_kept_through_a_restart_reads_back_only_when_this_layout_wrote_it);

@@ -155,10 +155,19 @@ static void closeSetup() {
 static bool onBackup = false;
 static uint32_t backupAt = 0;
 static int networkMove = 0;
+static bool swapped = false;  // the networks were swapped since the last takeNetworksSwapped
+// The name of the network joined, read once when it is joined rather than on every pass: each reading is a copy.
+static String joinedName;
+static bool joinedRead = false;
+
+static void readJoined(bool connected) {
+  if (connected && !joinedRead) joinedName = WiFi.SSID();
+  joinedRead = connected;
+}
 
 static void noteWhichNetwork(bool connected, uint32_t now) {
   if (!connected || !settings.wifiSsid[1].length()) return;
-  bool backup = WiFi.SSID() == settings.wifiSsid[1] && WiFi.SSID() != settings.wifiSsid[0];
+  bool backup = joinedName == settings.wifiSsid[1] && joinedName != settings.wifiSsid[0];
   if (backup == onBackup) return;
   onBackup = backup;
   backupAt = now;
@@ -176,6 +185,12 @@ int takeNetworkMove() {
   int move = networkMove;
   networkMove = 0;
   return move;
+}
+
+bool takeNetworksSwapped() {
+  bool was = swapped;
+  swapped = false;
+  return was;
 }
 
 bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool nvrListening) {
@@ -214,21 +229,19 @@ bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool
   p.nvrSet = nvr.fromString(nvrIp.c_str()) && (uint32_t)nvr != 0;
   p.nvrElsewhere = p.nvrSet && connected && !camSameNetwork((uint32_t)WiFi.localIP(), (uint32_t)WiFi.subnetMask(), (uint32_t)nvr);
   p.nvrListening = nvrListening;
-  String joined = connected ? WiFi.SSID() : String();
+  readJoined(connected);
+  const String& joined = joinedName;
   int act = plan.step(p);
   // The NVR is on the backup, not the main network: the backup becomes the main network, saved, before the network the
-  // hub is on is noted, so the move is told as onto the main network, by its name, and never as onto the backup.
+  // hub is on is noted, so the move is never told as onto the backup; it is told as a swap of its own.
   if (act & CamWifiPlan::SWAP) {
     std::string was = settings.wifiSsid[0].c_str();
     if (swapNetworks()) {
       plan.networksSwapped();
       Serial.printf("The NVR's address %s is on %s, not on %s: %s is now the main network.\n", nvrIp.c_str(), joined.c_str(), was.c_str(),
                     joined.c_str());
-      if (onBackup) {
-        onBackup = false;
-        backupAt = p.now;
-      }
-      networkMove = -1;  // told as back on the main network, by its new name
+      onBackup = false;  // on the main network now, so its own event, not a move between them
+      swapped = true;
     } else {
       Serial.println("The NVR is on the backup network, but the networks could not be swapped: nothing was saved.");
     }
@@ -238,6 +251,7 @@ bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool
   if (act & CamWifiPlan::OPEN_SETUP) openSetup();
   if (act & CamWifiPlan::TRY_MAIN) tryNetwork(0);
   if (act & CamWifiPlan::TRY_BACKUP) tryNetwork(1);
+  if (act & (CamWifiPlan::TRY_MAIN | CamWifiPlan::TRY_BACKUP)) joinedRead = false;  // read again once joined, however quickly
   if (act & CamWifiPlan::STOP_TRYING) WiFi.disconnect(false);  // tries move the radio, which would drop whoever is on the setup network
   if (act & CamWifiPlan::SCAN) scanForOther();
   if ((act & (CamWifiPlan::TRY_MAIN | CamWifiPlan::TRY_BACKUP)) && connected) {

@@ -22,8 +22,9 @@ bool swapNetworks();  // the main and backup networks the other way round, saved
 bool backupNetworkInfo(std::string& name, uint32_t& forS);
 // +1 when the hub joined its backup network since the last call, -1 when it got back on its main one, else 0.
 int takeNetworkMove();
-uint32_t wifiDrops();      // since the start, for the heartbeat and the radio test
-uint8_t wifiDropReason();  // the last drop's, as Wi-Fi gives it
+bool takeNetworksSwapped();  // true once after the hub made its backup the main network, as the NVR is on it
+uint32_t wifiDrops();        // since the start, for the heartbeat and the radio test
+uint8_t wifiDropReason();    // the last drop's, as Wi-Fi gives it
 
 // For the pages.
 void networksInfo(CamJson& j);  // the setup page's: the saved networks and those in range

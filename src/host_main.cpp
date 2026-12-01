@@ -72,6 +72,8 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
   static uint32_t counter = 77;
   if (command == "setup-on" || command == "setup-off") {  // stands in for the board opening and closing its setup network
     setupOn = command == "setup-on";
+  } else if (command == "networks-swapped") {  // the backup became the main network, as the NVR is on it
+    hub.networksSwapped("test-backup");
   } else if (command == "network-backup" || command == "network-main") {  // the hub moves to its backup network, or back
     onBackupNet = command == "network-backup";
     hub.backupNetwork(onBackupNet, onBackupNet ? "test-backup" : "test-net");
@@ -139,6 +141,8 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
     reply = std::to_string(hub.nvrLetIn());
   } else if (command == "nvr-video-let-in") {  // and of another video connection
     reply = std::to_string(hub.nvrVideoLetIn());
+  } else if (command.compare(0, 18, "nvr-video-gone-ms ") == 0) {  // how soon the NVR's stopped video counts as it gone
+    hub.setNvrVideoGoneMs((uint32_t)strtoul(command.c_str() + 18, nullptr, 10));
   } else if (command == "nvr-gone-fast" || command == "nvr-gone-normal") {  // so the test need not wait 3 minutes
     hub.alarm().setNvrGoneMs(command == "nvr-gone-fast" ? 3000 : 3 * 60 * 1000);
   } else if (command == "auth-on" || command == "auth-off") {

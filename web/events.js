@@ -119,6 +119,14 @@
         "Its page shows its signal over the week. Find what changed, or set it to Long Range under its Node settings.",
       ),
     ],
+    29: [
+      tr(
+        "The NVR's address was not on the hub's main Wi-Fi network but on its backup, so the hub made the backup its main network, and the main one its backup. It goes to the NVR's network first from now on.",
+      ),
+      tr(
+        "Nothing to do if that is where the NVR is. If the hub was moved on purpose, check the networks on the Wi-Fi page.",
+      ),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)

@@ -47,6 +47,7 @@ class CamAlarm {
   time_t lastAlive() const { return lastAlive_; }        // the last time the previous run knew it was running; 0 when unknown
   void networkLost(uint32_t seconds);                    // on rejoining Wi-Fi after being off it, without a restart
   void backupNetwork(bool on, const std::string& name);  // joined the backup network, or the main one again: name is that network
+  void networksSwapped(const std::string& main);         // the backup became the main network, named, as the NVR is on it
   void timeRefused(int64_t stepS);                       // an NTP reading that would have moved the clock this far was refused
   // The alerts waiting for an NVR record, such as test alerts the NVR was away for, dropped and logged as such: how many,
   // or -1 while an alert is on, whose record would then go unchecked.
