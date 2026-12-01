@@ -162,7 +162,7 @@ void CamNodes::firmwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
   // Only asking what the update is does not make a node updating: it may find it already runs that version, and it
   // would then show as stalled.
   if (ask.offset == S2O_DESCRIBE || ask.image != image.number) {  // a node asking for another image learns of this one
-    int n = camFirmwarePart(mac, image.number, image.size, S2O_DESCRIBE, (const uint8_t*)image.version.data(), (int)image.version.size(), key, out);
+    int n = s2oPart(camKey(key), mac, image.number, image.size, S2O_DESCRIBE, (const uint8_t*)image.version.data(), (int)image.version.size(), out);
     radio_->espNowSend(mac, out, n);
     return;
   }
@@ -180,6 +180,6 @@ void CamNodes::firmwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
   alarm_.updateReached(id, ask.offset, ask.offset + length);
   for (uint32_t at = 0; at < length; at += part) {
     int n = length - at < part ? (int)(length - at) : (int)part;
-    radio_->espNowSend(mac, message, camFirmwarePart(mac, image.number, image.size, ask.offset + at, window + at, n, key, message));
+    radio_->espNowSend(mac, message, s2oPart(camKey(key), mac, image.number, image.size, ask.offset + at, window + at, n, message));
   }
 }

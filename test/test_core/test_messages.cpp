@@ -136,7 +136,8 @@ static void confirmation_is_signed_for_that_sensor() {
   e.update = true;
   e.prove = true;
   e.fresh = 0x5EED0001;
-  std::string c = camConfirmation(mac, r, e, "key");
+  uint8_t whole[S2O_CONFIRMATION_LEN_MAX];
+  std::string c((const char*)whole, (size_t)camConfirmationInto(mac, r, e, "key", whole));
   TEST_ASSERT_EQUAL(S2O_CONFIRMATION_LEN, (int)c.size());
   TEST_ASSERT_EQUAL_MEMORY("\x03\x02\x01\x04\x03\x02\x01\x0D\x0C\x0B\x0A\x10\x0E\x00\x00\x04\x00\x65\x0E\x0B\x0A\x03\x01\x00\xED\x5E", c.data(),
                            S2O_CONFIRMATION_BODY);
@@ -160,9 +161,9 @@ static void sealed_messages_hide_what_they_say() {
   bool old = true;
   int n = camOpenSealed(mac, sealed, len, key, false, opened, sizeof(opened), &old);
   TEST_ASSERT_FALSE(old);
-  TEST_ASSERT_EQUAL(17 + S2O_SIG_LEN, n);
+  TEST_ASSERT_EQUAL(17, n);  // the report alone: the seal proved it, so it carries no signature
   S2oReport r;
-  TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckPacket(mac, opened, n, key, r));  // reads as if it had been sent plain
+  TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckPacket(mac, opened, n, key, r, true));
   TEST_ASSERT_EQUAL(7, r.counter);
   // Read as from the hub it is not genuine: the direction is part of the nonce, so a message cannot be sent back.
   TEST_ASSERT_EQUAL(-1, camOpenSealed(mac, sealed, len, key, true, opened, sizeof(opened)));
@@ -183,7 +184,7 @@ static void sealed_messages_hide_what_they_say() {
   TEST_ASSERT_EQUAL_STRING("0744332211bd9133a3e584d49750a42c9ee767185a68f21fe3b7906fbb0b", hex);
   n = camOpenSealed(mac, sealed, len, key, false, opened, sizeof(opened), &old);
   TEST_ASSERT_TRUE(old);
-  TEST_ASSERT_EQUAL(17 + S2O_SIG_LEN, n);
+  TEST_ASSERT_EQUAL(17, n);
 }
 
 static void firmware_goes_in_signed_parts() {
@@ -207,15 +208,15 @@ static void firmware_goes_in_signed_parts() {
   TEST_ASSERT_EQUAL(CAM_PACKET_INVALID, camCheckFirmwareAsk(mac, big, sizeof(big) - 1, key, a));
   static uint8_t data[S2O_PART_BIG_MAX + 10], out[S2O_PART_LEN_BIG];
   memset(data, 0xAB, sizeof(data));
-  int len = camFirmwarePart(mac, 9, 1000, 400, data, S2O_PART_MAX, key, out);
+  int len = s2oPart(camKey(key), mac, 9, 1000, 400, data, S2O_PART_MAX, out);
   TEST_ASSERT_EQUAL(S2O_PART_LEN_MAX, len);
   S2oPart got;
   TEST_ASSERT_TRUE(s2oReadPart(out, len, got));
   TEST_ASSERT_EQUAL(S2O_PART_MAX, got.len);
-  TEST_ASSERT_EQUAL(S2O_PART_LEN_BIG, camFirmwarePart(mac, 9, 1000, 400, data, sizeof(data), key, out));  // cut to the most a part holds
+  TEST_ASSERT_EQUAL(S2O_PART_LEN_BIG, s2oPart(camKey(key), mac, 9, 1000, 400, data, sizeof(data), out));  // cut to the most a part holds
   TEST_ASSERT_TRUE(s2oReadPart(out, S2O_PART_LEN_BIG, got));
   TEST_ASSERT_EQUAL(S2O_PART_BIG_MAX, got.len);
-  len = camFirmwarePart(mac, 9, 1000, 400, data, S2O_PART_MAX, key, out);
+  len = s2oPart(camKey(key), mac, 9, 1000, 400, data, S2O_PART_MAX, out);
   TEST_ASSERT_EQUAL_MEMORY("\x09\x09\x00\x00\x00\xE8\x03\x00\x00\x90\x01\x00\x00", out, S2O_PART_HEAD);
   TEST_ASSERT_TRUE(std::string((const char*)out + len - S2O_SIG_LEN, S2O_SIG_LEN) == camPacketSignature(mac, out, len - S2O_SIG_LEN, key));
 }

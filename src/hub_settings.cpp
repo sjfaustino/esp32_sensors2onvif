@@ -152,11 +152,11 @@ bool takeSealStart(uint32_t block, uint32_t& start) {
   });
 }
 
-bool storeSealNext(uint32_t next) {
+bool HubStore::sealReserve(uint32_t next) {
   return withPrefs("seal", [&](Preferences& p) { return p.putUInt("next", next) == 4; });
 }
 
-bool storePassword(const std::string& password) {
+bool HubStore::passwordSave(const std::string& password) {
   if (!withPrefs("net", [&](Preferences& p) { return putText(p, "webpw", password.c_str()); })) return false;
   settings.webPassword = password.c_str();  // the setup network takes it the next time it opens
   return true;
@@ -212,14 +212,14 @@ bool storeTime(const CamTime& t) {
   return true;
 }
 
-bool storeSchedule(const CamSchedule& s) {
+bool HubStore::scheduleSave(const CamSchedule& s) {
   bool ok = withPrefs(
       "net", [&](Preferences& p) { return p.putBool("rben", s.on) == 1 && p.putInt("rbday", s.day) == 4 && p.putInt("rbmin", s.minute) == 4; });
   if (ok) settings.schedule = s;
   return ok;
 }
 
-bool storeLeds(const CamLedPins& l) {
+bool HubStore::ledsSave(const CamLedPins& l) {
   bool ok = withPrefs("net", [&](Preferences& p) {
     return p.putInt("ledg", l.green) == 4 && p.putInt("ledr", l.red) == 4 && p.putInt("ledrgb", l.rgb) == 4 && p.putBool("ledlo", l.lowOn) == 1;
   });
@@ -236,7 +236,7 @@ std::string firmwareBefore(const char* now) {
   return before;
 }
 
-bool storeNvr(const std::string& ip) {
+bool HubStore::nvrSave(const std::string& ip) {
   return withPrefs("net", [&](Preferences& p) { return putText(p, "nvrip", ip.c_str()); });
 }
 
@@ -248,11 +248,11 @@ bool storeAddress(const CamAddress& a, const String& network) {
   });
 }
 
-bool storeHealthAlarm(bool on) {
+bool HubStore::healthSave(bool on) {
   return withPrefs("net", [on](Preferences& p) { return p.putBool("hlth", on) == 1; });
 }
 
-bool storeWebhook(const CamWebhook& w) {
+bool HubStore::webhookSave(const CamWebhook& w) {
   return withPrefs("net", [&w](Preferences& p) {
     return putText(p, "hook", w.url.c_str()) && p.putBool("hooktx", w.format == CAM_HOOK_TEXT) == 1 && p.putInt("hookfm", w.format) == 4 &&
            putText(p, "hooktk", w.token.c_str()) && p.putInt("hookwd", w.weeklyDay) == 4 && p.putInt("hookwm", w.weeklyMinute) == 4 &&
@@ -261,7 +261,7 @@ bool storeWebhook(const CamWebhook& w) {
   });
 }
 
-bool storeMqtt(const CamMqtt& m) {
+bool HubStore::mqttSave(const CamMqtt& m) {
   return withPrefs("net", [&m](Preferences& p) {
     return putText(p, "mqhost", m.host.c_str()) && p.putUShort("mqport", m.port) == 2 && putText(p, "mquser", m.user.c_str()) &&
            putText(p, "mqpw", m.password.c_str());
@@ -270,26 +270,26 @@ bool storeMqtt(const CamMqtt& m) {
 
 // armmode is what this firmware reads. "armed" and "armhome" are written too, so an update that is undone leaves the
 // earlier firmware in the same mode.
-bool storeArmed(CamArmMode mode, int64_t until) {
+bool HubStore::armedSave(CamArmMode mode, int64_t until) {
   return withPrefs("net", [mode, until](Preferences& p) {
     return p.putLong64("armuntil", until) == 8 && p.putUChar("armmode", mode) == 1 && p.putBool("armhome", mode == CAM_ARMED_HOME) == 1 &&
            p.putBool("armed", mode != CAM_DISARMED) == 1;
   });
 }
 
-bool storeVideoLoss(bool set) {
+bool HubStore::videoLossSave(bool set) {
   return withPrefs("net", [set](Preferences& p) { return p.putBool("vloss", set) == 1; });
 }
 
-bool storeRecorded(int64_t at) {
+bool HubStore::recordingConfirmed(int64_t at) {
   return withPrefs("net", [at](Preferences& p) { return p.putLong64("recat", at) == 8; });
 }
 
-bool storeBackupNoted(int64_t at, int paired) {
+bool HubStore::backupNoted(int64_t at, int paired) {
   return withPrefs("net", [at, paired](Preferences& p) { return p.putLong64("bkat", at) == 8 && p.putInt("bkpr", paired) == 4; });
 }
 
-bool storeRearm(uint32_t minutes) {
+bool HubStore::rearmSave(uint32_t minutes) {
   return withPrefs("net", [minutes](Preferences& p) { return p.putUShort("rearm", (uint16_t)minutes) == 2; });
 }
 

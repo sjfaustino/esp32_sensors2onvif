@@ -1090,11 +1090,7 @@ def test_a_blank_hub_is_set_up(browser):
               page.text_content('#msg'))
         code = api('GET', '/api/tree', auth=False)[0]
         check('the new password guards the hub at once, before any restart', code == 401, code)
-        c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-        c.request('GET', '/api/tree', headers={'Authorization': login_header('GET', '/api/tree', 'first-password')})
-        r = c.getresponse()
-        r.read()
-        c.close()
+        r = fetch('GET', '/api/tree', headers={'Authorization': login_header('GET', '/api/tree', 'first-password')})
         check('and opens it', r.status == 200, r.status)
         check('no dialogs on the way', not dialogs.seen, dialogs.seen)
         page.close()

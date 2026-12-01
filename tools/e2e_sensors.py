@@ -549,11 +549,7 @@ def events_list_tag(s):
         headers = {'Authorization': login_header('GET', '/api/events')} if PASSWORD else {}
         if tag:
             headers['If-None-Match'] = tag
-        c = http.client.HTTPConnection(HOST, WEB, timeout=15)
-        c.request('GET', '/api/events', None, headers)
-        r = c.getresponse()
-        r.read()
-        c.close()
+        r = fetch('GET', '/api/events', None, headers, timeout=15)
         return r.status, r.getheader('ETag')
 
     code, tag = events_tagged()

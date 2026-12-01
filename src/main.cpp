@@ -184,25 +184,8 @@ class HubRadio : public CamRadio {
   bool radioTest(bool start, CamJson& j) override { return ::radioTest(start, j); }
 };
 
-class HubStore : public CamStore {
- public:
-  bool settingsSave(const CamSettings& s) override { return saveSettings(s); }
-  bool passwordSave(const std::string& password) override { return storePassword(password); }
-  bool healthSave(bool alarm) override { return storeHealthAlarm(alarm); }
-  std::string backupText() override { return ::backupText(); }
-  bool restoreText(const std::string& text) override { return restoreBackup(text); }
-  bool scheduleSave(const CamSchedule& s) override { return storeSchedule(s); }
-  bool webhookSave(const CamWebhook& w) override { return storeWebhook(w); }
-  bool armedSave(CamArmMode mode, int64_t until) override { return storeArmed(mode, until); }
-  bool rearmSave(uint32_t minutes) override { return storeRearm(minutes); }
-  bool backupNoted(int64_t at, int paired) override { return storeBackupNoted(at, paired); }
-  bool recordingConfirmed(int64_t at) override { return storeRecorded(at); }
-  bool videoLossSave(bool set) override { return storeVideoLoss(set); }
-  bool mqttSave(const CamMqtt& m) override { return storeMqtt(m); }
-  bool nvrSave(const std::string& ip) override { return storeNvr(ip); }
-  bool ledsSave(const CamLedPins& p) override { return storeLeds(p); }
-  bool sealReserve(uint32_t next) override { return storeSealNext(next); }
-};
+bool HubStore::settingsSave(const CamSettings& s) { return saveSettings(s); }
+bool HubStore::restoreText(const std::string& text) { return restoreBackup(text); }
 
 static HubChip hubChip;
 static HubRadio hubRadio;

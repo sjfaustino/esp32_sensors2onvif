@@ -13,28 +13,26 @@ inline uint8_t camBatteryPercent(int value) { return value >= 0 && value <= 100 
 // One report from a device, as the library shared with the nodes reads it (s2o_messages.h).
 
 // A report on the air is signed as s2o_messages.h says. parseSensorPacket reads it without checking the signature;
-// camCheckPacket checks it too.
+// camCheckPacket checks it too. One opened from a sealed message (sealed) has no signature: the seal proved it already.
 bool parseSensorPacket(const uint8_t* data, int len, S2oReport& out);
 enum CamPacketCheck { CAM_PACKET_INVALID, CAM_PACKET_SIGNED, CAM_PACKET_BAD_SIGNATURE };
-CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, S2oReport& out);
+CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, S2oReport& out, bool sealed = false);
 // The signature for a message of len bytes, without its own signature. For senders and tests.
 std::string camPacketSignature(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key);
 
 // What the hub sends back once it has accepted a report, so the sensor can stop resending, and what it has for the node.
 // The layout is in s2o_messages.h.
 // Its length: one more to a node that takes more (S2oForNode::more).
-inline int camConfirmationBody(const S2oReport& r, const S2oForNode& extra, uint8_t out[S2O_CONFIRMATION_BODY_MAX]) {
-  return s2oConfirmationBody(r, extra, out);
-}
-std::string camConfirmation(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key);
+// The hub keeps each key as text; the shared library takes it as this.
+inline S2oKey camKey(const std::string& key) { return {(const uint8_t*)key.data(), key.size()}; }
 // Without using the heap. out gets the body and its signature.
 // Its length, with the signature.
 int camConfirmationInto(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key,
                         uint8_t out[S2O_CONFIRMATION_LEN_MAX]);
 
 // A sealed message hides what a report says from anyone listening; see s2o_messages.h.
-// The message inside, with a signature made with key added, so it reads as if sent plain: its length, 0 for one that is
-// not a sealed message, or -1 for a wrong signature. mac is always the node's. Without using the heap.
+// The message inside, without a signature, as the seal proved it: its length, 0 for one that is not a sealed message,
+// or -1 for one that is not genuine. mac is always the node's. Without using the heap.
 int camOpenSealed(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax,
                   bool* old = nullptr);  // old: it came in the form from before (s2o_messages.h)
 // The sealed form of inner, which has no signature: its length, at most S2O_SEALED_EXTRA + innerLen + S2O_SIG_LEN.
@@ -48,9 +46,6 @@ struct CamFirmwareAsk {
   uint16_t partMax = S2O_PART_MAX;  // the most the node takes in a part
 };
 CamPacketCheck camCheckFirmwareAsk(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamFirmwareAsk& out);
-// Its length. out has room for S2O_PART_HEAD + partLen + S2O_SIG_LEN.
-int camFirmwarePart(const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen,
-                    const std::string& key, uint8_t* out);
 
 // A node firmware file put on the hub: an ESP32 app image, with its chip in the header and its version after the text
 // S2O_NODE_IMAGE_MARK, as the node's firmware has it. Its number is the FNV-1a hash of the whole file, never 0.
@@ -164,7 +159,8 @@ struct CamNodeInfo {
            sendsFresh == o.sendsFresh && lost == o.lost && longRange == o.longRange && takesMore == o.takesMore;
   }
 };
-CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamNodeInfo& out);
+CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamNodeInfo& out,
+                                bool sealed = false);  // as camCheckPacket
 bool camParseNodeInfo(const std::string& text, CamNodeInfo& out);
 std::string camNodeInfoText(const CamNodeInfo& info);
 // Hardware settings as "NUMBER,SENSOR,SENSORPIN,TAMPERPIN,BATTERYPIN,CELL", 255 for no pin.

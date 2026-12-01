@@ -144,13 +144,29 @@ def get(path):
     return code, data.decode()
 
 
+class Reply:
+    """What the hub answered: its status, headers and body, read."""
+
+    def __init__(self, status, headers, body):
+        self.status, self.headers, self.body = status, headers, body
+
+    def getheader(self, name, default=None):
+        return self.headers.get(name, default)
+
+
+def fetch(method, path, body=None, headers=None, port=None, timeout=5):
+    """One request just as given, with no login added: for the tests of what the hub answers to a request so made."""
+    c = http.client.HTTPConnection(HOST, port or WEB, timeout=timeout)
+    try:
+        c.request(method, path, body, headers or {})
+        r = c.getresponse()
+        return Reply(r.status, r.headers, r.read())
+    finally:
+        c.close()
+
+
 def http_status(path):
-    c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-    c.request('GET', path)
-    r = c.getresponse()
-    r.read()
-    c.close()
-    return r.status
+    return fetch('GET', path).status
 
 
 def soap_login(action, password, digest=True, path='/onvif/media', user='admin'):

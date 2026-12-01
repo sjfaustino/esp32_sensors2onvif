@@ -200,11 +200,7 @@ def time_off_the_network_is_logged(s):
 def other_names_for_the_hub(s):
     """Other names the hub answers to, besides its own."""
     def asked_as(host):
-        c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-        c.request('GET', '/status', headers={'Host': host, 'Authorization': login_header('GET', '/status')})
-        r = c.getresponse()
-        r.read()
-        c.close()
+        r = fetch('GET', '/status', headers={'Host': host, 'Authorization': login_header('GET', '/status')})
         return r.status
 
     before = asked_as('hub.example.lan')
@@ -287,11 +283,7 @@ def onvif_and_rtsp_logins(s):
                 '<s:Body><GetProfiles xmlns="x"/></s:Body></s:Envelope>')
         codes = []
         for _ in range(2):
-            c = http.client.HTTPConnection(HOST, ONVIF, timeout=5)
-            c.request('POST', '/onvif/media', body, {'Content-Type': 'application/soap+xml'})
-            r = c.getresponse()
-            r.read()
-            c.close()
+            r = fetch('POST', '/onvif/media', body, {'Content-Type': 'application/soap+xml'}, port=ONVIF)
             codes.append(r.status)
         after = get_json('/api/info')['onvifRepeats']
         check('a login sent again with the same nonce is counted, and still let in for now', codes == [200, 200] and after == before + 1, (codes, before, after))
@@ -313,18 +305,10 @@ def onvif_and_rtsp_logins(s):
         sock, code, _ = rtsp_describe('Basic ' + base64.b64encode(b'admin:wrong').decode())
         sock.close()
         check('RTSP refuses a wrong password', code == 401, code)
-        c = http.client.HTTPConnection(HOST, ONVIF, timeout=5)
-        c.request('GET', '/onvif/snapshot')
-        r = c.getresponse()
-        r.read()
-        c.close()
+        r = fetch('GET', '/onvif/snapshot', port=ONVIF)
         check('snapshot needs its token', r.status == 403, r.status)
         uri = re.search(r'<tt:Uri>http://[^/]+([^<]+)</tt:Uri>', soap_login('GetSnapshotUri', 'onvif-secret')[1]).group(1)
-        c = http.client.HTTPConnection(HOST, ONVIF, timeout=5)
-        c.request('GET', uri)
-        r = c.getresponse()
-        r.read()
-        c.close()
+        r = fetch('GET', uri, port=ONVIF)
         check('the snapshot address from a login works', r.status == 200 and 'token=' in uri, (r.status, uri))
     finally:
         control('auth-off')

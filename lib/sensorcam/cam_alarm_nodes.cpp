@@ -247,12 +247,12 @@ void CamAlarm::noteBattery(int id, uint8_t percent) {
 
 // Kept on storage only when it changes, so the silent time it sets survives a restart of the hub. A restart for a fault,
 // such as a brownout from a weak battery or a bad wire, is logged, as it shows a node failing before it goes silent.
-void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len) {
+void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len, bool sealed) {
   int id = table_.findNode(mac);
   if (!id) return;
   CamNodeInfo info;
   Node& node = table_.nodeOf(id);
-  CamPacketCheck check = camCheckNodeInfo(mac, data, len, table_.keyFor(&node), info);
+  CamPacketCheck check = camCheckNodeInfo(mac, data, len, table_.keyFor(&node), info, sealed);
   if (check == CAM_PACKET_INVALID) return;
   if (check == CAM_PACKET_BAD_SIGNATURE) return refuseSignature(id);
   // Played back later, info could tell the hub the node reports only every few hours, buying a thief that long before

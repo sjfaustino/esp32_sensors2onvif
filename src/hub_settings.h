@@ -38,33 +38,42 @@ extern HubSettings settings;
 // token and the ESP-NOW key the first time.
 void loadSettings();
 
-bool storeSettings(const CamSettings& s);         // ports, name and web password
-bool storePassword(const std::string& password);  // a blank hub's first password, from the setup page
+bool storeSettings(const CamSettings& s);  // ports, name and web password
 // Where this start's sealed messages begin, in start, reserving the block after it; false when that could not be saved.
 bool takeSealStart(uint32_t block, uint32_t& start);
-bool storeSealNext(uint32_t next);  // the sealed messages' numbers reserved up to next; false when that could not be saved
-void forgetPorts();                 // keeps the name and password, which cannot stop the ports from opening
-bool storeWifi();                   // both networks, as they are in settings
+void forgetPorts();  // keeps the name and password, which cannot stop the ports from opening
+bool storeWifi();    // both networks, as they are in settings
 // A network saved on the page: the main network, whose old one becomes the backup, or the backup.
 bool rememberWifi(const std::string& ssid, const std::string& password, bool backup);
 bool storeTime(const CamTime& t);
-bool storeSchedule(const CamSchedule& s);
 // The firmware version the hub ran at its last start, empty for none known, and now this one.
 std::string firmwareBefore(const char* now);
-bool storeNvr(const std::string& ip);
-bool storeLeds(const CamLedPins& p);
 bool storeAddress(const CamAddress& a, const String& network);  // a fixed address for that network, or DHCP
-bool storeHealthAlarm(bool on);
-bool storeWebhook(const CamWebhook& w);
-bool storeMqtt(const CamMqtt& m);
-bool storeArmed(CamArmMode mode, int64_t until);
-bool storeRearm(uint32_t minutes);
-bool storeBackupNoted(int64_t at, int paired);
-bool storeRecorded(int64_t at);
-bool storeVideoLoss(bool set);
 bool resetSettings();
 bool forgetKeys();  // the sensor token, ESP-NOW key, pairing key and snapshot secret; loadSettings makes new ones  // erases everything except what
                     // the sensors need to keep reporting
 
 std::string backupText();
 bool restoreText(const std::string& text);  // all or nothing
+
+// Where the hub's library keeps what it saves, on this board: in flash, through the functions above, and those below.
+// settingsSave and restoreText are in main.cpp, which applies them.
+class HubStore : public CamStore {
+ public:
+  bool settingsSave(const CamSettings& s) override;
+  bool passwordSave(const std::string& password) override;
+  bool healthSave(bool alarm) override;
+  std::string backupText() override { return ::backupText(); }
+  bool restoreText(const std::string& text) override;
+  bool scheduleSave(const CamSchedule& s) override;
+  bool webhookSave(const CamWebhook& w) override;
+  bool armedSave(CamArmMode mode, int64_t until) override;
+  bool rearmSave(uint32_t minutes) override;
+  bool backupNoted(int64_t at, int paired) override;
+  bool recordingConfirmed(int64_t at) override;
+  bool videoLossSave(bool set) override;
+  bool mqttSave(const CamMqtt& m) override;
+  bool nvrSave(const std::string& ip) override;
+  bool ledsSave(const CamLedPins& p) override;
+  bool sealReserve(uint32_t next) override;
+};

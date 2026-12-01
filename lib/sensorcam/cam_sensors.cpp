@@ -10,22 +10,20 @@
 
 static uint16_t readU16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 
-// The messages are in the library shared with the nodes; these keep the hub's names and its std::string keys.
-static S2oKey keyOf(const std::string& key) { return {(const uint8_t*)key.data(), key.size()}; }
-
 static CamPacketCheck checkSignature(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key) {
-  return s2oSignatureOk(keyOf(key), mac, d, len) ? CAM_PACKET_SIGNED : CAM_PACKET_BAD_SIGNATURE;
+  return s2oSignatureOk(camKey(key), mac, d, len) ? CAM_PACKET_SIGNED : CAM_PACKET_BAD_SIGNATURE;
 }
 
 bool parseSensorPacket(const uint8_t* d, int len, S2oReport& out) { return len > S2O_SIG_LEN && s2oReadReport(d, len - S2O_SIG_LEN, out); }
 
 std::string camPacketSignature(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key) {
   uint8_t s[S2O_SIG_LEN];
-  s2oSign(keyOf(key), mac, d, len, s);
+  s2oSign(camKey(key), mac, d, len, s);
   return std::string((const char*)s, S2O_SIG_LEN);
 }
 
-CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, S2oReport& out) {
+CamPacketCheck camCheckPacket(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, S2oReport& out, bool sealed) {
+  if (sealed) return s2oReadReport(d, len, out) ? CAM_PACKET_SIGNED : CAM_PACKET_INVALID;
   return parseSensorPacket(d, len, out) ? checkSignature(mac, d, len, key) : CAM_PACKET_INVALID;
 }
 
@@ -35,9 +33,10 @@ static bool printable(const std::string& t) {
   return t.size() <= (size_t)S2O_TEXT_MAX;
 }
 
-CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, CamNodeInfo& out) {
+CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, CamNodeInfo& out, bool sealed) {
   S2oInfo i;
-  if (len <= S2O_SIG_LEN || !s2oReadInfo(d, len - S2O_SIG_LEN, i)) return CAM_PACKET_INVALID;
+  int body = sealed ? len : len - S2O_SIG_LEN;
+  if (body <= 0 || !s2oReadInfo(d, body, i)) return CAM_PACKET_INVALID;
   CamNodeInfo info;
   info.everyS = i.everyS;
   info.saving = i.saving;
@@ -58,7 +57,7 @@ CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* d, int len,
   info.longRange = i.longRange;
   info.takesMore = i.takesMore;
   out = info;
-  return checkSignature(mac, d, len, key);
+  return sealed ? CAM_PACKET_SIGNED : checkSignature(mac, d, len, key);
 }
 
 bool camParseNodeInfo(const std::string& text, CamNodeInfo& out) {
@@ -123,7 +122,7 @@ CamPacketCheck camCheckHardwareAsk(const uint8_t mac[6], const uint8_t* d, int l
 }
 
 int camHardwareMessage(const uint8_t mac[6], const S2oHardware& hw, const std::string& key, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more) {
-  return s2oHardwareMessage(keyOf(key), mac, hw, out, more);
+  return s2oHardwareMessage(camKey(key), mac, hw, out, more);
 }
 
 bool camParseHardware(const std::string& text, S2oHardware& out) {
@@ -213,31 +212,19 @@ uint32_t camAutoSilentS(uint32_t everyS) {
 
 int camConfirmationInto(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key,
                         uint8_t out[S2O_CONFIRMATION_LEN_MAX]) {
-  return s2oAddSignature(keyOf(key), sensorMac, out, camConfirmationBody(r, extra, out));
-}
-
-std::string camConfirmation(const uint8_t sensorMac[6], const S2oReport& r, const S2oForNode& extra, const std::string& key) {
-  uint8_t out[S2O_CONFIRMATION_LEN_MAX];
-  int len = camConfirmationInto(sensorMac, r, extra, key, out);
-  return std::string((const char*)out, (size_t)len);
+  return s2oAddSignature(camKey(key), sensorMac, out, s2oConfirmationBody(r, extra, out));
 }
 
 int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int innerLen, const std::string& key, bool fromHub, uint8_t* out, bool old) {
-  return old ? s2oSealOld(keyOf(key), mac, number, inner, innerLen, fromHub, out) : s2oSeal(keyOf(key), mac, number, inner, innerLen, fromHub, out);
+  return old ? s2oSealOld(camKey(key), mac, number, inner, innerLen, fromHub, out) : s2oSeal(camKey(key), mac, number, inner, innerLen, fromHub, out);
 }
 
 int camOpenSealed(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax, bool* old) {
-  int inner = s2oOpen(keyOf(key), mac, d, len, fromHub, out, outMax - S2O_SIG_LEN, old);
-  return inner > 0 ? s2oAddSignature(keyOf(key), mac, out, inner) : inner;
+  return s2oOpen(camKey(key), mac, d, len, fromHub, out, outMax, old);
 }
 
 CamPacketCheck camCheckFirmwareAsk(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, CamFirmwareAsk& out) {
   return s2oReadAsk(d, len, out.image, out.offset, &out.partMax) ? checkSignature(mac, d, len, key) : CAM_PACKET_INVALID;
-}
-
-int camFirmwarePart(const uint8_t nodeMac[6], uint32_t image, uint32_t size, uint32_t offset, const uint8_t* part, int partLen,
-                    const std::string& key, uint8_t* out) {
-  return s2oPart(keyOf(key), nodeMac, image, size, offset, part, partLen, out);
 }
 
 bool camCheckNodeImage(const std::function<bool(size_t, char*, size_t)>& read, size_t size, CamNodeImage& out) {

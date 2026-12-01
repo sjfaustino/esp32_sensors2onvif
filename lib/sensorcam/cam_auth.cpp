@@ -161,11 +161,17 @@ std::string camAuthParam(const std::string& header, const char* name) {
   return "";
 }
 
+// The response a Digest login gives: MD5 of HA1, the nonce, the middle (with qop=auth, "nc:cnonce:auth:"; without,
+// nothing) and HA2, as RFC 7616 has it.
+static std::string digestResponse(const std::string& user, const std::string& realm, const std::string& password, const std::string& method,
+                                  const std::string& uri, const std::string& nonce, const std::string& middle) {
+  return camMd5Hex(camMd5Hex(user + ":" + realm + ":" + password) + ":" + nonce + ":" + middle + camMd5Hex(method + ":" + uri));
+}
+
 bool camDigestValid(const std::string& auth, const std::string& method, const std::string& user, const std::string& password,
                     const std::string& realm, const std::string& nonce) {
   if (auth.compare(0, 7, "Digest ") != 0 || camAuthParam(auth, "username") != user || camAuthParam(auth, "nonce") != nonce) return false;
-  std::string ha1 = camMd5Hex(user + ":" + realm + ":" + password), ha2 = camMd5Hex(method + ":" + camAuthParam(auth, "uri"));
-  return camSameText(camAuthParam(auth, "response"), camMd5Hex(ha1 + ":" + nonce + ":" + ha2));  // in the same time, right or wrong
+  return camSameText(camAuthParam(auth, "response"), digestResponse(user, realm, password, method, camAuthParam(auth, "uri"), nonce, ""));
 }
 
 bool camBasicValid(const std::string& auth, const std::string& user, const std::string& password) {
@@ -316,8 +322,7 @@ CamDigestResult CamDigestLogin::check(const std::string& auth, const std::string
   if (camAuthParam(auth, "username") != user || camAuthParam(auth, "realm") != REALM || (!algorithm.empty() && algorithm != "MD5") || qop != "auth" ||
       uri != target || ncText.size() != 8 || !hex32(ncText, 0, nc) || !nc || cnonce.empty())
     return CAM_DIGEST_WRONG;
-  std::string ha1 = camMd5Hex(user + ":" + REALM + ":" + password), ha2 = camMd5Hex(method + ":" + uri);
-  if (!camSameText(camAuthParam(auth, "response"), camMd5Hex(ha1 + ":" + nonce + ":" + ncText + ":" + cnonce + ":auth:" + ha2)))
+  if (!camSameText(camAuthParam(auth, "response"), digestResponse(user, REALM, password, method, uri, nonce, ncText + ":" + cnonce + ":auth:")))
     return CAM_DIGEST_WRONG;
   // The right password: this nonce's counts, kept from its first good request on.
   Kept* k = nullptr;

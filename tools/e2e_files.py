@@ -162,17 +162,9 @@ def hub_details_and_onvif_device_calls(s):
     info = json.loads(info) if code == 200 else {}
     check('hub details report its ports', info.get('onvifPort') == ONVIF and info.get('webPort') == WEB and info.get('rtspPort') == RTSP, info)
     check('hub details need the web password', not PASSWORD or api('GET', '/api/info', auth=False)[0] == 401)
-    c = http.client.HTTPConnection(HOST, ONVIF, timeout=5)
-    c.request('GET', '/')
-    r = c.getresponse()
-    r.read()
-    c.close()
+    r = fetch('GET', '/', port=ONVIF)
     check('ONVIF port does not serve the web page', r.status == 404, r.status)
-    c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-    c.request('POST', '/onvif/device_service', '<x/>', {'Content-Type': 'application/soap+xml'})
-    r = c.getresponse()
-    r.read()
-    c.close()
+    r = fetch('POST', '/onvif/device_service', '<x/>', {'Content-Type': 'application/soap+xml'})
     check('web port does not answer ONVIF', r.status == 404, r.status)
 
     for action, wanted in (('GetNetworkInterfaces', 'HwAddress'), ('GetHostname', 'HostnameInformation'), ('GetDNS', 'DNSInformation'), ('GetNTP', 'NTPInformation'),
@@ -283,11 +275,7 @@ def a_request_sent_again_gets_a_fresh_nonce_not_a_wrong_password(s):
     hub refuses the count it has had, but as stale, with a new nonce, so the browser takes it without asking the person
     again; told as wrong, the password box came back with the right password. A wrong password is still wrong."""
     def ask(authorization):
-        c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-        c.request('GET', '/api/info', headers={'Authorization': authorization})
-        r = c.getresponse()
-        r.read()
-        c.close()
+        r = fetch('GET', '/api/info', headers={'Authorization': authorization})
         return r.status, r.getheader('WWW-Authenticate') or ''
 
     login = login_header('GET', '/api/info')
@@ -302,20 +290,12 @@ def a_request_sent_again_gets_a_fresh_nonce_not_a_wrong_password(s):
 def headers_that_protect_the_pages(s):
     """Never framed by another site, which could lead someone to click Disarm unseen, and the backup never cached."""
     for path in ('/', '/setup'):
-        c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-        c.request('GET', path, headers={'Authorization': login_header('GET', path)} if PASSWORD else {})
-        r = c.getresponse()
-        r.read()
-        c.close()
+        r = fetch('GET', path, headers={'Authorization': login_header('GET', path)} if PASSWORD else {})
         check(f'{path} may be framed only by the hub itself', r.getheader('X-Frame-Options') == 'SAMEORIGIN'
               and r.getheader('Content-Security-Policy') == "frame-ancestors 'self'" and r.getheader('X-Content-Type-Options') == 'nosniff',
               (r.getheader('X-Frame-Options'), r.getheader('Content-Security-Policy')))
-    c = http.client.HTTPConnection(HOST, WEB, timeout=5)
     login = {'Authorization': login_header('POST', '/api/backup')} if PASSWORD else {}
-    c.request('POST', '/api/backup', f'key={"00" * 32}&salt={"00" * 16}&rounds=100000', login)
-    r = c.getresponse()
-    r.read()
-    c.close()
+    r = fetch('POST', '/api/backup', f'key={"00" * 32}&salt={"00" * 16}&rounds=100000', login)
     check('the settings backup, with its passwords, is never cached', r.status == 200 and r.getheader('Cache-Control') == 'no-store', r.getheader('Cache-Control'))
 
 
@@ -340,18 +320,10 @@ def wifi_setup(s):
     control('setup-on')
     code, page = api('GET', '/', auth=False)
     check('setup network opens the setup page without a login', code == 200 and b'Hub Wi-Fi setup' in page, code)
-    c = http.client.HTTPConnection(HOST, 18081, timeout=5)
-    c.request('GET', '/generate_204', headers={'Host': 'connectivitycheck.gstatic.com'})
-    r = c.getresponse()
-    r.read()
-    c.close()
+    r = fetch('GET', '/generate_204', headers={'Host': 'connectivitycheck.gstatic.com'}, port=18081)
     check('phone check reaches setup when the web port has moved', r.status == 302 and r.getheader('Location') == f'http://{HOST}:{WEB}/setup', r.status)
     check('setup network does not expose the files', api('GET', '/api/tree', auth=False)[0] == 401)
-    c = http.client.HTTPConnection(HOST, WEB, timeout=5)
-    c.request('GET', '/generate_204', headers={'Host': 'connectivitycheck.gstatic.com'})
-    r = c.getresponse()
-    r.read()
-    c.close()
+    r = fetch('GET', '/generate_204', headers={'Host': 'connectivitycheck.gstatic.com'})
     check('phone connectivity check is sent to the setup page', r.status == 302 and r.getheader('Location') == f'http://{HOST}:{WEB}/setup', r.status)
     check('ONVIF still answers in setup mode', soap('GetDeviceInformation', '/onvif/device_service')[0] == 200)
     control('setup-off')
@@ -400,15 +372,11 @@ def hub_settings(s):
     """Ports, the name and the password: what restarts the hub and what is refused."""
     check('settings need the web password',api('POST', '/api/settings', 'web=8080', auth=False)[0] == 401)
     def with_login(password, method, path, body=None, host=None):
-        c = http.client.HTTPConnection(HOST, WEB, timeout=5)
         headers = {'Authorization': login_header(method, path, password)}
         if host:
             headers['Host'] = host
-        c.request(method, path, body, headers)
-        r = c.getresponse()
-        data = r.read()
-        c.close()
-        return r.status, data
+        r = fetch(method, path, body, headers)
+        return r.status, r.body
 
     # A port or the name restarts the hub, as every service listens on or announces them; the PC build only says so.
     for good in ('onvif=9000', 'rtsp=9554', 'name=my-hub-2'):
@@ -563,14 +531,10 @@ def pictures(s):
     check('smaller picture replaces it', api('PUT', f'/api/file?path={path}', good)[0] == 200)
 
     def snapshot(port):
-        c = http.client.HTTPConnection(HOST, port, timeout=5)
         # With a login, the address carries a token only the hub can make, so it comes from the hub, as an NVR's does.
         given = re.search(r'<tt:Uri>http://[^/]+([^<]+)</tt:Uri>', soap('GetSnapshotUri')[1]).group(1) if BOARD_LOGIN else '/onvif/snapshot'
-        c.request('GET', given)
-        r = c.getresponse()
-        data = r.read()
-        c.close()
-        return r.status, r.getheader('Content-Type'), data
+        r = fetch('GET', given, port=port)
+        return r.status, r.getheader('Content-Type'), r.body
 
     code, kind, data = snapshot(ONVIF)
     check('ONVIF snapshot is a JPEG', code == 200 and kind == 'image/jpeg' and data.startswith(b'\xff\xd8\xff'), (code, kind))

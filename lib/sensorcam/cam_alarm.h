@@ -158,7 +158,7 @@ class CamAlarm {
   // How an alert is logged when the arm mode holds it back from the NVR, or CAM_EVENT_REPORT when it counts.
   CamEventKind heldAs(int id, const S2oReport& r, uint32_t now) const;
   void rearmWhenDue(uint32_t now);
-  void nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len);
+  void nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len, bool sealed);  // sealed: opened, without a signature
   void nodeEvent(int id, CamEventKind kind, bool send);
   void sealedPacket(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi);
   S2oForNode forNode(int id) const;  // what goes to a node with each confirmation

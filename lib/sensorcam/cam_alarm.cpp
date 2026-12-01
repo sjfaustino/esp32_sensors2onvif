@@ -521,16 +521,16 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     return;
   }
   if (len >= 1 && data[0] == S2O_INFO) {
-    nodeInfoPacket(mac, data, len);
+    nodeInfoPacket(mac, data, len, sealed != 0);
     return;
   }
   S2oReport r;
-  if (!parseSensorPacket(data, len, r)) return;
+  if (!(sealed ? s2oReadReport(data, len, r) : parseSensorPacket(data, len, r))) return;
   // A paired node signs with its own key, and only that key is accepted from it; the others share the ESP-NOW key.
   int id = table_.findSlot(mac, r.input);
   Node* node = id ? &table_.nodeOf(id) : nullptr;
   const std::string& key = table_.keyFor(node);
-  CamPacketCheck check = camCheckPacket(mac, data, len, key, r);
+  CamPacketCheck check = camCheckPacket(mac, data, len, key, r, sealed != 0);
   if (check == CAM_PACKET_INVALID) return;
   if (id == 0) {  // listed only when correctly signed, so made-up senders cannot push a real new node off the page
     if (check == CAM_PACKET_SIGNED) table_.noteUnknown(mac, r.input, rssi, millis_());
@@ -632,7 +632,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
 void CamAlarm::sealedPacket(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi) {
   int id = table_.findNode(mac);
   if (!id) return;
-  uint8_t inner[S2O_SEALED_MAX_INNER + S2O_SIG_LEN];
+  uint8_t inner[S2O_SEALED_MAX_INNER];
   bool old = false;
   int n = camOpenSealed(mac, data, len, table_.keyFor(&table_.nodeOf(id)), false, inner, sizeof(inner), &old);
   if (n < 0) return refuseSignature(id);
