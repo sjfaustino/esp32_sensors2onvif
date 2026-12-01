@@ -1,6 +1,5 @@
-// The sensor table: a row for each sensor folder on storage and for each node folder, with what the hub knows of each,
-// and the senders heard from that have no folder. CamAlarm keeps it up to date and is the only part that changes it;
-// the others are given it const, to read.
+// The sensor table: a row per sensor and node folder with what the hub knows of each, and unknown senders heard.
+// Only CamAlarm changes it; the others read it const.
 #pragma once
 #include <stdint.h>
 #include <string>
@@ -57,15 +56,13 @@ class CamSensorTable {
     uint32_t stoppedFor = 0;  // the firmware it was last logged to stop fetching, so a retry that stops too is not logged again
     // Being placed: until then, by millis, each confirmation asks it to report again in 2 s and show its signal; 0 for not.
     uint32_t placeUntil = 0;
-    // Asked to blink, so someone can find it: until a report carries the number sent with the confirmation that asked,
-    // which shows it got that. When it last did, by millis.
+    // Asked to blink, until a report carries the number sent with that ask; foundAt when it last did, by millis.
     bool findAsked = false;
     bool findSent = false;
     uint32_t findFresh = 0;
     uint32_t foundAt = 0;
     bool found = false;
-    // Asked to send a test alert itself, as the confirmation of a report that is not an alert says, until an alert with
-    // the number sent with that comes; when one last did, by millis.
+    // Asked to send a test alert, until an alert with the number sent with that ask comes; testAt when one last did.
     bool testAsked = false, testSent = false, tested = false;
     uint32_t testFresh = 0, testAt = 0;
     // When it last said it lost alerts, by millis, for the Overview's week.
@@ -75,8 +72,7 @@ class CamSensorTable {
     static const int FAULTS_KEPT = 4;
     uint32_t faultsAt[FAULTS_KEPT] = {0};
     uint8_t faults = 0;
-    // How long its last alerts took to reach the hub, and how many sends each needed, newest first, from the info that
-    // follows each alert. Only in memory: a restart of the hub starts them again.
+    // How long its last alerts took and how many sends each needed, newest first, from the info after each. Memory only.
     struct AlertTime {
       uint32_t at = 0;  // millis
       uint16_t ms = 0;
@@ -97,9 +93,8 @@ class CamSensorTable {
     bool signalDropped = false;
     int8_t signalUsual = 0;  // as of the last hour written, 0 not known yet
 
-    // The numbers the hub last gave it for its next report, the newest and the one before. A paired node's report that
-    // carries neither may be one recorded earlier and played back: it still counts as an alert, but not as the node
-    // being there, and the hub asks the node to prove it is.
+    // The numbers the hub last gave it for its next report, newest and the one before. A paired node's report carrying
+    // neither may be played back: still an alert, but not proof the node is there.
     uint32_t fresh = 0, freshBefore = 0;
   };
   struct Slot {

@@ -2,6 +2,15 @@
 from e2e_common import *  # noqa: F401,F403  (the helpers every part shares)
 import e2e_common as common
 
+
+def put_back(path, kept):
+    """Puts a file back as api('GET') found it before the test: its bytes, or no file."""
+    if kept[0] == 200:
+        api('PUT', f'/api/file?path={path}', kept[1])
+    else:
+        api('DELETE', f'/api/file?path={path}')
+
+
 @case(pc=True)
 def connections_cannot_be_held(s):
     """Anyone on the network could hold the hub's few connections, and with them keep the NVR out until its subscription
@@ -461,10 +470,7 @@ def moving_pictures(s):
         clear(4)
     finally:
         control('end-alerts')
-        if kept[0] == 200:
-            api('PUT', f'/api/file?path={path}', kept[1])
-        else:
-            api('DELETE', f'/api/file?path={path}')
+        put_back(path, kept)
 
 
 @case(pc=True, last=True)
@@ -486,10 +492,7 @@ def a_hub_that_holds_one_frame(s):
         check('one larger than a frame is refused, and the hub says so', code == 413 and b'32 KB' in body, (code, body))
         check('the still picture is kept', api('GET', f'/api/file?path={path}')[1] == still)
     finally:
-        if kept[0] == 200:
-            api('PUT', f'/api/file?path={path}', kept[1])
-        else:
-            api('DELETE', f'/api/file?path={path}')
+        put_back(path, kept)
         s.restart()
 
 

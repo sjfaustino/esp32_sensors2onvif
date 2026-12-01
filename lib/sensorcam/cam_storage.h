@@ -30,8 +30,6 @@ bool camParseMac(const std::string& text, uint8_t mac[6]);  // uppercase AA-BB-C
 std::string camMacText(const uint8_t mac[6]);
 std::string camStateFile(int direction, bool delayed);  // e.g. "approaching-delayed.h264"
 
-// Splits an Annex-B file into out[0..2] = SPS, PPS, IDR, pointing into data.
-bool camParseFrame(const uint8_t* data, size_t len, CamNal out[3]);
 // Splits a picture: out[0] the SPS, then each frame's PPS and IDR at out[1 + 2k] and out[2 + 2k]; at most room units. A
 // frame's PPS is the last before its IDR, so one PPS may serve all. The frame count, or 0 for a misplaced or repeated
 // SPS, an IDR without a PPS, a frame that is not a keyframe, or too many frames. Other units are skipped.

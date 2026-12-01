@@ -496,10 +496,8 @@ class FakeBroker:
 
 # ---- the tests, each on its own ----
 #
-# Every test is a function taking the Session, registered with @case. Each starts from a quiet hub (quiet_hub): no alert
-# on, no past event waiting, armed away, no NVR address, and the six test sensors there as Session describes. It sets up
-# whatever else it needs, and puts back what it changed. So any test can run alone, in any order, and one that fails or
-# stops part way leaves the next to start as if it had not run.
+# Each test takes the Session, registered with @case, and starts from a quiet hub (quiet_hub: no alert, nothing waiting,
+# armed away, no NVR address, the six test sensors). It puts back what it changes, so any test runs alone, in any order.
 
 SENSOR_1_NAME = 'Front "gate"'  # a name with quotes, so every place a name goes is tested with them
 

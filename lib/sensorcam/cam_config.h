@@ -26,7 +26,6 @@ bool camSettingValid(const std::string& key, const std::string& value);
 bool camSettingNumber(const std::string& key, const std::string& value, long long& out);
 bool camBackupValueValid(const std::string& key, const std::string& value);  // camSettingValid, for the backup
 bool camBackupValueKept(const std::string& key, const std::string& value);   // false for a valid value restore leaves alone
-bool camBackupKeyKnown(const std::string& key);
 // The table, to go through with a for loop.
 struct CamSettingList {
   const CamSetting* begin() const { return CAM_SETTINGS; }
@@ -241,7 +240,7 @@ struct CamConfig {
   std::string setupName = "esp-alarmhub-setup";  // its setup network's name, for the hub's label
   std::string setupAddress = "192.168.4.1";      // where visitors to the setup network are sent
   uint16_t onvifPort = 8899;                     // ONVIF requests only
-  uint16_t webPort = 80;                         // the file manager, sensor input, status and events
+  uint16_t webPort = 80;                         // the web pages, their API and sensor reports
   uint16_t captivePort = 80;                     // answered only while the setup network is open, because phones probe it; 0 for none
   std::string onvifPassword;                     // when set, ONVIF and RTSP need the user admin and this password
   bool healthAlarm = false;                      // a silent node or low battery also raises an NVR alarm

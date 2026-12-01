@@ -151,7 +151,8 @@ static void each_language_has_every_event_name() {
       if (strcmp(camText(name), name) == 0) missing += std::string(CAM_LANGUAGES[i].code) + ": " + name + "; ";
   }
   camSetTextLanguage("xx");
-  bool english = camTextLanguage() == "en";
+  bool english = true;
+  for (const char* name : camEventNames()) english = english && strcmp(camText(name), name) == 0;
   camSetTextLanguage("en");  // before the checks, so a failure leaves the other tests in English
   TEST_ASSERT_EQUAL_STRING("", missing.c_str());
   TEST_ASSERT_TRUE(english);

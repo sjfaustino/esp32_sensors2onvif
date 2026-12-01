@@ -10,8 +10,7 @@
 #include "cam_soap.h"
 #include "cam_server_internal.h"
 
-// Alerts are sent when alerts are chosen, node problems when problems are. An alert the NVR missed is sent if either is,
-// because it means a recording is missing. A message there is no memory for is counted as dropped, and the alert goes on.
+// Alerts and problems as chosen; an alert the NVR missed if either is, as a recording is missing.
 void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
   const CamWebhook& w = settings_;
   bool wanted = kind == CAM_EVENT_REPORT                                          ? w.alerts
@@ -58,6 +57,18 @@ void CamWebhookSender::notifyHub(CamEventKind kind, const std::string& detail, c
   }
 }
 
+// Each sensor with a problem now, as "Gate: silent", for the daily check and the weekly summary.
+std::vector<std::string> CamWebhookSender::sensorProblems() const {
+  std::vector<std::string> out;
+  for (int id = 1; id <= alarm_.board().count(); id++) {
+    const CamSensorTable::Health& h = table_.healthOf(id);
+    if (!table_.slotOf(id).used) continue;
+    const char* problem = h.silent ? "silent" : h.lowBattery ? "low battery" : h.weak ? "weak signal" : h.refused ? "messages refused" : nullptr;
+    if (problem) out.push_back((table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name) + ": " + camText(problem));
+  }
+  return out;
+}
+
 // Header lines can carry only plain text, so a title with anything else goes as an RFC 2047 word, which ntfy reads.
 static std::string headerText(const std::string& s) {
   bool plain = true;
@@ -69,8 +80,7 @@ static std::string headerText(const std::string& s) {
   return "=?UTF-8?B?" + base64((const uint8_t*)clean.data(), clean.size()) + "?=";
 }
 
-// Each waiting message is 't' for text or 'j' for JSON, its extra header lines, a zero byte, and its body, so sending it
-// needs nothing else, and a change of settings meanwhile changes nothing about it.
+// Queued as 't' (text) or 'j' (JSON), its header lines, a zero byte and the body, so a settings change does not touch it.
 void CamWebhookSender::queue(const std::string& title, int priority, const std::string& message, const std::string& json) {
   const CamWebhook& w = settings_;
   std::string full = cfg_.hostName + ": " + title;
@@ -150,8 +160,7 @@ std::string CamWebhookSender::pageJson() {
   });
 }
 
-// At the minute set under Notifications, local time: what the hub knows of its nodes, its alerts and the NVR, in one
-// message. Needs the clock, so a hub whose clock is not set sends none, which is itself worth noticing.
+// At the set local minute: the nodes, alerts and NVR in one message. Needs the clock; its absence is itself a sign.
 void CamWebhookSender::dailyCheck(uint32_t now) {
   const CamWebhook& w = settings_;
   if (w.url.empty() || w.dailyMinute < 0 || chip_->localMinute() != w.dailyMinute) return;
@@ -172,12 +181,7 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
         heard = table_.slotOf(id).used && table_.slotOf(id).node == n && table_.healthOf(id).heard && now - table_.healthOf(id).heardAt < 86400000u;
       d.heard += heard;
     }
-    for (int id = 1; id <= alarm_.board().count(); id++) {
-      const CamSensorTable::Health& h = table_.healthOf(id);
-      if (!table_.slotOf(id).used) continue;
-      const char* problem = h.silent ? "silent" : h.lowBattery ? "low battery" : h.weak ? "weak signal" : h.refused ? "messages refused" : nullptr;
-      if (problem) d.problems.push_back((table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name) + ": " + camText(problem));
-    }
+    d.problems = sensorProblems();
     d.allCounted = false;
     for (int n = 0; n < alarm_.log().count(); n++) {
       const CamEvent& e = alarm_.log().recent(n);
@@ -224,8 +228,7 @@ static std::string nodeLabel(const CamSensorTable& table, int node) {
   return camMacText(table.nodeAt(node).mac);
 }
 
-// The past week from the history on storage, which goes back further than the events kept in memory: up to 2000
-// events, 32 records on each pass, so the loop that serves the NVR and the radio is never held for long.
+// The past week from the history: up to 2000 events, 32 records a pass so the loop is never held long.
 bool CamWebhookSender::weeklySummary(uint32_t now, bool force) {
   const CamWebhook& w = settings_;
   if (w.url.empty()) return false;
@@ -300,12 +303,7 @@ void CamWebhookSender::weeklyFinish(WeeklyWork& w, uint32_t now) {
       s.batteries.push_back(
           camCount(node.daysLeft, "{0}: about {1} day", "{0}: about {1} days", {nodeLabel(table_, n), std::to_string(node.daysLeft)}));
   }
-  for (int id = 1; id <= alarm_.board().count(); id++) {
-    const CamSensorTable::Health& h = table_.healthOf(id);
-    if (!table_.slotOf(id).used) continue;
-    const char* problem = h.silent ? "silent" : h.lowBattery ? "low battery" : h.weak ? "weak signal" : h.refused ? "messages refused" : nullptr;
-    if (problem) s.nowProblems.push_back((table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name) + ": " + camText(problem));
-  }
+  s.nowProblems = sensorProblems();
   std::string message = camWeeklyMessage(s);
   queue("weekly summary", 2, message, jsonObject([&](CamJson& j) {
           j.str("event", "weekly summary").str("sensor", "hub").str("name", "").str("time", iso(w.t)).str("hub", cfg_.hostName);

@@ -72,15 +72,13 @@ int CamWifiPlan::step(const Pass& p) {
       fits_[trying_] = p.nvrElsewhere ? 0 : 1;
       heardOn_[trying_] = heardOn_[trying_] || p.nvrListening;
     }
-    // On the backup it went to for the NVR, and the NVR's address is there: the backup is where the hub belongs. Only
-    // then, never for an outage, which once made a backup the main network for good.
+    // On the backup it went to for the NVR, and the NVR's address is there: swap. Never for a mere outage.
     bool found = nvrLook_.trying && trying_ == 1 && fits_[1] == 1 && fits_[0] == 0;
     nvrLook_.trying = false;
     if (found) return act | SWAP;
     if (trying_ == 0 || !p.haveMain || !p.haveBackup) {  // on the main network: back for good, so the next outage waits the least again
       back_.home();
-      // The NVR's address is not on this network and it does not listen: the backup may be where it is, unless it is
-      // known not to be.
+      // The NVR is off this network and silent: it may be on the backup, unless known not to be.
       if (trying_ != 0 || !p.haveMain || !p.haveBackup || fits_[0] != 0 || fits_[1] == 0 || p.nvrListening || heardOn_[0]) {
         nvrLook_.home();
         return act;
@@ -98,8 +96,7 @@ int CamWifiPlan::step(const Pass& p) {
   bool guest = p.setupOpen && p.setupStations > 0;
   if (guest && !hadGuest_) act |= STOP_TRYING;
   hadGuest_ = guest;
-  // Turned away for a moment, as by a router that still holds the connection from before a restart: the same network
-  // again shortly, rather than the next one and the setup network.
+  // Turned away briefly (CAM_WIFI_SAME_AFTER_MS): the same network again, not the next.
   if (!guest && p.haveMain && p.turnedAway && sameTries_ < CAM_WIFI_SAME_TRIES && p.now - tryAt_ >= CAM_WIFI_SAME_AFTER_MS) {
     int tries = sameTries_ + 1;
     tryNetwork(trying_);
@@ -135,8 +132,7 @@ std::string CamWifiPlan::describe(uint32_t now) const {
 
 int CamWifiKeeper::step(const CamWifiPlan::Pass& p, const std::function<std::string(int)>& savedName, const std::function<std::string()>& joinedName,
                         const std::function<bool()>& swap) {
-  // Which network the hub is on can only have changed when it joined one, or the saved ones were swapped: only then is
-  // a name read, each a copy on the board.
+  // The network can only have changed on a join or a swap: only then are names read.
   bool fresh = p.connected && !joinedRead_;
   if (fresh) joined_ = joinedName();
   joinedRead_ = p.connected;

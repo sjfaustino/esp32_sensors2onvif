@@ -1,8 +1,6 @@
-// The pages' words in the viewer's language, as lang-pick.js chose it and fetched them: the English stays in the code and
-// the HTML as the key, and tr("Saved.") gives its translation from i18n/<code>.po, or the English itself when there is
-// none. {name} in a phrase is filled from values, so a sentence keeps its own word order in each language; trc() names a
-// context, for a word said differently in two places; trCount() takes the plural form the language's own rule picks.
-// tools/check_translations.py, one of the quick checks, fails while any phrase of the pages has no translation.
+// The pages' words in the viewer's language: the English is the key, tr("Saved.") its translation from i18n/<code>.po.
+// {name} is filled from values, keeping each language's word order; trc() adds a context; trCount() picks the plural.
+// tools/check_translations.py fails while any phrase has no translation.
 const LANG_TEXT = (LANG != "en" && window.LANG_WORDS) || { words: {}, plural: (n) => (n == 1 ? 0 : 1), tag: "en" };
 const TRANSLATION = LANG_TEXT.words;
 document.documentElement.lang = LANG_TEXT.tag || LANG;
@@ -22,8 +20,7 @@ function trc(context, text, values) {
   return i18nFill(i18nSaid(context + "\u0004" + text, text), values);
 }
 
-// A sentence with things of the page inside it, such as a field: "An alert lasts {hold} seconds." with { hold: input }
-// gives the words and the field in the order of the language, to spread into el().
+// A sentence with elements inside: "An alert lasts {hold} seconds." with { hold: input }, in the language's order, for el().
 const trParts = (text, nodes) =>
   tr(text)
     .split(/(\{\w+\})/)
@@ -40,9 +37,7 @@ function trCount(n, one, many) {
   return i18nFill(forms[Math.min(LANG_TEXT.plural(n), forms.length - 1)], { n });
 }
 
-// A message from the hub. Its reply may give the message as a phrase with its values, { say, values }, which is
-// translated as any phrase; else its English, as a whole, or by a pattern with {name} for each part that changes, as the
-// details of a few hub events still come.
+// A message from the hub: { say, values } translated as any phrase; else its English, whole or matched by a pattern.
 function hubSaid(reply) {
   if (reply && reply.say) return tr(reply.say, reply.values);
   return hubText(reply && reply.error);
@@ -71,8 +66,7 @@ const hubText = (() => {
   };
 })();
 
-// The page's own text: each run of words in the HTML, and the words of a field's placeholder, a title, an alt and an
-// aria-label, once their spaces are made single.
+// Translates the page's text, placeholders, titles, alts and aria-labels, with spaces collapsed.
 function translatePage(root) {
   if (LANG == "en") return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

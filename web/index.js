@@ -1,6 +1,5 @@
-// The page's frame: the menu and which page shows, the status line at the top of every page with the setup steps it
-// counts, and the helpers the other scripts share through window.hub. Each page's own script, loaded after this one,
-// adds what it shows through window.viewHooks.
+// The page's frame: the menu, the status line, and helpers shared through window.hub. Page scripts, loaded after, hook
+// in through window.viewHooks.
 (() => {
   const firsts = [...document.querySelectorAll(".first")],
     items = [...document.querySelectorAll(".item")];
@@ -39,9 +38,7 @@
       return false;
     }
   }
-  // A part of a settings page, marked data-save with its Save button's id, has changes not saved once someone edits it:
-  // a bar at the foot of the page then offers to save or discard them, and leaving the page asks first. A successful
-  // send from inside the part (see send) marks it saved.
+  // A data-save part, once edited, shows a save or discard bar and asks before leaving; a successful send marks it saved.
   let dirty = null;
   function showUnsaved() {
     $("unsaved").hidden = !dirty;
@@ -117,8 +114,7 @@
     c.textContent = MODE_WORDS[mode];
     c.hidden = false;
   }
-  // The one timer a page refreshes itself with, stopped as another page shows. Nothing is asked of the hub while the
-  // tab is hidden, which a browser left open on a page would otherwise do all day; shown again, the page refreshes at once.
+  // The page's one refresh timer, stopped on another page and while the tab is hidden; shown again, it refreshes at once.
   let pageTimer = 0,
     pageRefresh = null;
   function repeat(fn, ms) {
@@ -134,8 +130,7 @@
   const headRow = (names) => el("tr", null, ...names.map((h) => el("th", { textContent: h, className: "left" })));
   const sensorLink = (sensor, text) =>
     el("a", { href: "#sensor:" + sensor, textContent: text, onclick: (ev) => ev.stopPropagation() });
-  // What must be right before the hub can be trusted, each with the page that puts it right and, for the steps shown
-  // one at a time, what to do there.
+  // What must be right before the hub can be trusted, each with the page that fixes it and what to do there.
   function readyItems(o) {
     const r = o.ready,
       recorded = r.recordedAgo_s;
@@ -233,9 +228,8 @@
       },
     ];
   }
-  // One line at the top of every page: protecting, something needs attention, or not protecting, and why.
-  // The bar must never go on saying all is well for a hub that has stopped answering, as a page left open on a tablet
-  // would: after a while without an answer, it says so, and since when.
+  // The status line: protecting, needs attention, or not protecting and why. After LOST_MS without an answer it says so,
+  // so a page left open never shows a dead hub as fine.
   const LOST_MS = 15000;
   let heardAt = Date.now();
   function statusLost() {
@@ -271,8 +265,7 @@
     if (o.mode == "disarmed") attention.push(tr("disarmed"));
     if (o.network && o.network.backup)
       attention.push(tr("on its backup Wi-Fi network, {name}", { name: o.network.name }));
-    // The fixed address, where the NVR looks for the hub, is kept for one network only: on another the hub has a
-    // different address. Not while on the backup, which is said already and is the cause.
+    // The fixed address is for one network only; not said on the backup, which is reported already.
     if (
       o.network &&
       !o.network.backup &&
@@ -345,8 +338,7 @@
             ? tr("{n} h ago", { n: Math.floor(s / 3600) })
             : tr("{n} d ago", { n: Math.floor(s / 86400) });
   }
-  // A node's update as the hub says it, with its speed and time left while it goes, or how long it has got no further,
-  // so a stall shows: "updating, 45%, 17.2 KB/s, about 30 s left", or "updating, 77%, stalled for 2 min".
+  // "updating, 45%, 17.2 KB/s, about 30 s left", or "updating, 77%, stalled for 2 min".
   function updateText(n) {
     if (!n.update) return "";
     const span = (s) => (s < 60 ? tr("{n} s", { n: s }) : tr("{n} min", { n: Math.round(s / 60) }));
@@ -475,9 +467,7 @@
     const steps = $("wizard").hidden ? $("ovReadyBox") : $("wizard");
     steps.scrollIntoView({ behavior: "smooth", block: "center" });
   };
-  // The shield as the tab's icon, and a manifest, so "Add to home screen" gives the hub's name and the shield. It is all
-  // made here, as the hub serves no other files: the icon from this SVG, the phone's PNG sizes drawn from it on a canvas.
-  // Its colours are the icon's own, the same in light and dark.
+  // The tab icon and a manifest for "Add to home screen", made here from this SVG, as the hub serves no other files.
   const ICON =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#b3261e"/>' +
     '<path d="M32 12l16 6v12c0 10-7 16-16 18-9-2-16-8-16-18V18z" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/></svg>';
@@ -509,9 +499,8 @@
     };
     img.src = svg;
   }
-  // A browser keeps the login it was given for as long as it is open. Asking the hub's logout route with a made-up login,
-  // which the hub always refuses without counting it as a wrong password, makes the browser keep that one instead, so
-  // the next page asks for the hub's login again.
+  // Logs out by sending a made-up login to the logout route, which the hub always refuses uncounted, so the browser
+  // replaces the hub's login with it.
   $("logout").onclick = async () => {
     if (
       !(await ask(tr("This browser will ask for the hub password again."), {

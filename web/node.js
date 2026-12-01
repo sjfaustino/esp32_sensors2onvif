@@ -1,7 +1,6 @@
-// One node's own page, opened as #node:AA-BB-CC-DD-EE-01 from its address: its board and firmware, the hardware it
-// runs, its battery over time, its signal, restarts and update, each of its sensors with its week, and its latest events.
+// One node's page, #node:AA-BB-CC-DD-EE-01: board, firmware, hardware, battery, signal, restarts, update, sensors and events.
 (() => {
-  const { fill, heardAgo, signal, batteryLeft, sensorLink, chip, explain, checkStep, updateText } = window.hub;
+  const { fill, heardAgo, signal, batteryLeft, sensorLink, chip, checkStep, updateText } = window.hub;
   const SENSORS = {
     1: tr("generic, active high"),
     2: tr("generic, active low"),
@@ -29,10 +28,8 @@
     lastEvents = [],
     checked = null, // when its first hour's checks all passed, from checked.txt in its folder; "" for not yet
     again = ""; // when they were started over, by the hub's clock: only events after it count
-  // Its first hour: heard at a good signal, a test alert the NVR got, and a walk past each of its sensors. Each is ticked
-  // as the hub sees it, from its reports and the latest events; once all three are, checked.txt keeps that they were.
-  // Checked again, it keeps when instead, as again=TIME COUNT: the newest event's time then, and how many had that time,
-  // as the hub's times are in whole seconds. Only events after those count.
+  // Its first hour: a good signal, a test alert the NVR got, and a walk past each sensor; checked.txt keeps it once all
+  // pass. Checked again, it keeps again=TIME COUNT (the newest event's second and how many shared it): only later ones count.
   function sinceAgain(all) {
     if (!again) return all;
     const [time, count] = again.split(" ");
@@ -346,20 +343,7 @@
           }),
         );
       const mine = events ? events.filter((e) => e.sensor.startsWith(mac + "/")).slice(0, 15) : null;
-      if (mine)
-        $("ndEvents").replaceChildren(
-          ...(mine.length
-            ? mine.map((e) =>
-                el(
-                  "li",
-                  null,
-                  el("b", { textContent: hubText(e.event).charAt(0).toUpperCase() + hubText(e.event).slice(1) }),
-                  " " + (e.name || e.sensor) + ", " + (e.received ? hub.ago(e.received) : "") + ". ",
-                  explain(e),
-                ),
-              )
-            : [el("li", { textContent: tr("None among the latest 64 events.") })]),
-        );
+      if (mine) $("ndEvents").replaceChildren(...window.sensorCharts.eventItems(mine, true));
       if (full && drawn != mac) {
         drawn = mac;
         window.sensorCharts.drawBattery(mac, $("ndBattery"));
@@ -369,8 +353,7 @@
       }
     } catch (e) {}
   }
-  // Placed, the signal of its reports in large type, refreshed every second, as someone moves it about; and whether it
-  // was asked to blink, and when it did.
+  // While placing, its signal in large type each second; and whether it was asked to blink, and when it did.
   function showPlaceAndFind(mac, n) {
     const placing = n.placingS != null;
     $("ndPlace").textContent = placing ? tr("Stop placing it") : tr("Place it");

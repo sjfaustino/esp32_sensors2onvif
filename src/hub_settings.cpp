@@ -3,6 +3,7 @@
 #include <bootloader_random.h>
 #include <vector>
 #include "cam_backup.h"
+#include "cam_number.h"
 #include "config.h"
 
 HubSettings settings;
@@ -342,12 +343,8 @@ struct BackupLine {
 // False for a damaged file, and for one with no settings in it.
 static bool parseBackup(const std::string& text, std::vector<BackupLine>& lines) {
   if (text.compare(0, BACKUP_HEADER_LEN, BACKUP_HEADER) != 0) return false;
-  for (size_t at = BACKUP_HEADER_LEN; at < text.size();) {
-    size_t end = text.find('\n', at);
-    if (end == std::string::npos) end = text.size();
-    std::string line = text.substr(at, end - at);
-    at = end + 1;
-    if (!line.empty() && line.back() == '\r') line.pop_back();
+  std::string line;
+  for (size_t at = BACKUP_HEADER_LEN; camNextLine(text, at, line);) {
     if (line.empty()) continue;
     size_t eq = line.find('=');
     if (eq == std::string::npos) return false;

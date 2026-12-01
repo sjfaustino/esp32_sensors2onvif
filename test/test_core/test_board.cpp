@@ -40,9 +40,8 @@ static void the_hub_tries_the_main_network_then_the_backup_then_opens_the_setup_
   TEST_ASSERT_TRUE(w.p.setupOpen);
 }
 
-// The main network is where the hub was set up to be, as with the NVR: a moment's outage that put the hub on the backup
-// must not keep it there. It looks for the main network now and then, without leaving the backup, and goes back once
-// it is seen; a main network that is seen but will not take the hub doubles the wait, up to half an hour.
+// A moment's outage must not keep the hub on the backup: it looks for the main network and goes back once seen; a seen
+// network that will not take it doubles the wait, up to half an hour.
 static void the_hub_goes_back_to_its_main_network_once_it_is_seen() {
   Wifi w;
   TEST_ASSERT_EQUAL(CamWifiPlan::TRY_BACKUP, w.at(1001 + CAM_WIFI_TRY_MS));
@@ -216,8 +215,7 @@ static void what_is_kept_through_a_restart_reads_back_only_when_this_layout_wrot
   memset(&k, 0xA5, sizeof(k));  // a power cut: nothing to tell
   camReadKept(k, true, &lost);
   TEST_ASSERT_EQUAL_UINT32(0, lost);
-  // The layout before this one, written by the firmware before an update: its start read as this one's, so the update
-  // keeps why the hub restarted and the proof it owes, as it did not when the layout changed on 2026-12-01.
+  // KPT1 from the firmware before an update is read as KPT2's start, keeping the cause and the proof owed.
   memset(&k, 0, sizeof(k));
   k.mark = CAM_KEPT_MARK_V1;
   k.cause = RESTART_FIRMWARE;
@@ -294,9 +292,8 @@ struct NvrAway : Wifi {
 };
 }  // namespace
 
-// The NVR's address on the backup, not the main network, as when the networks were saved the wrong way round: the hub
-// looks for the backup once the NVR has not listened for a while, moves there, and makes it the main network, saved, so
-// it is where the hub goes first after every start and outage.
+// The NVR's address on the backup, not the main network: the hub looks for the backup once the NVR is quiet a while,
+// moves there, and saves it as the main network.
 static void the_hub_makes_the_network_the_nvr_is_on_its_main_one() {
   NvrAway w;
   TEST_ASSERT_EQUAL(0, w.at(w.t + CAM_WIFI_NVR_AWAY_MS - 1));

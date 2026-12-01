@@ -1,8 +1,6 @@
-// The messages waiting for the webhook, sent one at a time, oldest first, and how the last one went. The sending itself
-// is CamWebhookSender's, through a CamPost, as the ONVIF event pushes are. The oldest stays until its server takes it,
-// or until it has had its tries: an alert or a problem (priority CAM_HOOK_URGENT and up) CAM_HOOK_URGENT_TRIES, each
-// wait three times the last, up to CAM_HOOK_RETRY_MOST_MS, so it outlasts a router or a server restarting; a note
-// CAM_HOOK_TRIES, CAM_HOOK_RETRY_MS apart.
+// The webhook's queue, oldest first, and how the last send went (CamWebhookSender sends). The oldest stays until taken
+// or out of tries: urgent ones CAM_HOOK_URGENT_TRIES, each wait tripled up to CAM_HOOK_RETRY_MOST_MS, to outlast a
+// restart; notes CAM_HOOK_TRIES, CAM_HOOK_RETRY_MS apart.
 #pragma once
 #include <stdint.h>
 #include <time.h>
@@ -20,9 +18,8 @@ class CamHookQueue {
     for (int i = 1; i < tries && ms < CAM_HOOK_RETRY_MOST_MS; i++) ms *= 3;
     return ms < CAM_HOOK_RETRY_MOST_MS ? ms : CAM_HOOK_RETRY_MOST_MS;
   }
-  // A full queue drops a message, so a burst cannot use up memory: the oldest of the lowest priority, if the new one
-  // outranks it, else the new one. So an alert from while the server was away is never lost to a note such as "armed".
-  // The oldest of all is never the one dropped, as it may be on its way.
+  // When full, drops the oldest of the lowest priority if the new one outranks it, else the new one; never the oldest
+  // of all, which may be on its way.
   void add(std::string message, int priority = 0) {
     if (count_ == SIZE) {
       dropped_++;
@@ -64,8 +61,7 @@ class CamHookQueue {
     retrying_ = true;
     retryAt_ = now + retryMs(tries_, urgent);
   }
-  // The oldest was refused for what it is, as by an HTTP 400: sent again it would be refused again, and hold back
-  // every message behind it, so it is dropped now.
+  // The oldest was refused for what it is (as HTTP 400): dropped, as a retry would block the rest.
   void refused() {
     if (!count_) return;
     takeOldest();

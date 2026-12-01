@@ -1,6 +1,5 @@
-// A QR code for the hub's label, made here, so the label works with no internet: the hub's pages load nothing from it but
-// the Pictures page's encoder, checked against its published hashes (web/pictures.js). Byte mode, error correction
-// M (15%), versions 1 to 6, up to 106 bytes, as ISO/IEC 18004 has it. tools/e2e_pages.py checks every mask against segno.
+// A QR code for the hub's label, made offline: byte mode, level M, versions 1 to 6 (up to 106 bytes), ISO/IEC 18004.
+// tools/e2e_pages.py checks every mask against segno.
 const qrCode = (() => {
   // For error correction M: each version's data codewords per block, blocks, and error correction codewords per block.
   const BLOCKS = [null, [16, 1, 10], [28, 1, 16], [44, 1, 26], [32, 2, 18], [43, 2, 24], [27, 4, 16]];

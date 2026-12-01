@@ -1,5 +1,4 @@
-// The Overview: arming and disarming, what happened since the hub was armed, the hub at a glance, and Getting
-// started.
+// The Overview: arming, what happened since, the hub at a glance, and Getting started.
 (() => {
   const { fill, chip, readyItems, sensorLink, showStatus, statusLost, showMode, MODE_WORDS, repeat } = window.hub;
   // The panel's icon for each mode: a closed lock, a house, an open lock. Fixed markup, never from the hub.
@@ -8,8 +7,7 @@
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     disarmed: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
   };
-  // Armed away, armed home, or disarmed. Home Assistant can change it too, so the page asks again while it shows it.
-  // A disarm can last a while and then end by itself, so forgetting to arm again cannot leave the house unwatched.
+  // The arm mode, refreshed as Home Assistant can change it. A disarm may end by itself, so forgetting to arm is safe.
   const DISARM_TIMES = [
     [30, tr("30 minutes")],
     [60, tr("1 hour")],
@@ -142,8 +140,7 @@
         : tr("no alerts."))
     );
   }
-  // What someone checking the hub wants at a glance. Each line says what is wrong, if anything. The summary every few
-  // seconds; the arm panel's details and the alerts since arming only when the summary shows a change, or every 30 s.
+  // The summary every few seconds; arm details and alerts since arming on a change, or every 30 s.
   let changeKey = "",
     fullAt = 0;
   // For production: what only a person can check, kept on the hub as they say. Built once, then only its ticks change.
@@ -328,8 +325,7 @@
       );
     } catch (e) {}
   }
-  // Until every step is done, the first one left, shown at the top of the Overview with what to do. Hidden for now, the
-  // list stays at the foot of the page.
+  // The first setup step left, at the top; hidden for now, the list stays at the foot.
   function laterKey() {
     try {
       return localStorage.getItem("wizardLater") == "1";
@@ -347,7 +343,7 @@
     if (!next) return;
     const done = items.length - left.length;
     $("wizTitle").textContent = done
-      ? tr("Getting started: step {n} of {total}", { n: done + 1, total: items.length })
+      ? tr("Getting started: {done} of {total} done", { done, total: items.length })
       : tr("Getting started");
     $("wizDone").style.width = Math.round((100 * done) / items.length) + "%";
     $("wizStep").textContent = next.text;
@@ -371,8 +367,7 @@
     loadOverview();
     scrollTo(0, 0);
   };
-  // Changes the mode and says so at the foot of the page, with a way back to the mode before. A refusal is said there
-  // too, with the hub's reason, and the page goes on showing the hub as it is.
+  // Changes the mode with an undo notice; a refusal shows the hub's reason.
   async function setMode(mode, minutes, done) {
     const before = armMode;
     try {
@@ -388,8 +383,7 @@
     }
     loadArm();
   }
-  // Alerts waiting for the NVR, with a button to clear them, as test alerts it was away for would otherwise be recorded
-  // later as past events. The hub logs the clearing.
+  // Alerts waiting for the NVR, with a button to clear them (such as test alerts it missed); the hub logs the clearing.
   function waitingCell(n) {
     const clear = el("button", {
       className: "del",

@@ -11,9 +11,7 @@
 #define WEB_PASSWORD ""
 #endif
 
-// The public half of the key that signs firmware updates; the hub keeps no update sent over the network without its
-// signature (lib/s2o_proto/s2o_fw_sig.h, tools/sign_firmware.py). A build signed with another key can name that
-// key's public half in secrets.h; a hub then takes updates signed only with that key, until it is flashed over its cable.
+// The public key network updates must be signed with (s2o_fw_sig.h, tools/sign_firmware.py). secrets.h may name another.
 #ifndef FIRMWARE_PUBLIC_KEY
 #define FIRMWARE_PUBLIC_KEY "6916f0b42782640b9938de592599bb604a38815633937c87529c425846687e68"
 #endif
@@ -30,20 +28,18 @@
 #endif
 
 #define ONVIF_PORT 8899  // ONVIF only. Its usual default is 80, which the web interface uses here.
-#define WEB_PORT 80      // the file manager, sensor input, status and events
+#define WEB_PORT 80      // the web pages, their API and sensor reports
 #define RTSP_PORT 8554
 
-// The file manager is at http://<MDNS_NAME>.local on the same network.
+// The web pages are at http://<MDNS_NAME>.local on the same network.
 #define MDNS_NAME "esp-alarmhub"
 
 // The hub's own network, opened when it has no Wi-Fi settings or cannot join its network.
 #define SETUP_AP_NAME "esp-alarmhub-setup"
 #ifndef SETUP_AP_PASSWORD
-#define SETUP_AP_PASSWORD ""  // at least 8 characters; empty keeps the setup network off
+#define SETUP_AP_PASSWORD ""  // at least 8 characters; otherwise the hub password (camSetupKey)
 #endif
-// A blank hub's setup network has no password, so it opens only for 15 minutes after this button is pressed, as anyone
-// in range could otherwise set the hub up as their own. GPIO 0 is the BOOT button on ESP32 and ESP32-S3 boards; -1 for
-// a board without one, which then opens it as soon as it cannot join a network.
+// A blank hub's open setup network appears only for 15 minutes after this button (GPIO 0 is BOOT); -1 for none.
 #ifndef SETUP_BUTTON_PIN
 #define SETUP_BUTTON_PIN 0
 #endif

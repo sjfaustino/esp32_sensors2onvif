@@ -1,5 +1,4 @@
-// Messages to a web address of the user's choosing, such as Home Assistant, Node-RED or ntfy: alerts, node problems,
-// the hub's own events, and a daily check. Queued, and sent one at a time in SensorCamServer's loop.
+// Messages to a web address (Home Assistant, Node-RED, ntfy...): alerts, node problems, hub events and a daily check.
 #pragma once
 #include "cam_text.h"
 #include <stdint.h>
@@ -21,17 +20,14 @@ class CamWebhookSender {
       : cfg_(cfg), alarm_(alarm), table_(table), chip_(&chip), events_(events), failures_(failures), settings_(cfg.webhook) {
     camSetTextLanguage(settings_.language);
   }
-  // A sensor's event, and the hub's own; each queued if the settings say it is wanted. Running out of memory drops the
-  // message, counted, and the alert goes on.
+  // Queued if the settings want it. Out of memory drops the message, counted; the alert goes on.
   void notify(int id, CamEventKind kind, bool delayed);
   void notifyHub(CamEventKind kind, const std::string& detail, const std::string& message);
-  // A message in the settings' format. title is what it is about, such as "alert" or "daily check", and priority runs
-  // from 1, for news, to 5, for an alert: ntfy and Gotify show them on the phone.
+  // In the settings' format. title such as "alert"; priority 1 (news) to 5 (alert), for ntfy and Gotify.
   void queue(const std::string& title, int priority, const std::string& message, const std::string& json);
   void dailyCheck(uint32_t now);  // queued at the minute the settings give
-  // At the day and minute the settings give, or now when forced: begins the past week's summary, which weeklyStep
-  // reads from the history a little on each pass and then sends. False when the clock is not set, or there was no
-  // memory for it.
+  // Begins the week's summary when due or forced; weeklyStep reads the history a little each pass. False without a clock
+  // or memory.
   bool weeklySummary(uint32_t now, bool force);
   void weeklyStep(uint32_t now);
   void tick(uint32_t now, bool mayConnect);  // starts the next message; mayConnect: a socket is free
@@ -50,6 +46,7 @@ class CamWebhookSender {
   }
 
  private:
+  std::vector<std::string> sensorProblems() const;
   void start(uint32_t now);
 
   const CamConfig& cfg_;

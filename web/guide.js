@@ -1,5 +1,4 @@
-// "Add a node" on the Nodes and pairing page: a node's setting up, a step at a time, each ticked as the hub sees it done,
-// from what the hub already knows: pairing, the hardware the node runs, its sensors' names, the floor plan and its alerts.
+// "Add a node": setting one up step by step, each ticked as the hub sees it done.
 (() => {
   const { repeat } = window.hub;
   let chosen = "", // the node being set up: its MAC folder, or "" for a new one

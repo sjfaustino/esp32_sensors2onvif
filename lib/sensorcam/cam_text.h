@@ -27,7 +27,6 @@ extern const size_t CAM_LANGUAGE_COUNT;
 
 bool camTextLanguageKnown(const std::string& code);  // "en", or a language the build put in
 void camSetTextLanguage(const std::string& code);    // one not known is English
-std::string camTextLanguage();
 
 // The phrase in the language chosen, or the English itself when there is none.
 const char* camText(const char* en);

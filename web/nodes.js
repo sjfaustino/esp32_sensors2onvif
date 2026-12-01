@@ -10,218 +10,227 @@
         [tr("WiFi channel"), j.channel],
         [tr("ESP-NOW key"), j.key],
       ]);
-      const STATES = {
-        active: tr("Active"),
-        idle: tr("Idle"),
-        silent: tr("Silent"),
-        never: tr("Not heard yet"),
+      showNodes(j);
+      showNodeFirmware(j);
+      showUnknown(j);
+      loadPairing();
+    } catch (e) {}
+  }
+  // The nodes and their sensors, or how to add the first.
+  function showNodes(j) {
+    const STATES = {
+      active: tr("Active"),
+      idle: tr("Idle"),
+      silent: tr("Silent"),
+      never: tr("Not heard yet"),
+    };
+    $("espNodes").replaceChildren(
+      ...(j.nodes.length
+        ? [
+            headRow([
+              tr("Name"),
+              tr("Node"),
+              tr("Sensor"),
+              tr("State"),
+              tr("Last heard"),
+              tr("Battery"),
+              tr("Signal"),
+              tr("Report no."),
+              tr("Refused"),
+              tr("Key"),
+              tr("Sensor type"),
+              tr("Firmware"),
+              tr("Restarts"),
+              tr("Last alert took"),
+            ]),
+          ]
+        : []),
+      ...j.nodes.map((n) =>
+        el(
+          "tr",
+          null,
+          ...[
+            sensorLink(n.node + "/" + n.input, n.name || tr("(no name)")),
+            el("a", { href: "#node:" + n.node, textContent: n.node }),
+            n.input,
+            STATES[n.state] +
+              (n.state == "silent"
+                ? " " + tr("(no report for {n} minutes)", { n: Math.round(n.silentAfter / 60) })
+                : ""),
+            heardAgo(n.ago),
+            (n.battery == null ? "-" : n.battery + "%" + (n.low ? tr(" (low)") : "")) +
+              (n.saving ? tr(", saving it") : "") +
+              (n.daysLeft == null ? "" : ", " + batteryLeft(n.daysLeft)),
+            signal(n.rssi) + (n.weak ? tr(", weak on average") : ""),
+            n.counter == null ? "-" : n.counter,
+            n.refused ? n.refused + " (" + hubText(n.refusal) + ")" : "-",
+            (n.paired ? tr("its own") : tr("shared")) + (n.sealed ? tr(", sealed") : ""),
+            n.sensor || "-",
+            (n.version || "-") + (n.chip ? " (" + n.chip + ")" : "") + (n.update ? ", " + updateText(n) : ""),
+            n.restarts == null
+              ? "-"
+              : tr("{n}, last: {why}", { n: n.restarts, why: hubText(n.restart) }) +
+                (n.restartFault ? tr(" (a fault)") : ""),
+            n.responseMs == null ? "-" : n.responseMs + " ms",
+          ].map((v) => el("td", null, v)),
+        ),
+      ),
+    );
+    if (j.nodes.length) $("espEmpty").replaceChildren();
+    else if (!$("espEmpty").childElementCount)
+      // refreshed every 3 s; the buttons stay put
+      window.hub.empty(
+        $("espEmpty"),
+        tr("No sensor nodes yet"),
+        tr("Allow pairing and start a node in pairing mode, or add a device that calls a web address."),
+        el("button", {
+          className: "primary",
+          textContent: tr("Allow pairing"),
+          onclick: () => $("pairOpen").click(),
+        }),
+        el("button", { textContent: tr("Add a sensor"), onclick: () => $("addSensor").click() }),
+      );
+  }
+  // The node firmware files on the hub, and how far each has got.
+  function showNodeFirmware(j) {
+    // Each file: how many nodes of its chip run it, and whether it is tried on one node first. Redrawn only when that
+    // changes, so a choice being made is not cut short by the refresh.
+    const nodesOf = (f) => {
+      const seen = new Map();
+      for (const n of j.nodes) if (n.chip == f.name && !seen.has(n.node)) seen.set(n.node, n);
+      return [...seen.values()];
+    };
+    const nameOf = (mac) =>
+      j.nodes
+        .filter((n) => n.node == mac)
+        .map((n) => n.name)
+        .filter(Boolean)
+        .join(", ") || mac;
+    const rollout = (f, nodes) => {
+      const on = nodes.filter((n) => n.version == f.version).length;
+      const counted = tr("{on} of {all} nodes run it.", { on, all: nodes.length });
+      if (!f.pilot) return counted + " " + tr("Offered to every node of this chip.");
+      const pilot = nodes.find((n) => n.node == f.pilot) || {},
+        name = nameOf(f.pilot);
+      // Why the hub holds it from the others, by the word it says, whatever the pilot's day says.
+      const held = {
+        undone: () => tr("{name} had it undone, so it is not offered to the others.", { name }),
+        gone: () =>
+          tr("{name} is no longer on the hub, so it is not offered to the others. Choose another node to try it on.", {
+            name,
+          }),
+        "not-running": () => tr("{name} no longer runs it, so it is not offered to the others.", { name }),
+        silent: () => tr("{name} has gone silent since it took it, so it is not offered to the others.", { name }),
+        // Shown once its day is over: until then, how long is left says more.
+        "not-heard": () =>
+          f.pilotLeft
+            ? ""
+            : tr("{name} has not been heard since the hub started, so the others wait until it is.", { name }),
       };
-      $("espNodes").replaceChildren(
-        ...(j.nodes.length
-          ? [
-              headRow([
-                tr("Name"),
-                tr("Node"),
-                tr("Sensor"),
-                tr("State"),
-                tr("Last heard"),
-                tr("Battery"),
-                tr("Signal"),
-                tr("Report no."),
-                tr("Refused"),
-                tr("Key"),
-                tr("Sensor type"),
-                tr("Firmware"),
-                tr("Restarts"),
-                tr("Last alert took"),
-              ]),
-            ]
-          : []),
-        ...j.nodes.map((n) =>
-          el(
+      const reason = (held[pilot.update == "update undone" ? "undone" : f.pilotHeld] || (() => ""))(); // not words: as the hub says it
+      return (
+        counted +
+        " " +
+        (reason ||
+          (!f.pilotRuns
+            ? tr("Tried on {name} first; the others get it a day after it runs it.", { name })
+            : f.pilotLeft
+              ? tr("{name} runs it; the others get it in {n} h.", { name, n: Math.ceil(f.pilotLeft / 3600) })
+              : tr("{name} ran it for a day, so the others get it too.", { name })))
+      );
+    };
+    const key = JSON.stringify([j.nodeFirmware, j.nodes.map((n) => [n.node, n.chip, n.version, n.update, n.name])]);
+    if ($("nfList").dataset.key != key) {
+      $("nfList").dataset.key = key;
+      $("nfList").replaceChildren(
+        ...(j.nodeFirmware.length
+          ? [headRow([tr("Chip"), tr("Version"), tr("Size"), tr("Nodes"), tr("Try it first on"), ""])]
+          : [el("tr", null, el("td", { textContent: tr("None on the hub.") }))]),
+        ...j.nodeFirmware.map((f) => {
+          const nodes = nodesOf(f);
+          const pilot = el(
+            "select",
+            {
+              ariaLabel: tr("The node to try it on first"),
+              onchange: async () => {
+                try {
+                  await call("POST", "/api/node-firmware/pilot", "chip=" + f.chip + "&mac=" + pilot.value);
+                  notice(
+                    pilot.value
+                      ? tr("It is tried on {name} first", { name: nameOf(pilot.value) })
+                      : tr("Offered to every node"),
+                  );
+                  loadEsp();
+                } catch (e) {
+                  $("nfMsg").textContent = e.message;
+                }
+              },
+            },
+            el("option", { value: "", textContent: tr("No node: every node at once") }),
+            ...nodes.map((n) =>
+              el("option", { value: n.node, textContent: nameOf(n.node), selected: n.node == f.pilot }),
+            ),
+          );
+          return el(
             "tr",
             null,
-            ...[
-              sensorLink(n.node + "/" + n.input, n.name || tr("(no name)")),
-              el("a", { href: "#node:" + n.node, textContent: n.node }),
-              n.input,
-              STATES[n.state] +
-                (n.state == "silent"
-                  ? " " + tr("(no report for {n} minutes)", { n: Math.round(n.silentAfter / 60) })
-                  : ""),
-              heardAgo(n.ago),
-              (n.battery == null ? "-" : n.battery + "%" + (n.low ? tr(" (low)") : "")) +
-                (n.saving ? tr(", saving it") : "") +
-                (n.daysLeft == null ? "" : ", " + batteryLeft(n.daysLeft)),
-              signal(n.rssi) + (n.weak ? tr(", weak on average") : ""),
-              n.counter == null ? "-" : n.counter,
-              n.refused ? n.refused + " (" + hubText(n.refusal) + ")" : "-",
-              (n.paired ? tr("its own") : tr("shared")) + (n.sealed ? tr(", sealed") : ""),
-              n.sensor || "-",
-              (n.version || "-") + (n.chip ? " (" + n.chip + ")" : "") + (n.update ? ", " + updateText(n) : ""),
-              n.restarts == null
-                ? "-"
-                : tr("{n}, last: {why}", { n: n.restarts, why: hubText(n.restart) }) +
-                  (n.restartFault ? tr(" (a fault)") : ""),
-              n.responseMs == null ? "-" : n.responseMs + " ms",
-            ].map((v) => el("td", null, v)),
-          ),
-        ),
-      );
-      if (j.nodes.length) $("espEmpty").replaceChildren();
-      else if (!$("espEmpty").childElementCount)
-        // refreshed every 3 s; the buttons stay put
-        window.hub.empty(
-          $("espEmpty"),
-          tr("No sensor nodes yet"),
-          tr("Allow pairing and start a node in pairing mode, or add a device that calls a web address."),
-          el("button", {
-            className: "primary",
-            textContent: tr("Allow pairing"),
-            onclick: () => $("pairOpen").click(),
-          }),
-          el("button", { textContent: tr("Add a sensor"), onclick: () => $("addSensor").click() }),
-        );
-      // Each file: how many nodes of its chip run it, and whether it is tried on one node first. Redrawn only when that
-      // changes, so a choice being made is not cut short by the refresh.
-      const nodesOf = (f) => {
-        const seen = new Map();
-        for (const n of j.nodes) if (n.chip == f.name && !seen.has(n.node)) seen.set(n.node, n);
-        return [...seen.values()];
-      };
-      const nameOf = (mac) =>
-        j.nodes
-          .filter((n) => n.node == mac)
-          .map((n) => n.name)
-          .filter(Boolean)
-          .join(", ") || mac;
-      const rollout = (f, nodes) => {
-        const on = nodes.filter((n) => n.version == f.version).length;
-        const counted = tr("{on} of {all} nodes run it.", { on, all: nodes.length });
-        if (!f.pilot) return counted + " " + tr("Offered to every node of this chip.");
-        const pilot = nodes.find((n) => n.node == f.pilot) || {},
-          name = nameOf(f.pilot);
-        // Why the hub holds it from the others, by the word it says, whatever the pilot's day says.
-        const held = {
-          undone: () => tr("{name} had it undone, so it is not offered to the others.", { name }),
-          gone: () =>
-            tr(
-              "{name} is no longer on the hub, so it is not offered to the others. Choose another node to try it on.",
-              {
-                name,
-              },
+            ...[f.name, f.version, Math.round(f.size / 1024) + " KB", rollout(f, nodes)].map((v) =>
+              el("td", { textContent: v }),
             ),
-          "not-running": () => tr("{name} no longer runs it, so it is not offered to the others.", { name }),
-          silent: () => tr("{name} has gone silent since it took it, so it is not offered to the others.", { name }),
-          // Shown once its day is over: until then, how long is left says more.
-          "not-heard": () =>
-            f.pilotLeft
-              ? ""
-              : tr("{name} has not been heard since the hub started, so the others wait until it is.", { name }),
-        };
-        const reason = (held[pilot.update == "update undone" ? "undone" : f.pilotHeld] || (() => ""))(); // not words: as the hub says it
-        return (
-          counted +
-          " " +
-          (reason ||
-            (!f.pilotRuns
-              ? tr("Tried on {name} first; the others get it a day after it runs it.", { name })
-              : f.pilotLeft
-                ? tr("{name} runs it; the others get it in {n} h.", { name, n: Math.ceil(f.pilotLeft / 3600) })
-                : tr("{name} ran it for a day, so the others get it too.", { name })))
-        );
-      };
-      const key = JSON.stringify([j.nodeFirmware, j.nodes.map((n) => [n.node, n.chip, n.version, n.update, n.name])]);
-      if ($("nfList").dataset.key != key) {
-        $("nfList").dataset.key = key;
-        $("nfList").replaceChildren(
-          ...(j.nodeFirmware.length
-            ? [headRow([tr("Chip"), tr("Version"), tr("Size"), tr("Nodes"), tr("Try it first on"), ""])]
-            : [el("tr", null, el("td", { textContent: tr("None on the hub.") }))]),
-          ...j.nodeFirmware.map((f) => {
-            const nodes = nodesOf(f);
-            const pilot = el(
-              "select",
-              {
-                ariaLabel: tr("The node to try it on first"),
-                onchange: async () => {
+            el("td", null, pilot),
+            el(
+              "td",
+              null,
+              el("button", {
+                textContent: tr("Delete"),
+                onclick: async () => {
                   try {
-                    await call("POST", "/api/node-firmware/pilot", "chip=" + f.chip + "&mac=" + pilot.value);
-                    notice(
-                      pilot.value
-                        ? tr("It is tried on {name} first", { name: nameOf(pilot.value) })
-                        : tr("Offered to every node"),
-                    );
+                    await call("POST", "/api/node-firmware/delete", "chip=" + f.chip);
                     loadEsp();
                   } catch (e) {
                     $("nfMsg").textContent = e.message;
                   }
                 },
-              },
-              el("option", { value: "", textContent: tr("No node: every node at once") }),
-              ...nodes.map((n) =>
-                el("option", { value: n.node, textContent: nameOf(n.node), selected: n.node == f.pilot }),
-              ),
-            );
-            return el(
-              "tr",
-              null,
-              ...[f.name, f.version, Math.round(f.size / 1024) + " KB", rollout(f, nodes)].map((v) =>
-                el("td", { textContent: v }),
-              ),
-              el("td", null, pilot),
-              el(
-                "td",
-                null,
-                el("button", {
-                  textContent: tr("Delete"),
-                  onclick: async () => {
-                    try {
-                      await call("POST", "/api/node-firmware/delete", "chip=" + f.chip);
-                      loadEsp();
-                    } catch (e) {
-                      $("nfMsg").textContent = e.message;
-                    }
-                  },
-                }),
-              ),
-            );
-          }),
-        );
-      }
-      $("espUnknown").replaceChildren(
-        ...(j.unknown.length
-          ? [headRow([tr("Node"), tr("Sensor"), tr("Last heard"), tr("Signal"), tr("Messages"), ""])]
-          : []),
-        ...j.unknown.map((n) =>
-          el(
-            "tr",
-            null,
-            ...[n.mac, n.input, heardAgo(n.ago), signal(n.rssi), n.messages].map((v) => el("td", { textContent: v })),
-            el(
-              "td",
-              null,
-              el("button", {
-                textContent: tr("Add node"),
-                onclick: async () => {
-                  try {
-                    await call("POST", "/api/mkdir?path=" + n.mac + "/" + n.input);
-                    loadEsp();
-                    load();
-                  } catch (e) {
-                    $("espNone").textContent = e.message;
-                  }
-                },
               }),
             ),
+          );
+        }),
+      );
+    }
+  }
+  // Senders heard that the hub does not know, each with a button to add it.
+  function showUnknown(j) {
+    $("espUnknown").replaceChildren(
+      ...(j.unknown.length
+        ? [headRow([tr("Node"), tr("Sensor"), tr("Last heard"), tr("Signal"), tr("Messages"), ""])]
+        : []),
+      ...j.unknown.map((n) =>
+        el(
+          "tr",
+          null,
+          ...[n.mac, n.input, heardAgo(n.ago), signal(n.rssi), n.messages].map((v) => el("td", { textContent: v })),
+          el(
+            "td",
+            null,
+            el("button", {
+              textContent: tr("Add node"),
+              onclick: async () => {
+                try {
+                  await call("POST", "/api/mkdir?path=" + n.mac + "/" + n.input);
+                  loadEsp();
+                  load();
+                } catch (e) {
+                  $("espNone").textContent = e.message;
+                }
+              },
+            }),
           ),
         ),
-      );
-      loadPairing();
-      $("espNone").textContent = j.unknown.length
-        ? tr("These are ignored until added under Sensors > Sensors.")
-        : tr("None since the hub last started.");
-    } catch (e) {}
+      ),
+    );
+    $("espNone").textContent = j.unknown.length
+      ? tr("These are ignored until added under Sensors > Sensors.")
+      : tr("None since the hub last started.");
   }
   // Nodes waiting for approval, each with its key's fingerprint to compare with the node's label.
   async function loadPairing() {

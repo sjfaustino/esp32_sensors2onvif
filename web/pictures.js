@@ -2,8 +2,7 @@
 // The hub has no encoder, so this browser makes each picture with ffmpeg.wasm and uploads the result.
 // These settings must stay in step with tools/make_frames.py. The hub refuses anything else.
 const CDN = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/";
-// The encoder runs with this page's login, so it is checked before it runs: a changed file is refused. These are the
-// published files of version 0.12.6, the same on jsDelivr and unpkg. A new version needs new values here.
+// The encoder runs with this page's login, so it is checked against version 0.12.6's published hashes first.
 const CORE_SHA256 = {
   "ffmpeg-core.js": "a34873964b0f62aec516bac75e3aa9086ec3535d4d07f0269aa94ea748b6cb71",
   "ffmpeg-core.wasm": "2390efa7fb66e7e42dbae15427571a5ffc96b829480904c30f471f0a78967f61",
@@ -112,28 +111,9 @@ function paintImage(c, image, lines) {
 }
 // Keeps only SPS, PPS and IDR, in that order, as tools/make_frames.py does.
 function keepPicture(d) {
-  const units = {};
-  let starts = [];
-  for (let i = 0; i + 3 <= d.length; i++)
-    if (d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 1) {
-      starts.push(i);
-      i += 2;
-    }
-  starts.forEach((s, k) => {
-    let end = k + 1 < starts.length ? starts[k + 1] : d.length;
-    if (k + 1 < starts.length) while (end > s + 3 && d[end - 1] == 0) end--;
-    units[d[s + 3] & 31] = d.subarray(s + 3, end);
-  });
+  const units = unitsOf(d);
   if (!units[7] || !units[8] || !units[5]) throw new Error(tr("The encoder did not produce a complete picture"));
-  const parts = [units[7], units[8], units[5]],
-    out = new Uint8Array(parts.reduce((n, p) => n + p.length + 4, 0));
-  let at = 0;
-  for (const p of parts) {
-    out[at + 3] = 1;
-    out.set(p, at + 4);
-    at += p.length + 4;
-  }
-  return out;
+  return joinUnits([units[7], units[8], units[5]]);
 }
 // Higher steps are smaller and softer. The first one that fits the hub's limit is used.
 const QUALITY = [24, 28, 32, 36, 38, 42, 46, 48, 51];
@@ -156,9 +136,8 @@ async function encode(colour, lines) {
   return (await encodeCanvas(c)).pic;
 }
 // ---- moving pictures ----
-// A GIF, an animated WebP or PNG, or a video, becomes a moving picture: its frames, 2 a second, each drawn as a still
-// picture is, with the same text, and encoded as one, so each reaches the NVR as today's still pictures do. A hub
-// without PSRAM holds one frame, and takes the first.
+// A GIF, animated WebP or PNG, or video becomes a moving picture: 2 frames a second, each encoded as a still. A hub
+// without PSRAM takes the first.
 const MOVING_TYPES = ["image/gif", "image/webp", "image/apng", "image/png"];
 const isMoving = (f) => MOVING_TYPES.includes(f.type) || f.type.startsWith("video/");
 const MOST_SOURCE = 100 * 1024 * 1024; // larger, and the browser runs out of memory taking it apart
@@ -198,39 +177,8 @@ function unitList(d) {
   });
   return list;
 }
-// The units of an encoded picture, by type: SPS 7, PPS 8, IDR 5.
-function unitsOf(d) {
-  const units = {};
-  for (const u of unitList(d)) units[u[0] & 31] = u;
-  return units;
-}
-// A picture as the hub stores it, as one picture for each of its frames: the SPS, and the frame's PPS and IDR. A still
-// picture is one frame; a file in any other shape is given back as it is.
-function framesOfPicture(d) {
-  const list = unitList(d),
-    sps = list.find((u) => (u[0] & 31) == 7);
-  const frames = [];
-  let pps = null;
-  for (const u of list) {
-    if ((u[0] & 31) == 8) pps = u;
-    if ((u[0] & 31) != 5 || !sps || !pps) continue;
-    const parts = [sps, pps, u],
-      out = new Uint8Array(parts.reduce((n, p) => n + p.length + 4, 0));
-    let at = 0;
-    for (const p of parts) {
-      out[at + 3] = 1;
-      out.set(p, at + 4);
-      at += p.length + 4;
-    }
-    frames.push(out);
-  }
-  return frames.length ? frames : [d];
-}
-// One file of the frames: the SPS, then each frame's PPS and IDR, as the hub reads it. Each frame keeps its own PPS, as
-// each is encoded at the quality that fits it, which the PPS carries.
-function joinFrames(pics) {
-  const each = pics.map(unitsOf),
-    parts = [each[0][7], ...each.flatMap((u) => [u[8], u[5]])];
+// Units joined into one file, each after a 4-byte start code.
+function joinUnits(parts) {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length + 4, 0));
   let at = 0;
   for (const p of parts) {
@@ -239,6 +187,29 @@ function joinFrames(pics) {
     at += p.length + 4;
   }
   return out;
+}
+// The units of an encoded picture, by type: SPS 7, PPS 8, IDR 5.
+function unitsOf(d) {
+  const units = {};
+  for (const u of unitList(d)) units[u[0] & 31] = u;
+  return units;
+}
+// Splits a stored picture into one per frame (SPS, PPS, IDR); anything else is given back as it is.
+function framesOfPicture(d) {
+  const list = unitList(d),
+    sps = list.find((u) => (u[0] & 31) == 7);
+  const frames = [];
+  let pps = null;
+  for (const u of list) {
+    if ((u[0] & 31) == 8) pps = u;
+    if ((u[0] & 31) == 5 && sps && pps) frames.push(joinUnits([sps, pps, u]));
+  }
+  return frames.length ? frames : [d];
+}
+// Joins frames into one file: the SPS, then each frame's own PPS (its quality) and IDR.
+function joinFrames(pics) {
+  const each = pics.map(unitsOf);
+  return joinUnits([each[0][7], ...each.flatMap((u) => [u[8], u[5]])]);
 }
 // Encodes each frame, drawn with the text, as a still picture; progress says how far it has got.
 async function encodeFrames(frames, canvas, lines, progress) {

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "cam_events.h"
+#include "cam_number.h"
 
 static const uint32_t LOOK_MAX_MS = 60000;  // a longer gap between looks, the loop held up, stands for no more than this
 
@@ -68,12 +69,8 @@ std::string CamHealthHistory::text() const {
 }
 
 void CamHealthHistory::read(const std::string& text) {
-  size_t at = 0;
-  while (at < text.size()) {
-    size_t end = text.find('\n', at);
-    if (end == std::string::npos) end = text.size();
-    std::string line = text.substr(at, end - at);
-    at = end + 1;
+  std::string line;
+  for (size_t at = 0; camNextLine(text, at, line);) {
     // Five whole numbers, each after one space, and nothing after them.
     long long v[5] = {};
     const char* p = line.c_str();

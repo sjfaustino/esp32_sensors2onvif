@@ -1,6 +1,5 @@
-// Two guides in dialogs: Test everything, on the Overview, which runs the whole path an alert takes and says how each
-// step went; and Add a sensor, on the Nodes and pairing page, which pairs a node or sets up a device that calls a web
-// address, and waits for its first report.
+// Two guides: Test everything (the Overview), which runs an alert's whole path step by step; and Add a sensor (Nodes and
+// pairing), which pairs a node or sets up an HTTP device and waits for its first report.
 (() => {
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -33,8 +32,7 @@
 
   // ---- Setting up the NVR ----
 
-  // What the NVR needs, with this hub's own address and port: for any ONVIF NVR, whatever its menus call them. Shown on
-  // the NVR page, and in Test everything when no recording was found.
+  // What any ONVIF NVR needs, with this hub's address and port; on the NVR page and when no recording was found.
   function nvrChecklist(info) {
     return el(
       "ol",
@@ -129,8 +127,7 @@
         o.mqtt == "not set up" ? null : o.mqtt == "connected", // not words: what the hub says
         o.mqtt == "connected" ? tr("connected, so it got the test") : hubText(o.mqtt),
       );
-      // The one step the hub cannot see: whether the NVR kept it. Asked, and the answer kept, so the Overview can
-      // say when a recording was last found.
+      // The one step the hub cannot see: whether the NVR kept it. The answer is kept for the Overview.
       const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const found = step(tr("A recording on the NVR"));
       const ask = el(

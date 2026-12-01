@@ -1,7 +1,5 @@
-// The rules that decide when the hub restarts itself, and whether a new firmware is kept or undone. Each restart stops
-// the hub hearing its sensors for a while, so the rules live here, away from the board, where the unit tests can drive
-// them; src/main.cpp gathers what they look at once a pass and carries out what they decide. Every time is in
-// cam_timing.h.
+// When the hub restarts itself, and whether a new firmware is kept, apart from the board so unit tests can drive them;
+// src/main.cpp carries them out. Times are in cam_timing.h.
 #pragma once
 #include <stdint.h>
 #include <functional>
@@ -46,9 +44,8 @@ class CamRestartRules {
   uint32_t lostAt() const { return lostAt_; }                  // when the network went, while it is gone; 0 while on it
   bool scheduledWaiting() const { return scheduledAt_ != 0; }  // the scheduled restart is waiting for alerts to end
 
-  // A new firmware is kept once it has done the hub's work: on the network for a minute, ESP-NOW running, and the NVR
-  // listening again if it was when the update began. Not managing that within 10 minutes undoes it. Call after check()
-  // in the same pass, with that pass.
+  // Kept after a minute on the network with ESP-NOW running and the NVR listening again if it was; undone after 10
+  // minutes without. Call after check() in the same pass.
   CamFirmwareVerdict firmware(const Pass& p, bool espNowStarted, bool needNvr, bool nvrListening) const;
 
  private:

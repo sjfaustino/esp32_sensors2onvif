@@ -89,33 +89,6 @@ CamPathKind camClassifyPath(const std::string& path) {
   return validStateFile(parts[2]) ? CAM_PATH_FILE : CAM_PATH_INVALID;
 }
 
-bool camParseFrame(const uint8_t* d, size_t len, CamNal out[3]) {
-  int seen[3] = {0, 0, 0};
-  size_t i = 0;
-  while (i + 3 <= len) {
-    if (!(d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 1)) {
-      i++;
-      continue;
-    }
-    size_t begin = i + 3, end = begin;
-    while (end < len && !(end + 3 <= len && d[end] == 0 && d[end + 1] == 0 && d[end + 2] == 1)) end++;
-    size_t stop = end;
-    if (end < len)
-      while (stop > begin && d[stop - 1] == 0) stop--;
-    if (stop > begin) {
-      int type = d[begin] & 31;
-      int slot = type == 7 ? 0 : type == 8 ? 1 : type == 5 ? 2 : -1;
-      if (slot >= 0) {
-        if (seen[slot]++) return false;
-        out[slot].data = d + begin;
-        out[slot].len = stop - begin;
-      }
-    }
-    i = end;
-  }
-  return seen[0] && seen[1] && seen[2];
-}
-
 int camParsePicture(const uint8_t* d, size_t len, CamNal* out, int room) {
   if (room < 3) return 0;
   int frames = 0;
@@ -143,8 +116,7 @@ int camParsePicture(const uint8_t* d, size_t len, CamNal* out, int room) {
         if (!sps) return 0;
         pps = n;
       } else if (type == 5) {
-        // A frame is one slice: its header opens with first_mb_in_slice, ue(v), which is 0, the bit 1, only for the
-        // picture's first. A picture cut into slices would otherwise pass for several frames, each a strip of it.
+        // Only a picture's first slice has first_mb_in_slice 0 (bit 1), so a sliced picture is not taken for several frames.
         bool whole = n.len >= 2 && (n.data[1] & 0x80);
         if (!pps.len || !whole || camPictureUnits(frames + 1) > room) return 0;
         out[1 + 2 * frames] = pps;
@@ -259,9 +231,7 @@ static int statEntry(const std::string& path, struct stat* st) {
   return stat(path.c_str(), st);
 }
 
-// A listing is all of the folder or a failure. One that left out an entry it could not look at would make a rebuilt
-// sensor table forget that sensor, and its alerts would be refused as from an unknown sender. An entry deleted between
-// the two steps is simply not there.
+// All of the folder or a failure: a partial listing would make the sensor table forget a sensor and refuse its alerts.
 bool CamStorage::list(const std::string& path, std::vector<CamFsEntry>& out) const {
 #ifdef CAM_TEST_HOOKS
   if (camStorageListsFail) return false;
@@ -391,8 +361,7 @@ bool CamStorage::readAt(const std::string& path, size_t offset, char* out, size_
   return ok;
 }
 
-// LittleFS's rename replaces the target in one step, so a power cut leaves the one or the other; Windows's will not
-// replace one, so the PC build removes it first, as writeWith does.
+// LittleFS replaces the target atomically; Windows will not, so the PC build removes it first.
 bool CamStorage::renameFile(const std::string& from, const std::string& to) const {
 #ifdef _WIN32
   (void)remove(full(to).c_str());  // there may be none; the rename says if it worked

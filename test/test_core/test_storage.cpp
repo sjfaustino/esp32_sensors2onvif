@@ -66,9 +66,9 @@ static void names_state_files() {
 }
 
 static void splits_picture_files() {
-  const uint8_t ok[] = {0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x68, 3, 0, 0, 0, 1, 0x06, 9, 0, 0, 1, 0x65, 4, 5, 6};
+  const uint8_t ok[] = {0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x68, 3, 0, 0, 0, 1, 0x06, 9, 0, 0, 1, 0x65, 0x84, 5, 6};
   CamNal n[3];
-  TEST_ASSERT_TRUE(camParseFrame(ok, sizeof(ok), n));
+  TEST_ASSERT_EQUAL(1, camParsePicture(ok, sizeof(ok), n, camPictureUnits(1)));
   TEST_ASSERT_EQUAL(3, n[0].len);
   TEST_ASSERT_EQUAL_HEX8(0x67, n[0].data[0]);
   TEST_ASSERT_EQUAL(2, n[1].len);  // the zero of the following 4-byte start code is not part of it
@@ -77,11 +77,7 @@ static void splits_picture_files() {
   TEST_ASSERT_EQUAL_HEX8(0x65, n[2].data[0]);
 
   const uint8_t noIdr[] = {0, 0, 1, 0x67, 1, 0, 0, 1, 0x68, 2};
-  const uint8_t twoIdr[] = {0, 0, 1, 0x67, 1, 0, 0, 1, 0x68, 2, 0, 0, 1, 0x65, 3, 0, 0, 1, 0x65, 4};
-  const uint8_t garbage[] = {1, 2, 3, 4, 5, 6, 7, 8};
-  TEST_ASSERT_FALSE(camParseFrame(noIdr, sizeof(noIdr), n));
-  TEST_ASSERT_FALSE(camParseFrame(twoIdr, sizeof(twoIdr), n));
-  TEST_ASSERT_FALSE(camParseFrame(garbage, sizeof(garbage), n));
+  TEST_ASSERT_EQUAL(0, camParsePicture(noIdr, sizeof(noIdr), n, camPictureUnits(1)));
 }
 
 static void splits_moving_pictures_into_their_frames() {
@@ -192,8 +188,8 @@ static void backup_values_follow_the_page_rules() {
   TEST_ASSERT_EQUAL(CAM_PATH_TEXT, camClassifyPath("plan.json"));
   TEST_ASSERT_EQUAL(CAM_PATH_INVALID, camClassifyPath("plan.png"));
   // Every setting a backup holds is checked, or no backup holding it could be restored.
-  for (const CamSetting& k : camSettings()) TEST_ASSERT_TRUE_MESSAGE(camBackupKeyKnown(std::string(k.space) + "." + k.key), k.key);
-  TEST_ASSERT_FALSE(camBackupKeyKnown("net.unknown"));
+  for (const CamSetting& k : camSettings()) TEST_ASSERT_TRUE_MESSAGE(camSetting(std::string(k.space) + "." + k.key) != nullptr, k.key);
+  TEST_ASSERT_NULL(camSetting("net.unknown"));
   TEST_ASSERT_TRUE(camBackupValueValid("net.hookdy", "-1"));
   TEST_ASSERT_TRUE(camBackupValueValid("net.hookdy", "450"));
   TEST_ASSERT_FALSE(camBackupValueValid("net.hookdy", "1440"));

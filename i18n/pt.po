@@ -2339,8 +2339,8 @@ msgstr "Ainda nada enviado"
 msgid "Fix"
 msgstr "Corrigir"
 
-msgid "Getting started: step {n} of {total}"
-msgstr "Primeiros passos: passo {n} de {total}"
+msgid "Getting started: {done} of {total} done"
+msgstr "Primeiros passos: {done} de {total} feitos"
 
 msgid "Getting started"
 msgstr "Primeiros passos"

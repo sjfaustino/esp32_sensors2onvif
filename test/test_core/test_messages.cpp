@@ -303,8 +303,6 @@ static void parsers_survive_any_input() {
         camMqttPacketSize(d, in.size());
         CamMqttMessage msg;
         camMqttReadPublish(d, in.size(), msg);
-        CamNal nals[3];
-        camParseFrame(d, in.size(), nals);
         CamNal picture[1 + 2 * CAM_MAX_FRAMES];
         camParsePicture(d, in.size(), picture, camPictureUnits(CAM_MAX_FRAMES));
         S2oPart part;
@@ -324,12 +322,8 @@ static void parsers_survive_any_input() {
   TEST_ASSERT_EQUAL(0, thrown);
 }
 
-// A node's hardware: in its info and in the hub's answer, the confirmation's flag for it, and the pins each chip allows.
-// Placing a node, finding it, the hub saying it reads the info's extras, and Long Range: flags 8, 16, 32 and 64, each
-// read back alone. The extras after the hub's number in the info, which a reader from before would refuse, read back,
-// with anything after them from later firmware ignored; and the info's Long Range flag.
-// A second sensor and a test from the node: the confirmation's second byte of flags, only with more, which a node from
-// before would refuse; the longer hardware settings; the second sensor in the info's extras; and its pins checked.
+// The second byte of confirmation flags (only with more), the longer hardware settings, the second sensor in the info's
+// extras, and its pins checked.
 static void a_second_sensor_and_a_test_from_the_node_travel() {
   S2oReport r;
   r.counter = 9;

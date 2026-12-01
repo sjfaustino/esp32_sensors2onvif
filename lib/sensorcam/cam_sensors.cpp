@@ -277,12 +277,8 @@ static bool smallNumber(const std::string& s, int& out) {  // digits only, up to
 static bool minuteOfDay(const std::string& s, int& out) { return smallNumber(s, out) && out < 1440; }
 
 bool camKeyLines(const std::string& text, const std::function<bool(const std::string& key, const std::string& value)>& line) {
-  for (size_t at = 0; at < text.size();) {
-    size_t end = text.find('\n', at);
-    if (end == std::string::npos) end = text.size();
-    std::string one = text.substr(at, end - at);
-    at = end + 1;
-    if (!one.empty() && one.back() == '\r') one.pop_back();
+  std::string one;
+  for (size_t at = 0; camNextLine(text, at, one);) {
     if (one.empty()) continue;
     size_t eq = one.find('=');
     if (!line(one.substr(0, eq), eq == std::string::npos ? std::string() : one.substr(eq + 1))) return false;
@@ -369,11 +365,8 @@ bool camQuiet(const CamSensorSettings& s, int minute) {
 // A node's log on storage: a line for each point, its time and then n whole numbers, each from lo to hi, given to take.
 // False for a line that is not, as storage damaged or a restore changed it.
 static bool camReadPointLines(const std::string& text, int n, long lo, long hi, const std::function<void(int64_t, const long*)>& take) {
-  for (size_t at = 0; at < text.size();) {
-    size_t end = text.find('\n', at);
-    if (end == std::string::npos) end = text.size();
-    std::string line = text.substr(at, end - at);
-    at = end + 1;
+  std::string line;
+  for (size_t at = 0; camNextLine(text, at, line);) {
     if (line.empty()) continue;
     char* rest = nullptr;
     int64_t t = strtoll(line.c_str(), &rest, 10);

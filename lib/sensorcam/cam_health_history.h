@@ -1,7 +1,5 @@
-// A week of the hub's health, an hour at a time, for Device info: the least free memory in each hour, the weakest Wi-Fi
-// signal, and for how many of the minutes the hub ran the NVR was listening. A memory fall that recovered, a Wi-Fi that
-// faded at night, and an NVR that was off for hours all show at a glance, where the events say only the last of them.
-// Kept by the hub's clock, so nothing is kept until it is set; saved as text as each hour ends, so a restart keeps it.
+// A week of hourly health for Device info: least free memory, weakest Wi-Fi signal, and minutes the NVR listened. Needs
+// the clock; saved as each hour ends, so a restart keeps it.
 #pragma once
 #include <stdint.h>
 #include <time.h>
@@ -19,12 +17,9 @@ struct CamHealthHour {
 class CamHealthHistory {
  public:
   static const int HOURS = 7 * 24;
-  // One look at the hub, every few seconds: the time by its clock, free memory now, the Wi-Fi signal (0 when off it), and
-  // whether the NVR is listening; spanMs is the time since the last look, which it stands for. Nothing is kept while the
-  // clock is not set. True when an hour has just ended, for the history to be saved.
+  // One sample every few seconds (rssi 0 off Wi-Fi; spanMs since the last). True when an hour just ended, to save.
   bool sample(time_t now, uint32_t freeBytes, int rssi, bool nvrListening, uint32_t spanMs);
-  // The hours of the last week, oldest first, the one under way last, as [[start, lowKb, rssi, upMinutes, nvrMinutes], ...]
-  // with start in seconds since 1970. An hour the hub was off is not there.
+  // The week's hours, oldest first, as [[start, lowKb, rssi, upMinutes, nvrMinutes], ...]; hours off are missing.
   void hours(CamJson& j) const;
   std::string text() const;            // the hours ended, one line each, to save
   void read(const std::string& text);  // what text() wrote; a line that does not read is left out

@@ -61,8 +61,7 @@ bool deleteCrash() {
 // ---- memory ----
 
 static uint32_t programBytes = 0;
-// The worst the free memory has been cut up, which decides whether a large reply can be built. Free memory alone does
-// not show it.
+// The smallest the largest free block has been, which decides whether a large reply can be built.
 static uint32_t smallestBlock = UINT32_MAX;
 
 static TaskHandle_t loopTask = nullptr;  // setup() runs on the loop's task, so this is it
@@ -88,9 +87,7 @@ static uint32_t sinceStart = UINT32_MAX;
 static bool dayStarted = false;  // a daily check has started a new day; until then the day's low is since the start
 static bool watching = false;
 
-// The least free memory in the last second. The heap keeps its least free at every allocation, from the start or from
-// when it is told to begin again; so a fall that lasts a moment, as a web request's does, is caught, which a look at
-// the free memory now and then would miss. Read, then begun again, each second.
+// The least free memory in the last second, from the heap's own low-water mark, reset each second, so brief falls show.
 static uint32_t secondLow() {
   uint32_t low = watching ? heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) : ESP.getMinFreeHeap();
   if (watching) heap_caps_monitor_local_minimum_free_size_stop();
@@ -137,8 +134,7 @@ uint32_t memoryLowTaken() {
 // While the heap is watched a second at a time, its own least is only that second's.
 uint32_t memoryLowSinceStart() { return sinceStart == UINT32_MAX ? ESP.getMinFreeHeap() : sinceStart; }
 
-// How the memory is cut up: the largest free pieces and the largest pieces in use, to find what holds memory apart.
-// The walk holds the heap's lock, so it only fills fixed arrays and allocates nothing.
+// The largest free and used blocks, to find what fragments memory. The walk holds the heap lock, so it allocates nothing.
 struct HeapPieces {
   static const int TOP = 8;
   uint32_t freeTop[TOP] = {}, usedTop[TOP] = {};
@@ -223,8 +219,7 @@ void deviceRows(CamJson& j, const DeviceStatus& status) {
       localtime_r(&t, &local);
       strftime(when, sizeof(when), " at %H:%M", &local);
     }
-    // Since the daily check, which starts a new day's; on a hub without one, since the start, as the row above, but
-    // with when and what was open.
+    // Since the daily check (or the start), with when and what was open.
     String value = String(low / 1024) + " KB" + when + ", with " + web + " web and " + video + " video connections open";
     if (dayStarted)
       add("Lowest free memory since the daily check", value);

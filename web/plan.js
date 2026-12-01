@@ -1,8 +1,5 @@
-// The floor plan, Alarm > Floor plan: a picture of the property with each sensor where it is, lit while it fires. The
-// picture is plan.jpg on the hub, made small enough here to fit the hub's 32 KB picture buffer; where each sensor is,
-// plan.json, as {"AA-BB-CC-DD-EE-01/1": [x, y]} in thousandths of the picture's width and height. The walk test draws
-// the same plan. Shown by signal instead, each spot is coloured by how well the hub hears its node, which shows where the
-// radio struggles, and where a new node might go.
+// The floor plan: plan.jpg (shrunk to fit the 32 KB buffer) with each sensor at plan.json's {"AA-BB-CC-DD-EE-01/1":
+// [x, y]} in thousandths, lit while it fires; or coloured by its node's signal. The walk test draws it too.
 const plan = (() => {
   const LIMIT = 30 * 1024; // under the hub's 32 KB, with room to spare
   let image = null, // an object URL of plan.jpg, or null when there is none
@@ -33,10 +30,8 @@ const plan = (() => {
   const keyOf = (n) => n.node + "/" + n.input;
   const labelOf = (n) => n.name || keyOf(n);
 
-  // Draws the plan in box, with a spot for each sensor placed on it. stateOf gives a spot's colour: "alert" (red, firing
-  // now), "problem" (amber), "never" (grey, not heard yet), "fired" (blue, seen in a walk test), "waiting" (outlined) or
-  // "ok" (green); or by signal, "strong", "good", "fair" or "weak". onClick, when given, gets where the picture was
-  // clicked, in thousandths; textOf, each spot's words, its sensor's name unless given.
+  // stateOf: "alert", "problem", "never", "fired", "waiting" or "ok"; or "strong", "good", "fair", "weak". onClick gets
+  // the click in thousandths; textOf a spot's words (its name by default).
   async function draw(box, sensors, stateOf, onClick, textOf) {
     if (!box) return;
     if (!loaded) await load();
@@ -91,8 +86,7 @@ const plan = (() => {
           : "ok";
   }
 
-  // Its node's signal, in the steps the node's light and the pages use; "never" until it is first heard. A node weak on
-  // average counts as weak, whatever its last report.
+  // Its node's signal step, "never" until heard; weak on average counts as weak.
   function signalOf(n) {
     if (n.rssi == null) return "never";
     if (n.weak) return "weak";

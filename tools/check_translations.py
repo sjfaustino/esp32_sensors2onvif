@@ -194,17 +194,7 @@ def hub_phrases():
             found.add(unquote(m.group(1)))
         for m in re.finditer(r'\bsaved\([^;]*?,\s*' + STRING + r'\s*\)', text):  # the message when saving fails
             found.add(unquote(m.group(1)))
-    for path, where, which in HUB_WORDS:
-        text = open(os.path.join(ROOT, path), encoding='utf-8').read()
-        parts = [m.group(0) for m in re.finditer(where, text, re.S)]
-        if not parts or parts == ['']:
-            print(f'{path}: found nothing like {where}; tools/check_translations.py needs to know where those words went')
-            found.add('\0missing')
-        for part in parts:
-            if which == 'all':
-                found.update(unquote(s) for s in re.findall(STRING, part) if has_letters(unquote(s)))
-            else:
-                found.update(unquote(m.group(1)) for m in re.finditer(which, part))
+    found |= words_from(HUB_WORDS)
     # A piece of a longer message, which the pages match whole or by a pattern with {name}, is left out.
     return {f for f in found if f not in SAME and not re.match(r'^[A-Z_]+$', f) and not re.search(r'^[\s,;-]|[\s,:]$', f)}
 

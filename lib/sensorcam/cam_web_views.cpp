@@ -116,8 +116,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
     for (int id = 1; id <= alarm_.board().count(); id++)
       if (table_.slotOf(id).used && alarm_.board().active(id))
         j.object().str("sensor", table_.slotName(id)).str("name", table_.slotOf(id).name).flag("past", alarm_.board().pastEvent(id)).end();
-    // Why an NVR may not listen that the hub can see: its address is not on the network the hub joined, as when the
-    // hub is on the wrong one; and the fixed address, which the NVR looks for, is saved for another network.
+    // Visible reasons the NVR may not listen: its address is off the joined network, or the fixed address is for another.
     CamJoined where;
     bool joined = radio_->joined(where);
     uint32_t nvr = events_.nvrIp().empty() ? 0 : inet_addr(events_.nvrIp().c_str());
@@ -134,8 +133,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
     for (int id = 1; id <= alarm_.board().count(); id++) {
       const Health& h = table_.healthOf(id);
       if (!table_.slotOf(id).used) continue;
-      // A node runs its built-in hardware, number 0, until its hardware is chosen here: a radar on its default pin,
-      // which may be nothing like what is wired, and would then report nothing, or wrongly.
+      // Until its hardware is chosen, a node runs its built-in default, which may not match what is wired.
       const CamSensorTable::Node& node = table_.nodeOf(id);
       bool unchosen = node.info.hasHardware && node.info.hardware.number == 0 && !node.settings.hwSet;
       const char* problem = h.silent       ? "silent"
@@ -172,8 +170,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
       lowN += low[n];
       weakN += weak[n];
       updating += node.updating;
-      // A restart for a fault in the last day, such as a brownout, often comes before a battery or wire fails outright;
-      // a battery that runs out within a month wants buying now.
+      // A fault restart today often precedes a failing battery or wire; a battery with under a month left needs buying.
       bool faulty = alarm_.faultsToday(node) > 0, ending = !low[n] && node.daysLeft >= 0 && node.daysLeft < 30;
       bool dropped = !silent[n] && node.signalDropped;                          // far below its own usual: something in the way, or it was moved
       bool lost = node.lostRecently && now - node.lostAt < CAM_ALERT_TIMES_MS;  // lost alerts as its power went, this week
@@ -221,8 +218,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
     bool recordedKnown = clockOk && recordedAt_ >= CAM_CLOCK_VALID_AFTER && recordedAt_ <= (int64_t)t;
     j.num("recordedAgo_s", recordedKnown, (long long)(t - recordedAt_));
     j.flag("videoLoss", videoLossSet_);  // for production: not one of the steps above, so it never counts as one left
-    // A sealed backup within the month, with every node paired since in it: a hub lost without one means pairing every
-    // node again.
+    // A sealed backup within the month, with every node: a hub lost without one means pairing every node again.
     bool backupKnown = clockOk && backupAt_ >= CAM_CLOCK_VALID_AFTER && backupAt_ <= (int64_t)t;
     j.num("backupAgo_s", backupKnown, (long long)(t - backupAt_)).flag("pairedSinceBackup", pairedNodes() > backupPaired_);
     j.end();

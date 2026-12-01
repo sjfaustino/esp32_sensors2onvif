@@ -86,8 +86,7 @@ std::string camMd5Hex(const std::string& data) {
   return camHex(bytes, sizeof(bytes));
 }
 
-// Spaces and line breaks are passed over, and = only ends it; anything else that is not base64 makes the whole of it
-// nothing, so "a\x01b" is not read as "ab".
+// Skips whitespace, stops at =; any other non-base64 byte gives "", so "a\x01b" is not read as "ab".
 std::string camBase64Decode(const std::string& text) {
   std::string out;
   uint32_t bits = 0;
@@ -124,8 +123,7 @@ std::string camBase64Decode(const std::string& text) {
   return out;
 }
 
-// Takes the same time however much of the two matches, so the time taken says nothing about a secret. Their SHA-1s are
-// compared, not the texts, so the time does not follow the length of either.
+// Constant time: compares their SHA-1s, so neither the match nor the lengths show in the timing.
 bool camSameText(const std::string& a, const std::string& b) {
   std::string ha = camSha1(a), hb = camSha1(b);
   uint8_t differ = 0;
@@ -161,8 +159,7 @@ std::string camAuthParam(const std::string& header, const char* name) {
   return "";
 }
 
-// The response a Digest login gives: MD5 of HA1, the nonce, the middle (with qop=auth, "nc:cnonce:auth:"; without,
-// nothing) and HA2, as RFC 7616 has it.
+// RFC 7616's response: MD5 of HA1, the nonce, middle ("nc:cnonce:auth:" with qop=auth, else empty) and HA2.
 static std::string digestResponse(const std::string& user, const std::string& realm, const std::string& password, const std::string& method,
                                   const std::string& uri, const std::string& nonce, const std::string& middle) {
   return camMd5Hex(camMd5Hex(user + ":" + realm + ":" + password) + ":" + nonce + ":" + middle + camMd5Hex(method + ":" + uri));
@@ -232,9 +229,8 @@ uint32_t CamLoginGuard::lockMs(uint16_t failures) {
   return ms < LONGEST_LOCK_MS ? ms : LONGEST_LOCK_MS;
 }
 
-// Where an address's wrong passwords are counted: its own entry; else a free one; else the one quiet longest of those
-// that have not used up their free tries; else, every entry holding an address shut out today, the shared one. The
-// NVR's address is never put in the shared one: it takes the entry quiet longest, whatever that holds.
+// An address's entry: its own, a free one, the quietest without used-up tries, else the shared one. The NVR never
+// shares: it takes the quietest entry.
 int CamLoginGuard::slotFor(uint32_t peer, uint32_t now) const {
   for (int i = 0; i < ENTRIES; i++)
     if (kept(entries_[i], now) && entries_[i].peer == peer) return i;
@@ -268,8 +264,7 @@ void CamLoginGuard::note(uint32_t peer, bool ok, uint32_t now) {
   e.lastAt = now;
 }
 
-// Keyed with a secret that stays on the hub, so a snapshot link seen in an NVR's settings cannot be used to guess the
-// password offline. A new password, or a new secret, gives a new link.
+// Keyed with a secret on the hub, so a snapshot link seen in an NVR's settings cannot be used to guess the password.
 std::string camSnapshotToken(const std::string& secret, const std::string& password) {
   std::string digest = camHmacSha1(secret, "snapshot:" + password);
   return camHex((const uint8_t*)digest.data(), 8);

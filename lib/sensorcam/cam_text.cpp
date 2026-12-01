@@ -2,7 +2,6 @@
 
 #include <string.h>
 
-static const char* textCode = "en";                    // the code of the language chosen, from its table
 static const CamLanguageText* textLanguage = nullptr;  // null for English
 
 static const CamLanguageText* findLanguage(const std::string& code) {
@@ -13,12 +12,7 @@ static const CamLanguageText* findLanguage(const std::string& code) {
 
 bool camTextLanguageKnown(const std::string& code) { return code == "en" || findLanguage(code) != nullptr; }
 
-void camSetTextLanguage(const std::string& code) {
-  textLanguage = findLanguage(code);
-  textCode = textLanguage ? textLanguage->code : "en";
-}
-
-std::string camTextLanguage() { return textCode; }
+void camSetTextLanguage(const std::string& code) { textLanguage = findLanguage(code); }
 
 static const char* lookUp(const char* en, uint8_t form) {
   if (!textLanguage) return nullptr;

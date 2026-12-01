@@ -211,4 +211,3 @@ bool settingInt(const char* key, const std::string& value, int& out) {
   out = (int)n;
   return true;
 }
-bool camBackupKeyKnown(const std::string& key) { return camSetting(key) != nullptr; }

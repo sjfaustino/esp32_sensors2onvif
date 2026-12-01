@@ -1,8 +1,5 @@
-// Every parser of what reaches the hub from outside, under libFuzzer with AddressSanitizer and UndefinedBehavior
-// Sanitizer: the radio's messages, the files kept on storage, HTTP's headers and logins, ONVIF's XML, MQTT, and what a
-// backup restores. The first byte picks the parser and the rest is its input. A parser may refuse anything; it must
-// never read out of bounds, overflow, or crash. tools/fuzz.sh builds and runs it, on Linux with clang, as CI does;
-// tools/fuzz.ps1 does the same on Windows.
+// Every parser of outside input under libFuzzer with ASan and UBSan: radio messages, stored files, HTTP headers and
+// logins, ONVIF XML, MQTT and backups. The first byte picks the parser. tools/fuzz.sh (Linux, CI) or tools/fuzz.ps1 runs it.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -128,8 +125,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       break;
     }
     case 15: {
-      CamNal nals[3];
-      camParseFrame(d, in.size(), nals);
       CamNal picture[1 + 2 * CAM_MAX_FRAMES];
       camParsePicture(d, in.size(), picture, camPictureUnits(CAM_MAX_FRAMES));  // a moving picture's frames
       break;

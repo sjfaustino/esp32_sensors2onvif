@@ -1,5 +1,4 @@
-// The system pages: Time, Maintenance (the restart schedule, restarts, new keys, a reset, firmware, backups) and
-// Device Info.
+// The system pages: Time, Maintenance and Device Info.
 (() => {
   const { fill, send, repeat } = window.hub;
   const ZONES = [
@@ -142,8 +141,7 @@
         tr("Settings erased. The hub is restarting. If it cannot join a network, it opens its setup network."),
       );
   };
-  // The last week of the hub's health, an hour to a bar: [[start, lowKb, rssi, upMinutes, nvrMinutes], ...]. Asked for
-  // apart from the rest of Device info, and once a minute, as it changes no faster and is the largest part.
+  // The week's health, an hour to a bar, asked once a minute apart from the rest.
   let historyShown = "",
     historyAt = 0;
   async function loadHistory() {
@@ -167,26 +165,15 @@
     }
     const last = hours[hours.length - 1][0],
       first = last - 167 * 3600;
-    const ns = "http://www.w3.org/2000/svg",
-      W = 320,
+    const W = 320,
       H = 70,
       L = 46; // room for "-90 dBm"
     const day = (t) => new Date(t * 1000).toLocaleDateString([], { weekday: "short" });
-    // One chart: each hour's bar from the bottom to its value, scaled between lo and hi; marks are the grid's values,
-    // and warn, when given, a value below which a bar is drawn in the warning colour.
+    // One chart scaled lo to hi; marks are the grid, and bars below warn take the warning colour.
     const chart = (title, value, lo, hi, marks, label, warn) => {
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-      svg.setAttribute("class", "chart");
+      const { svg, add } = svgChart(W, H);
       svg.setAttribute("role", "img");
       svg.setAttribute("aria-label", title);
-      const add = (tag, attrs, text) => {
-        const e = document.createElementNS(ns, tag);
-        for (const k in attrs) e.setAttribute(k, attrs[k]);
-        if (text != null) e.textContent = text;
-        svg.append(e);
-        return e;
-      };
       const y = (v) => 6 + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (H - 20),
         w = (W - L - 4) / 168;
       for (const m of marks) {
@@ -204,12 +191,14 @@
           height: Math.max(0.5, y(lo) - y(v)).toFixed(1),
           class: warn != null && v < warn ? "bar warn" : "bar",
         });
-        const tip = document.createElementNS(ns, "title");
-        bar.append(tip);
-        tip.textContent =
+        add(
+          "title",
+          {},
           new Date(h[0] * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) +
-          ": " +
-          label(v);
+            ": " +
+            label(v),
+          bar,
+        );
       }
       for (let t = Math.ceil(first / 86400) * 86400; t <= last; t += 86400)
         add("text", { x: (L + ((t - first) / 3600) * w).toFixed(1), y: H - 2 }, day(t));
@@ -344,8 +333,7 @@
       $("lbSerial").textContent = tr("Serial number {serial}", { serial: i.serial });
       // A phone scans the address, as some do not find a name ending in .local.
       $("lbQr").replaceChildren(qrCode.svg("http://" + i.ip + at + "/") || "");
-      // Printed alone: moved to the top of the page while printing, where everything else is left out of the print
-      // (see printingLabel in index.css), so the page's own length cannot run it onto a second sheet. Put back after.
+      // Moved to the top while printing alone (printingLabel in index.css), so it fits one sheet; put back after.
       const label = $("hubLabel");
       label.hidden = false;
       if (document.body.classList.contains("printingLabel")) {
@@ -435,9 +423,7 @@
       await new Promise((z) => setTimeout(z, 1000));
     }
   }
-  // A backup is sealed with a key worked out here from the passphrase at the top of the card, so the file holds no
-  // readable password or key, and the slow part runs in this browser, never on the hub, whose loop must keep taking
-  // alerts. Downloading asks for the passphrase twice, as a mistyped one would leave a backup nobody can open.
+  // The backup key is derived here from the passphrase, sparing the hub's loop. Downloading asks twice, against typos.
   function passphrase(m, twice) {
     const p = $("bkPass").value;
     if (p.length < 8 || (twice && p != $("bkPass2").value)) {
@@ -450,88 +436,10 @@
     }
     return p;
   }
-  // PBKDF2-HMAC-SHA256, written out because a page served over plain HTTP gets none of the browser's own crypto.
+  // PBKDF2-HMAC-SHA256, on web/sha256.js.
   const ROUNDS = 600000; // as OWASP advises; the hub's cam_backup.h
-  const K = new Uint32Array([
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
-    0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
-    0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
-    0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819,
-    0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
-    0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
-    0xc67178f2,
-  ]);
-  const IV = new Uint32Array([
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
-  ]);
-  // One block: w holds its 16 words, and h the state, which this updates.
-  function compress(h, w) {
-    for (let i = 16; i < 64; i++) {
-      const x = w[i - 15],
-        y = w[i - 2];
-      const s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3),
-        s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
-    }
-    let a = h[0],
-      b = h[1],
-      c = h[2],
-      d = h[3],
-      e = h[4],
-      f = h[5],
-      g = h[6],
-      k = h[7];
-    for (let i = 0; i < 64; i++) {
-      const t1 =
-        (k +
-          (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) +
-          ((e & f) ^ (~e & g)) +
-          K[i] +
-          w[i]) |
-        0;
-      const t2 =
-        ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) +
-          ((a & b) ^ (a & c) ^ (b & c))) |
-        0;
-      k = g;
-      g = f;
-      f = e;
-      e = (d + t1) | 0;
-      d = c;
-      c = b;
-      b = a;
-      a = (t1 + t2) | 0;
-    }
-    h[0] = (h[0] + a) | 0;
-    h[1] = (h[1] + b) | 0;
-    h[2] = (h[2] + c) | 0;
-    h[3] = (h[3] + d) | 0;
-    h[4] = (h[4] + e) | 0;
-    h[5] = (h[5] + f) | 0;
-    h[6] = (h[6] + g) | 0;
-    h[7] = (h[7] + k) | 0;
-  }
-  // SHA-256 of data, going on from state after before bytes, a whole number of blocks.
-  function sha(state, data, before) {
-    const h = Uint32Array.from(state),
-      w = new Uint32Array(64),
-      n = Math.ceil((data.length + 9) / 64) * 64,
-      m = new Uint8Array(n),
-      bits = (before + data.length) * 8;
-    m.set(data);
-    m[data.length] = 0x80;
-    m[n - 4] = bits >>> 24;
-    m[n - 3] = (bits >>> 16) & 255;
-    m[n - 2] = (bits >>> 8) & 255;
-    m[n - 1] = bits & 255;
-    for (let o = 0; o < n; o += 64) {
-      for (let i = 0; i < 16; i++)
-        w[i] = (m[o + 4 * i] << 24) | (m[o + 4 * i + 1] << 16) | (m[o + 4 * i + 2] << 8) | m[o + 4 * i + 3];
-      compress(h, w);
-    }
-    return h;
-  }
+  const { IV, compress } = SHA256,
+    sha = SHA256.hash;
   const bytesOf = (h) =>
     new Uint8Array(Array.from(h).flatMap((v) => [v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]));
   const hex = (b) => Array.from(b, (v) => v.toString(16).padStart(2, "0")).join("");
@@ -544,8 +452,8 @@
       key.forEach((v, i) => (b[i] ^= v));
       return b;
     };
-    const inner = blockState(padded(0x36)), // the states after the key's block, so each round hashes just its 32 bytes
-      outer = blockState(padded(0x5c));
+    const inner = sha(IV, padded(0x36), 0, true), // the states after the key's block, so each round hashes just its 32 bytes
+      outer = sha(IV, padded(0x5c), 0, true);
     const first = new Uint8Array(salt.length + 4);
     first.set(salt);
     first[salt.length + 3] = 1;
@@ -554,19 +462,18 @@
       w = new Uint32Array(64),
       hi = new Uint32Array(8),
       ho = new Uint32Array(8);
-    for (let r = 1; r < rounds; r++) {
-      hi.set(inner);
-      for (let i = 0; i < 8; i++) w[i] = u[i];
-      w.fill(0, 8, 16);
-      w[8] = 0x80000000;
-      w[15] = 768; // the 64-byte key block and these 32 bytes, in bits
-      compress(hi, w);
-      ho.set(outer);
-      for (let i = 0; i < 8; i++) w[i] = hi[i];
+    // out: the state after the key's block and the 32 bytes of words, padded (768 bits in all).
+    const step = (out, from, words) => {
+      out.set(from);
+      w.set(words);
       w.fill(0, 8, 16);
       w[8] = 0x80000000;
       w[15] = 768;
-      compress(ho, w);
+      compress(out, w);
+    };
+    for (let r = 1; r < rounds; r++) {
+      step(hi, inner, u);
+      step(ho, outer, hi);
       u = ho;
       for (let i = 0; i < 8; i++) t[i] ^= ho[i];
       if (r % 25000 == 0) {
@@ -575,14 +482,6 @@
       }
     }
     return bytesOf(t);
-  }
-  function blockState(block) {
-    const h = Uint32Array.from(IV),
-      w = new Uint32Array(64);
-    for (let i = 0; i < 16; i++)
-      w[i] = (block[4 * i] << 24) | (block[4 * i + 1] << 16) | (block[4 * i + 2] << 8) | block[4 * i + 3];
-    compress(h, w);
-    return h;
   }
   window.backupKey = backupKey; // for the page tests, which check it against known values
   const sealing = (m) => (f) => (m.textContent = tr("Sealing with your passphrase: {n}%", { n: Math.round(f * 100) }));
@@ -743,9 +642,8 @@
       m.textContent = e.message;
     }
   };
-  // A newer release, as GitHub lists it: this browser asks, as the hub does not reach the internet, at most once a day,
-  // and keeps the answer on this device. The file for this hub's board is linked, to drop in the zone below; GitHub
-  // lets a page read the list of releases, not download their files, so that takes the browser's own download.
+  // A newer release from GitHub, asked by this browser at most once a day and kept on this device; the board's file is
+  // linked for the browser to download.
   const REPO = "sjfaustino/esp32_sensors2onvif";
   const versionOf = (v) => (String(v).match(/^v?(\d+)\.(\d+)\.(\d+)/) || []).slice(1).map(Number);
   const isNewer = (a, b) => {
@@ -766,8 +664,7 @@
     } catch (e) {}
     return release;
   }
-  // Only a link to GitHub itself is used: a page on the hub that followed a javascript: link from elsewhere would run it
-  // with the hub's login. Checked where it is used, as the copy kept on this device could have been changed too.
+  // Only https://github.com/ links, checked where used, as a javascript: link would run with the hub's login.
   const github = (url) => (typeof url == "string" && url.startsWith("https://github.com/") ? url : null);
   async function checkRelease() {
     const box = $("fwNew");

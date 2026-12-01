@@ -86,8 +86,6 @@ bool camMqttReadPublish(const uint8_t* p, size_t len, CamMqttMessage& out) {
 }
 
 std::string camMqttPing() { return std::string("\xc0\x00", 2); }
-std::string camMqttDisconnect() { return std::string("\xe0\x00", 2); }
-
 long camMqttPacketSize(const uint8_t* data, size_t len) {
   size_t length = 0, scale = 1;
   for (size_t i = 1; i <= 4; i++) {

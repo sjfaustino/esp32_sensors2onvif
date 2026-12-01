@@ -264,18 +264,14 @@ void CamAlarm::restoreHeard(uint32_t now) {
   std::string text;
   if (!storage_.readFile(HEARD_FILE, text, 8192)) return;
   int64_t wall = (int64_t)chip_->wallTime();
-  for (size_t at = 0; at < text.size();) {
-    size_t end = text.find('\n', at);
-    if (end == std::string::npos) end = text.size();
-    std::string line = text.substr(at, end - at);
-    at = end + 1;
+  std::string line;
+  for (size_t at = 0; camNextLine(text, at, line);) {
     // "AA-BB-CC-DD-EE-01/1 1794000000 0": the sensor, its last report and whether it was told silent.
     size_t a = line.find(' '), b = a == std::string::npos ? a : line.find(' ', a + 1);
     if (b == std::string::npos || b + 2 != line.size() || (line[b + 1] != '0' && line[b + 1] != '1')) continue;
-    std::string name = line.substr(0, a), when = line.substr(a + 1, b - a - 1);
-    char* rest = nullptr;
-    long long t = strtoll(when.c_str(), &rest, 10);
-    if (when.empty() || *rest) continue;
+    std::string name = line.substr(0, a);
+    long long t = 0;
+    if (!camNumber(line.data() + a + 1, line.data() + b, t)) continue;
     bool told = line[b + 1] == '1';
     int id = table_.slotForPath(name);
     if (!id || table_.healthOf(id).heard) continue;

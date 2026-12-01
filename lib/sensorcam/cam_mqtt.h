@@ -16,7 +16,6 @@ std::string camMqttPublish(const std::string& topic, const std::string& payload,
 // At QoS 0, so what the broker passes on needs no acknowledgement.
 std::string camMqttSubscribe(const std::string& topic, uint16_t packetId);
 std::string camMqttPing();
-std::string camMqttDisconnect();
 
 // The size of the packet at the start of data, header included: 0 when more bytes are needed to tell, -1 when what is
 // there cannot be MQTT.

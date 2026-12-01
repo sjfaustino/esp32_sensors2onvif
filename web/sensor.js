@@ -1,5 +1,4 @@
-// One sensor's own page, opened as #sensor:AA-BB-CC-DD-EE-01/1 from its name anywhere: how it is now, when it fired
-// over the last week, its battery over time, and its latest events, each explained.
+// One sensor's page, #sensor:AA-BB-CC-DD-EE-01/1: its state, its week, battery and latest events.
 (() => {
   const shortDay = (t) => new Date(t * 1000).toLocaleDateString([], { day: "numeric", month: "short" }); // on the graphs' axes
   // As the hub's history names them, not words for the page.
@@ -37,10 +36,8 @@
     return out;
   }
 
-  // Seven rows, today last, of 24 hours each, shaded by how many alerts there were, from this sensor's history over the
-  // last 8 days, which covers 7 local days wherever the browser is. The hub sends one download at a time, so a busy one
-  // is asked again a few times.
-  // box: where to draw it; still: whether the page that asked is still open, so a late answer draws nothing.
+  // Seven days by 24 hours, today last, shaded by alerts from 8 days of history (7 local days anywhere); retried while
+  // the hub is busy with another download. still: whether the asking page is still open.
   async function drawWeek(key, box = $("snWeek"), still = () => shown == key) {
     box.replaceChildren(el("p", { className: "note", textContent: tr("Reading the history...") }));
     let text,
@@ -151,16 +148,7 @@
       t1 = points[points.length - 1][0],
       x = (t) => 30 + ((t - t0) / Math.max(1, t1 - t0)) * (W - 40),
       y = (p) => 10 + ((100 - p) / 100) * (H - 25);
-    const ns = "http://www.w3.org/2000/svg",
-      svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    svg.setAttribute("class", "chart");
-    const add = (tag, attrs, text) => {
-      const e = document.createElementNS(ns, tag);
-      for (const k in attrs) e.setAttribute(k, attrs[k]);
-      if (text) e.textContent = text;
-      svg.append(e);
-    };
+    const { svg, add } = svgChart(W, H);
     for (const p of [0, 50, 100]) {
       add("line", { x1: 30, x2: W - 10, y1: y(p), y2: y(p), class: "grid" });
       add("text", { x: 2, y: y(p) + 4 }, p + "%");
@@ -171,8 +159,7 @@
     box.replaceChildren(svg);
   }
 
-  // Its signal from signal.txt, an hour at a time over the last week: the average, and the weakest below it, against
-  // the lines the node's light shows as strong and weak.
+  // The week's hourly signal from signal.txt: average and weakest, against the strong and weak lines.
   async function drawSignal(node, box) {
     let points = [];
     try {
@@ -197,16 +184,7 @@
       t1 = points[points.length - 1][0],
       x = (t) => 40 + ((t - t0) / Math.max(1, t1 - t0)) * (W - 50),
       y = (d) => 10 + ((HIGH - Math.max(LOW, Math.min(HIGH, d))) / (HIGH - LOW)) * (H - 25);
-    const ns = "http://www.w3.org/2000/svg",
-      svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    svg.setAttribute("class", "chart");
-    const add = (tag, attrs, text) => {
-      const e = document.createElementNS(ns, tag);
-      for (const k in attrs) e.setAttribute(k, attrs[k]);
-      if (text) e.textContent = text;
-      svg.append(e);
-    };
+    const { svg, add } = svgChart(W, H);
     for (const d of [-67, -80]) {
       add("line", { x1: 40, x2: W - 10, y1: y(d), y2: y(d), class: "grid" });
       add("text", { x: 2, y: y(d) + 4 }, d + " dBm");
@@ -273,19 +251,7 @@
         ],
       ]);
       const mine = events.filter((e) => e.sensor == key).slice(0, 10);
-      $("snEvents").replaceChildren(
-        ...(mine.length
-          ? mine.map((e) =>
-              el(
-                "li",
-                null,
-                el("b", { textContent: hubText(e.event).charAt(0).toUpperCase() + hubText(e.event).slice(1) }),
-                " " + (e.received ? hub.ago(e.received) : "") + ". ",
-                hub.explain(e),
-              ),
-            )
-          : [el("li", { textContent: tr("None among the latest 64 events.") })]),
-      );
+      $("snEvents").replaceChildren(...eventItems(mine, false));
       if (full && shown == key) {
         drawWeek(key);
         drawBattery(n.node);
@@ -304,7 +270,21 @@
     }
   };
 
-  window.sensorCharts = { drawWeek, drawBattery, drawSignal }; // a node's page draws them too; window.hub comes later, from index.js
+  // The latest events as list items, each explained; withName for a node's, as its sensors differ.
+  function eventItems(list, withName) {
+    if (!list.length) return [el("li", { textContent: tr("None among the latest 64 events.") })];
+    return list.map((e) =>
+      el(
+        "li",
+        null,
+        el("b", { textContent: hubText(e.event).charAt(0).toUpperCase() + hubText(e.event).slice(1) }),
+        " " + (withName ? (e.name || e.sensor) + ", " : "") + (e.received ? hub.ago(e.received) : "") + ". ",
+        hub.explain(e),
+      ),
+    );
+  }
+
+  window.sensorCharts = { drawWeek, drawBattery, drawSignal, eventItems }; // a node's page draws them too; window.hub comes later, from index.js
   (window.viewHooks = window.viewHooks || []).push((view, arg) => {
     clearInterval(timer);
     if (view != "sensor") return;

@@ -313,9 +313,8 @@ static void how_a_node_update_ended_is_logged() {
   TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NODE_UPDATED));  // going back is not an update
 }
 
-// A node's signal, an hour at a time, goes to signal.txt once a report comes in a later hour; alerts it lost when power
-// went are logged and sent once each time the count goes up; and Long Range, set on the hub, lets the radio hear it, and
-// answers the node in it once it says it sends so.
+// Hourly signal reaches signal.txt at a later hour's report; lost alerts are told once per rise in the count; Long Range
+// set on the hub turns it on in the radio, and answers the node in it once it says it sends so.
 static void signal_hours_lost_alerts_and_long_range() {
   CamConfig start;
   start.espNowKey = "shared-key";
@@ -523,9 +522,7 @@ static void the_alarm_is_busy_while_an_alert_is_on() {
   TEST_ASSERT_FALSE(r.alarm.busy());
 }
 
-// A sensor that stops reporting while restarts keep coming, as updates bring, is told silent all the same: its silence
-// counts from its last report, kept through the restart, not from the start, which had kept a dead node "well" all
-// day. Once told, a restart does not tell it again.
+// Silence counts from the last report through restarts, not from the start; once told, a restart does not tell it again.
 static void silence_counts_from_the_last_report_through_restarts() {
   CamConfig quick;
   quick.silentMs = 30 * 60 * 1000;

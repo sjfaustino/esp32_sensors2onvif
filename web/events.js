@@ -237,8 +237,7 @@
   // Filtered here, from the list the hub sends, so the hub builds nothing more for it.
   const ALERT_KINDS = [0, 3, 5, 10, 13, 15],
     PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28];
-  // Each event's label in the colour of what it is: red an alert, amber a problem, green the NVR back, the arm modes in
-  // their own colours, grey the rest.
+  // Label colours: red alert, amber problem, green NVR back, the arm modes their own, grey the rest.
   function kindChip(e, what) {
     const k = e.kind,
       kind =
@@ -262,9 +261,7 @@
     return chip(what, kind);
   }
   const PAGE = 25; // events shown at first, and added by Show more
-  // Newest first by when each was received. The hub's own events from before its clock was set are written once it is,
-  // after those logged meanwhile, so the history's order is not always the time's. One without a time stays where it
-  // is, and those between such are sorted among themselves.
+  // Newest first by time, as back-dated hub events are written late. Undated ones stay put; the runs between are sorted.
   function byTime(list) {
     const out = [];
     let run = [];

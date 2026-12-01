@@ -9,8 +9,7 @@
 #include "cam_json.h"
 #include "cam_timing.h"
 
-// An ONVIF request, held whole before its login can be checked. An NVR's are about 1 KB, so this leaves room for any
-// client while six connections at the limit still cannot use up the hub's memory.
+// An ONVIF request, held whole before its login is checked. An NVR's are about 1 KB.
 static const size_t MAX_REQUEST = 8 * 1024;
 static const size_t MAX_HEADERS = 4096;         // larger would let a client with no login use up the memory the hub needs
 static const size_t MAX_UNREAD_REPLIES = 4096;  // RTSP replies a client has not read yet, before its next request waits
@@ -23,15 +22,12 @@ static const char HUB_USER[] = "admin";
 static const char JSON_TYPE[] = "application/json";
 static const char HTML_TYPE[] = "text/html; charset=utf-8";
 static const char JSON_OK[] = "{\"ok\":true}\n";
-// The web pages are stored gzipped. no-cache: a browser must not show an old page after the firmware changes. Shown in
-// a frame only by the hub's own pages, as the Wi-Fi page shows the setup page: framed by another site, the login the
-// browser keeps for the hub would go with it, and that site could lead someone to click Disarm unseen.
+// Gzipped pages. no-cache, so a firmware change shows at once; framed only by the hub's own pages, against clickjacking.
 static const char PAGE_HEADERS[] = "Content-Encoding: gzip\r\nCache-Control: no-cache\r\nContent-Security-Policy: frame-ancestors 'self'\r\n";
 static const size_t HISTORY_ROOM = 64 * 1024;  // beyond the event logs: the waiting alerts, settings files and room to rewrite them
 static const int WEAK_SIGNAL_DBM = -80;        // smoothed ESP-NOW signal below this is reported as weak
 static const char ALIVE_FILE[] = "alive.bin";
-// Each sensor's last report, by the clock, and whether it was told silent: a restart counts silence from it, not from
-// the start. See CamAlarm::restoreHeard.
+// Each sensor's last report and whether it was told silent. See CamAlarm::restoreHeard.
 static const char HEARD_FILE[] = "heard.bin";
 static const char MULTICAST_GROUP[] = "239.255.255.250";
 static const uint16_t MULTICAST_PORT = 3702;
@@ -57,8 +53,7 @@ inline std::string httpHead(int status, const char* type, size_t length, const s
 inline std::string httpResponse(int status, const char* type, const std::string& body) { return httpHead(status, type, body.size()) + body; }
 inline std::string jsonOk(const std::string& body) { return httpResponse(200, JSON_TYPE, body); }
 inline std::string jsonFail(int status, const std::string& message) { return httpResponse(status, JSON_TYPE, camJsonError(message)); }
-// A refusal whose message holds values: "error" has them filled in, in English, and "say" and "values" give the phrase and
-// them apart, so a page translates the phrase whole and puts the values in, in its own language's order.
+// A refusal with values: "error" in English, filled in; "say" and "values" apart, for the page to translate.
 inline std::string jsonFail(int status, const std::string& say, std::initializer_list<std::pair<const char*, std::string>> values) {
   std::string filled = say;
   for (const auto& v : values) {

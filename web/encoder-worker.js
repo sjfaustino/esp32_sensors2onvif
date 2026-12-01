@@ -1,5 +1,4 @@
-// Runs ffmpeg.wasm in a worker for web/pictures.js: loads it, encodes a PNG as one H.264 picture, decodes one, or
-// takes the frames out of a moving image or a video, 2 a second as the hub plays them, as PNGs.
+// ffmpeg.wasm in a worker for pictures.js: encodes a PNG to H.264, decodes one, or extracts 2 frames a second as PNGs.
 let core;
 self.onmessage = async (e) => {
   const m = e.data;

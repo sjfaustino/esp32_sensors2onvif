@@ -1,4 +1,4 @@
-// The pages served on the web port: Wi-Fi setup at /setup and the file manager at /.
+// The pages served on the web port: Wi-Fi setup at /setup and the hub's pages at /.
 // Edit them in web/. tools/embed_web.py builds them into cam_web_pages.cpp, gzipped, on every build.
 #pragma once
 #include <stddef.h>

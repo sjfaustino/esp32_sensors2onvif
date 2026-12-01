@@ -1,5 +1,4 @@
-// The hub's saved settings: what is kept in flash (NVS), and the values loaded from it at start.
-// These functions only store. Whether a change needs a restart, or the clock or Wi-Fi to be touched, is up to the caller.
+// The hub's settings in flash (NVS), loaded at start. These only store; restarts and their effects are the caller's.
 #pragma once
 #include <Arduino.h>
 #include <string>
@@ -34,8 +33,7 @@ struct HubSettings {
 };
 extern HubSettings settings;
 
-// Settings saved on the web page win over the defaults compiled in from config.h and secrets.h. Makes the sensor
-// token and the ESP-NOW key the first time.
+// Saved settings win over config.h and secrets.h. Makes the sensor token and ESP-NOW key the first time.
 void loadSettings();
 
 bool storeSettings(const CamSettings& s);  // ports, name and web password
@@ -56,8 +54,7 @@ bool forgetKeys();  // the sensor token, ESP-NOW key, pairing key and snapshot s
 std::string backupText();
 bool restoreText(const std::string& text);  // all or nothing
 
-// Where the hub's library keeps what it saves, on this board: in flash, through the functions above, and those below.
-// settingsSave and restoreText are in main.cpp, which applies them.
+// The library's store on this board. settingsSave and restoreText are in main.cpp, which applies them.
 class HubStore : public CamStore {
  public:
   bool settingsSave(const CamSettings& s) override;

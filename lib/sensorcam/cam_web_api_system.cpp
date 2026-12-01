@@ -1,5 +1,5 @@
-// The API's system routes: Device Info, crash reports, the Nodes and pairing page's list, the hub's own details, the
-// time and the restart schedule, restarts, new keys and a reset, the alert pictures, and the settings backup.
+// The API's system routes: Device Info, crash reports, pairing, the hub's details, time and schedule, restarts, keys,
+// reset, pictures and backups.
 #include "cam_hex.h"
 #include "cam_web_server.h"
 #include "cam_number.h"
@@ -130,8 +130,7 @@ void CamWeb::getDevice(const ApiRequest& r) {
   }));
 }
 
-// The last week of the hub's health, an hour at a time: see CamHealthHistory::hours. Apart from /api/device, which the
-// page asks for every few seconds, as this is larger and changes once a minute at most.
+// CamHealthHistory::hours; apart from /api/device, as it is larger and changes slowly.
 void CamWeb::getHealthHistory(const ApiRequest& r) {
   r.c.out = jsonOk(jsonObject([&](CamJson& j) {
     j.array("hours");
@@ -403,8 +402,7 @@ void CamWeb::postBackup(const ApiRequest& r) {
   std::string sealed = camSealBackup(plain, key, salt, rounds, random);
   wipe(plain);
   crypto_wipe(key, sizeof(key));
-  // Noted, so the Overview can ask for a new backup once this one is a month old or a node is paired since. The hub
-  // cannot know the file was kept, only that it was sent.
+  // Noted, so the Overview asks again after a month or a new pairing (the hub knows only that it was sent).
   time_t now = chip_->wallTime();
   if (now >= CAM_CLOCK_VALID_AFTER && store_->backupNoted((int64_t)now, pairedNodes())) {
     backupAt_ = now;
@@ -419,8 +417,7 @@ int CamWeb::pairedNodes() const {
   return n;
 }
 
-// A sealed backup, with the key the page worked out from its passphrase in the X-Backup-Key header, in hex; or a plain
-// one from before.
+// A sealed backup, with the key from its passphrase in the X-Backup-Key header (hex); or an older plain one.
 void CamWeb::postRestore(const ApiRequest& r) {
   HttpConn& c = r.c;
   std::string text(r.body, r.bodyLen), settings;
@@ -436,10 +433,8 @@ void CamWeb::postRestore(const ApiRequest& r) {
       c.out = jsonFail(400, "could not open that backup: the passphrase is wrong, or the file is damaged");
       return;
     }
-    for (size_t at = 0; at < plain.size();) {
-      size_t end = plain.find('\n', at);
-      std::string line = plain.substr(at, (end == std::string::npos ? plain.size() : end) - at);
-      at = end == std::string::npos ? plain.size() : end + 1;
+    std::string line;
+    for (size_t at = 0; camNextLine(plain, at, line);) {
       if (line.compare(0, 8, "pairing.") != 0) {
         settings += line + "\n";
         continue;

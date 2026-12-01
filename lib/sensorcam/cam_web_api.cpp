@@ -1,5 +1,4 @@
-// The API's routes: every one in a table with who may call it, the one check of the login, and the form fields a
-// handler reads. The handlers are in cam_web_api_*.cpp by area, and the checks of what they save in cam_settings.cpp.
+// The API's route table with who may call each, the login check, and form fields. Handlers are in cam_web_api_*.cpp.
 #include "cam_web_server.h"
 #include "cam_number.h"
 #include <ctype.h>
@@ -35,11 +34,9 @@ bool CamWeb::ApiRequest::has(const char* name) const {
   return f.compare(1, key.size(), key) == 0 || f.find("&" + key) != std::string::npos;
 }
 
-// Every route of the API, with who may use it. LOGIN needs the hub login. SETUP needs it too, except while the setup
-// network is open: that network's password guards it then, and a captive-portal window may not offer a login. LOGOUT is
-// refused always, login or not, and is not counted as a wrong password: a browser that is sent there with a made-up login
-// keeps that one in place of the hub's, which logs it out. The ONVIF requests, sensor reports, uploads and the snapshot are
-// served before these, in cam_web_server.cpp.
+// LOGIN needs the hub login. SETUP too, except while the setup network is open (its password guards it, and a captive
+// portal may not offer a login). LOGOUT is always refused, uncounted, so the browser drops the hub's login. ONVIF,
+// sensor reports, uploads and snapshots are served before these, in cam_web_server.cpp.
 enum CamAccess { LOGIN, SETUP, LOGOUT };
 struct CamWeb::Route {
   const char* method;  // "*" for any

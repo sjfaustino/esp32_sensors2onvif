@@ -1,5 +1,6 @@
-// The browser's own SHA-256 needs https, which the hub does not have, so it is done here.
-function sha256Hex(bytes) {
+// SHA-256, written out because a page served over plain HTTP gets none of the browser's own crypto. sha256Hex checks
+// the encoder's files (pictures.js); SHA256's parts make the backup key (PBKDF2 in system.js).
+const SHA256 = (() => {
   const K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
     0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
@@ -10,24 +11,17 @@ function sha256Hex(bytes) {
     0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
     0xc67178f2,
   ]);
-  const h = new Uint32Array([
+  const IV = new Uint32Array([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ]);
-  const tail = new Uint8Array((bytes.length % 64 < 56 ? 64 : 128) - (bytes.length % 64));
-  tail[0] = 0x80;
-  const bits = bytes.length * 8;
-  for (let i = 0; i < 8; i++) tail[tail.length - 1 - i] = Math.floor(bits / 2 ** (8 * i)) & 0xff;
-  const w = new Uint32Array(64);
-  const block = (data, at) => {
-    for (let i = 0; i < 16; i++)
-      w[i] =
-        (data[at + 4 * i] << 24) | (data[at + 4 * i + 1] << 16) | (data[at + 4 * i + 2] << 8) | data[at + 4 * i + 3];
+  // One block: w holds its 16 words (64 with room for the schedule), and h the state, which this updates.
+  function compress(h, w) {
     for (let i = 16; i < 64; i++) {
-      const a = w[i - 15],
-        b = w[i - 2];
-      const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);
-      const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
-      w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+      const x = w[i - 15],
+        y = w[i - 2];
+      const s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3),
+        s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
     }
     let [a, b, c, d, e, f, g, k] = h;
     for (let i = 0; i < 64; i++) {
@@ -51,20 +45,31 @@ function sha256Hex(bytes) {
       b = a;
       a = (t1 + t2) | 0;
     }
-    h[0] += a;
-    h[1] += b;
-    h[2] += c;
-    h[3] += d;
-    h[4] += e;
-    h[5] += f;
-    h[6] += g;
-    h[7] += k;
-  };
-  const whole = bytes.length - (bytes.length % 64);
-  for (let at = 0; at < whole; at += 64) block(bytes, at);
-  const last = new Uint8Array(bytes.length - whole + tail.length);
-  last.set(bytes.subarray(whole));
-  last.set(tail, bytes.length - whole);
-  for (let at = 0; at < last.length; at += 64) block(last, at);
-  return Array.from(h, (v) => v.toString(16).padStart(8, "0")).join("");
-}
+    [a, b, c, d, e, f, g, k].forEach((v, i) => (h[i] = (h[i] + v) | 0));
+  }
+  // The state after data, going on from state after before bytes (a whole number of blocks); padded unless open.
+  function hash(state, data, before = 0, open = false) {
+    const h = Uint32Array.from(state),
+      w = new Uint32Array(64);
+    const block = (m, o) => {
+      for (let i = 0; i < 16; i++)
+        w[i] = (m[o + 4 * i] << 24) | (m[o + 4 * i + 1] << 16) | (m[o + 4 * i + 2] << 8) | m[o + 4 * i + 3];
+      compress(h, w);
+    };
+    const whole = data.length - (data.length % 64);
+    for (let o = 0; o < whole; o += 64) block(data, o);
+    if (open) return h;
+    const rest = data.length - whole,
+      n = rest + 9 <= 64 ? 64 : 128,
+      m = new Uint8Array(n),
+      bits = (before + data.length) * 8;
+    m.set(data.subarray(whole));
+    m[rest] = 0x80;
+    for (let i = 0; i < 8; i++) m[n - 1 - i] = Math.floor(bits / 2 ** (8 * i)) & 0xff;
+    for (let o = 0; o < n; o += 64) block(m, o);
+    return h;
+  }
+  return { IV, compress, hash };
+})();
+const sha256Hex = (bytes) =>
+  Array.from(SHA256.hash(SHA256.IV, bytes), (v) => (v >>> 0).toString(16).padStart(8, "0")).join("");

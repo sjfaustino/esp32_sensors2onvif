@@ -105,8 +105,7 @@ CamSensorTable::Changes CamSensorTable::rescan(uint32_t now) {
   Changes changes;
   uint32_t before = sensorsTag();
   bool seen[CAM_MAX_SENSORS] = {false}, nodeSeen[CAM_MAX_SENSORS] = {false};
-  // A folder that cannot be read changes nothing: forgetting its sensors would ignore their alerts as coming from
-  // unknown senders until the next change. A deleted folder is still noticed, as it is simply not listed.
+  // An unreadable folder changes nothing, as forgetting its sensors would refuse their alerts.
   std::vector<CamFsEntry> folders;
   if (!storage_.list("", folders)) return changes;
   changes.readable = true;
@@ -139,11 +138,8 @@ CamSensorTable::Changes CamSensorTable::rescan(uint32_t now) {
     if (!storage_.readFile(s.name + "/battery.txt", text, 8192) || !camParseBatteryLog(text, battery)) battery.clear();
     node->batteryAt = battery.empty() ? 0 : battery.back().t;
     node->daysLeft = camBatteryDaysLeft(battery);
-    // Only a deleted pairing file unpairs the node. One that cannot be read this time, as while memory is short, or that
-    // is damaged, keeps the key already in memory: forgetting it would refuse every alert the node signs with it until
-    // the next rescan. A node first seen with a damaged file stays unpaired, so its reports are checked with the shared
-    // key and refused: it shows on the Nodes and pairing page as refused, rather than being trusted with a key that may
-    // not be its own.
+    // Only a deleted pairing file unpairs the node; an unreadable or damaged one keeps the key in memory, so its alerts
+    // are not refused. A node first seen with a damaged file stays unpaired, and its reports show as refused.
     uint8_t nodeKey[S2O_NODE_KEY_LEN], nodePublic[S2O_X25519_LEN];
     std::string pairing = s.name + "/pairing.txt";
     if (storage_.readFile(pairing, text, 256) && camParsePairing(text, nodePublic, nodeKey)) {

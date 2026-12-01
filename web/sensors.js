@@ -7,10 +7,23 @@ function el(tag, props, ...kids) {
   e.append(...kids);
   return e;
 }
-// A question asked in the page, in place of the browser's confirm, prompt and alert boxes, which cannot be styled and
-// look like an error. Resolves true when confirmed, or with the text typed when opts.input is given (null if not).
-// opts: title, ok (the confirming button's words), cancel, danger (a red button, for what cannot be undone), input (the
-// starting text, which asks for a line of text), max (its length), only (one button, to acknowledge).
+// An SVG chart of W by H; add(tag, attrs, text, to) appends an element to it, or to to, and returns it.
+function svgChart(W, H) {
+  const ns = "http://www.w3.org/2000/svg",
+    svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("class", "chart");
+  const add = (tag, attrs, text, to = svg) => {
+    const e = document.createElementNS(ns, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    to.append(e);
+    return e;
+  };
+  return { svg, add };
+}
+// An in-page replacement for confirm, prompt and alert. Resolves true when confirmed, or the text typed with opts.input
+// (null if cancelled). opts: title, ok, cancel, danger (a red button), input (starting text), max, only (one button).
 function ask(text, opts) {
   opts = opts || {};
   return new Promise((resolve) => {
@@ -50,8 +63,7 @@ function ask(text, opts) {
   });
 }
 const tell = (text, title) => ask(text, { only: true, title });
-// A short notice at the foot of the page that goes by itself: a change saved, or a refusal with the hub's reason.
-// opts.undo, a function, adds an Undo button, and the notice stays longer to give time for it.
+// A short notice at the foot of the page that goes by itself. opts.undo adds an Undo button and keeps it longer.
 let noticeTimer = 0;
 function notice(text, opts) {
   opts = opts || {};
@@ -80,10 +92,9 @@ function say(t, err) {
   $("msg").className = err ? "err" : "";
   if (!err) notice(t);
 }
-// opts.timeout: ms after which it is given up, for the requests asked again and again, so one left hanging by a hub that
-// has gone cannot hold back the next.
 // What tells one event in the history from another, as the pages compare lists of them.
 const eventKey = (e) => e.received + " " + e.sensor + " " + e.event;
+// opts.timeout: ms before a repeated request is given up, so one left hanging cannot hold back the next.
 async function call(method, url, body, opts) {
   const signal = opts && opts.timeout && AbortSignal.timeout ? AbortSignal.timeout(opts.timeout) : undefined;
   const r = await fetch(url, { method, body, signal });
@@ -182,8 +193,7 @@ const STATE_WORDS = {
   ltr: tr("Left to right"),
   rtl: tr("Right to left"),
 };
-// One picture: a small preview of it, or of what is shown in its place, and a button with what can be done to it.
-// files maps each file of the sensor's folder to its size and whether it has a preview.
+// One picture's preview (or what shows in its place) and its actions. files: each file's size and whether it has a preview.
 function slot(base, state, delayed, files) {
   const name = state + (delayed ? "-delayed" : "") + ".h264",
     path = base + "/" + name,
@@ -341,12 +351,20 @@ function opens(thumb, path, name) {
 function field(v) {
   return el("input", { type: "text", value: v, maxLength: 24, size: 24 });
 }
-function textPanel(base, number) {
+// "Change the words", built by build(details) the first time it is opened.
+function wordsPanel(build) {
   const d = el("details", null, el("summary", { textContent: tr("Change the words") }));
   let built = false;
-  d.ontoggle = async () => {
-    if (!d.open || built) return;
-    built = true;
+  d.ontoggle = () => {
+    if (d.open && !built) {
+      built = true;
+      build(d);
+    }
+  };
+  return d;
+}
+function textPanel(base, number) {
+  return wordsPanel(async (d) => {
     const t = Object.assign({}, WORDS, { label: "SENSOR " + number }, await readText(base + "/text.json")),
       f = {},
       body = el("tbody");
@@ -383,8 +401,7 @@ function textPanel(base, number) {
         },
       }),
     );
-  };
-  return d;
+  });
 }
 const hm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 function settingsPanel(base, n) {
@@ -483,8 +500,7 @@ function settingsPanel(base, n) {
     }),
   );
 }
-// A node's hardware: its sensor, and where it, a tamper switch and the battery are wired. The pins offered are those the
-// node's chip can use (s2oHardwareValid in the hub's lib/s2o_proto); the node fetches the settings after its next report.
+// A node's hardware: its sensor and wiring, on pins its chip can use (s2oHardwareValid); fetched after its next report.
 const SENSOR_KINDS = [
   [3, tr("RCWL-0516 microwave radar")],
   [4, tr("HC-SR501 passive infrared")],
@@ -769,11 +785,7 @@ function nodePanel(s) {
   );
 }
 function clearPanel() {
-  const d = el("details", null, el("summary", { textContent: tr("Change the words") }));
-  let built = false;
-  d.ontoggle = async () => {
-    if (!d.open || built) return;
-    built = true;
+  return wordsPanel(async (d) => {
     const t = Object.assign({ clear: "ALL CLEAR" }, await readText("text.json")),
       f = field(t.clear);
     d.append(
@@ -792,11 +804,9 @@ function clearPanel() {
         },
       }),
     );
-  };
-  return d;
+  });
 }
-// How the node is doing, from its latest reports, so its card says it without a visit to Nodes and pairing: when it was
-// last heard, or that it went silent, its battery and its signal. esp is /api/espnow's, or null if it could not be read.
+// The node's card status: last heard or silent, battery and signal. esp is /api/espnow's, or null.
 function nodeStatus(mac, esp) {
   if (!esp) return "";
   const { batteryLeft, heardAgo, signal } = window.hub,

@@ -426,7 +426,7 @@ void CamWeb::servicePolls(uint32_t now) {
   }
 }
 
-// ---- file manager ----
+// ---- the web pages ----
 
 // See camKnownHost.
 bool CamWeb::knownHost(const std::string& header) const { return camKnownHost(header, localIp_(), cfg_.hostName, cfg_.setupAddress, extraHosts_); }
@@ -555,21 +555,22 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
   size_t contentLength = 0;
   bool lengthOk = lengthText.empty() || camNumber(lengthText, contentLength);
   // A browser reports a connection closed mid-upload as a bare network error, so read the rest of the body before replying.
-  auto refuse = [&](int code, const char* message, size_t drainLimit = 128 * 1024) {
-    c.out = jsonFail(code, message);
+  auto answerEarly = [&](std::string reply, size_t drainLimit) {
+    c.out = std::move(reply);
     c.answered = true;
     size_t got = c.in.size() - (headEnd + 4);
     c.discardLeft = contentLength > got && contentLength <= drainLimit ? contentLength - got : 0;
     c.drainFrom = now;
     return true;
   };
-  // The same for a missing login, on the requests that are acted on before their body has arrived.
-  auto needLogin = [&](size_t drainLimit) {
-    c.out = unauthorized(c);
-    c.answered = true;
-    size_t got = c.in.size() - (headEnd + 4);
-    c.discardLeft = contentLength > got && contentLength <= drainLimit ? contentLength - got : 0;
-    c.drainFrom = now;
+  auto refuse = [&](int code, const char* message, size_t drainLimit = 128 * 1024) { return answerEarly(jsonFail(code, message), drainLimit); };
+  // A missing login, on the requests that are acted on before their body has arrived.
+  auto needLogin = [&](size_t drainLimit) { return answerEarly(unauthorized(c), drainLimit); };
+  // An upload's bytes that came with its headers, fed through as the rest will be.
+  auto feedFirst = [&]() {
+    std::string first = c.in.substr(headEnd + 4);
+    c.in.clear();
+    feedFirmware(c, first.data(), first.size(), now);
     return true;
   };
   if (!lengthOk) return refuse(400, "the Content-Length is not a number");
@@ -610,10 +611,7 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
     // Video uses the most network memory, and an update short of it fails. The NVR reconnects afterwards.
     video_.closeAll();
     c.firmwareLeft = contentLength;
-    std::string first = c.in.substr(headEnd + 4);
-    c.in.clear();
-    feedFirmware(c, first.data(), first.size(), now);
-    return true;
+    return feedFirst();
   }
   if (method == "PUT" && target == "/api/node-firmware") {  // to storage, read through as it arrives, as it is far larger than memory
     if (!authorized(c, headers)) return needLogin(CAM_MAX_NODE_IMAGE);
@@ -622,10 +620,7 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
     if (firmwareOwner_ || nodeImageOwner_) return refuse(507, "the hub is busy with another update; try again", CAM_MAX_NODE_IMAGE);
     if (!nodes_.images().begin()) return refuse(507, "could not save the file; storage may be full", CAM_MAX_NODE_IMAGE);
     startNodeImage(c, contentLength);
-    std::string first = c.in.substr(headEnd + 4);
-    c.in.clear();
-    feedFirmware(c, first.data(), first.size(), now);
-    return true;
+    return feedFirst();
   }
   if (contentLength > (isApi ? video_.room() : MAX_REQUEST)) {
     if (!isApi) {

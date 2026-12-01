@@ -1,5 +1,4 @@
-// The API's alarm routes: each sensor's and node's settings, the walk test, arming and disarming, test alerts, the
-// Overview, and the event history.
+// The API's alarm routes: sensor and node settings, walk test, arming, test alerts, the Overview and the history.
 #include "cam_web_server.h"
 #include "cam_number.h"
 #include <ctype.h>
@@ -18,8 +17,7 @@
 
 void CamWeb::getEvents(const ApiRequest& r) {
   HttpConn& c = r.c;
-  // The Events page asks every 3 seconds. The browser sends back the tag of the list it has, so an unchanged list costs
-  // the hub nothing to build.
+  // Asked every 3 seconds: an unchanged list is a 304 by its ETag.
   std::string tag = eventsTag();
   if (headerValue(r.headers, "if-none-match") == tag) {
     c.out = "HTTP/1.1 304 Not Modified\r\nETag: " + tag + "\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
@@ -99,8 +97,7 @@ void CamWeb::postNodeSettings(const ApiRequest& r) {
   }
 }
 
-// A node's hardware, set on the Sensors page: checked against the node's chip, and numbered one past both the last set
-// here and what the node runs, so the node fetches it with its next confirmation. The other settings stay.
+// A node's hardware: checked against its chip and numbered past both the last set and what it runs, so it fetches it.
 void CamWeb::postNodeHardware(const ApiRequest& r) {
   HttpConn& c = r.c;
   std::string path = queryParam(r.target, "path");
@@ -145,8 +142,7 @@ void CamWeb::postNodeHardware(const ApiRequest& r) {
     s.hwSet = true;
     s.hw = hw;
     bool ok = camWriteNodeFile(storage_, path, file);
-    // A tamper switch is the node's input 2. A node paired with only its sensor has no folder for it, and the hub would
-    // refuse its alerts as from an unknown sensor.
+    // A tamper switch is input 2, which needs a folder or its alerts are refused as unknown.
     if (ok && hw.tamperPin != S2O_PIN_NONE) ok = storage_.makeDirs(path + "/2");
     if (ok && hw.sensor2 != S2O_SENSOR_NONE) ok = storage_.makeDirs(path + "/3");  // likewise a second sensor, its input 3
     alarm_.rescan();
@@ -217,8 +213,7 @@ void CamWeb::postArm(const ApiRequest& r) {
   }
 }
 
-// A test alert: from the hub, at once; or with from=node, sent by the node itself at its next report, the whole way from
-// where it is mounted, which needs its firmware from v0.6.0 on. stop=1 takes that back.
+// A test alert from the hub at once, or with from=node from the node at its next report (v0.6.0 on); stop=1 cancels it.
 void CamWeb::postTestAlert(const ApiRequest& r) {
   HttpConn& c = r.c;
   std::string path = queryParam(r.target, "path");
