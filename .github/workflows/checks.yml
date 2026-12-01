@@ -23,21 +23,11 @@ jobs:
         with:
           fetch-depth: 0  # tools/version.py names the build with git describe
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
-        with:
-          python-version: '3.12'
-
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
-        with:
-          path: ~/.platformio
-          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+      - uses: ./.github/actions/setup-pio
 
       # The platform is fetched by URL; this refuses one that is not, byte for byte, the one recorded.
       - name: The build platform is the one recorded
         run: python tools/check_platform.py
-
-      - name: Install PlatformIO
-        run: pip install platformio cryptography
 
       # The same quick checks as the pre-push hook: node --check and Prettier on the pages, clang-format on the C++,
       # every setting loaded and saved, and every colour of the pages named.
@@ -75,17 +65,9 @@ jobs:
           fetch-depth: 0  # its releases, by tag
           submodules: true
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+      - uses: ./.github/actions/setup-pio
         with:
-          python-version: '3.12'
-
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
-        with:
-          path: ~/.platformio
-          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'node/platformio.ini') }}
-
-      - name: Install PlatformIO
-        run: pip install platformio cryptography
+          cache-key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'node/platformio.ini') }}
 
       # The node's releases built once, not on every push: their PC builds, in node/.pio/versions, kept while the
       # node's two newest releases stay the same.
@@ -127,19 +109,10 @@ jobs:
         with:
           fetch-depth: 0  # tools/version.py names the build with git describe
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
-        with:
-          python-version: '3.12'
+      - uses: ./.github/actions/setup-pio
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
-        with:
-          path: ~/.platformio
-          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
-
-      - name: Install PlatformIO and ffmpeg
-        run: |
-          pip install platformio cryptography
-          choco install ffmpeg --no-progress -y
+      - name: Install ffmpeg
+        run: choco install ffmpeg --no-progress -y
 
       # Across the millisecond count's wrap, which the board reaches after 49.7 days and no other test runs for: the PC
       # build starts five minutes before it, and again at each restart a test makes.
@@ -158,18 +131,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+      - uses: ./.github/actions/setup-pio
         with:
-          python-version: '3.12'
+          packages: playwright==1.52.0 segno==1.6.1 pillow==13.0.0
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
-        with:
-          path: ~/.platformio
-          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
-
-      - name: Install PlatformIO, the browser and ffmpeg
+      - name: Install the browser and ffmpeg
         run: |
-          pip install platformio cryptography playwright==1.52.0 segno==1.6.1 pillow==13.0.0
           python -m playwright install chromium
           choco install ffmpeg --no-progress -y
 
@@ -209,20 +176,10 @@ jobs:
         with:
           fetch-depth: 0  # tools/version.py names the firmware with git describe
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
-        with:
-          python-version: '3.12'
-
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
-        with:
-          path: ~/.platformio
-          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+      - uses: ./.github/actions/setup-pio
 
       - name: The build platform is the one recorded
         run: python tools/check_platform.py
-
-      - name: Install PlatformIO
-        run: pip install platformio cryptography
 
       - name: Firmware for ${{ matrix.board }}
         run: pio run -e ${{ matrix.board }}
@@ -247,18 +204,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+      - uses: ./.github/actions/setup-pio
         with:
-          python-version: '3.12'
+          packages: gcovr==8.8 playwright==1.52.0 segno==1.6.1
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
-        with:
-          path: ~/.platformio
-          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
-
-      - name: Install PlatformIO, gcovr, the browser and ffmpeg
+      - name: Install the browser and ffmpeg
         run: |
-          pip install platformio cryptography gcovr==8.8 playwright==1.52.0 segno==1.6.1
           python -m playwright install chromium
           choco install ffmpeg --no-progress -y
 
