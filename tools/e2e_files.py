@@ -278,6 +278,27 @@ def every_route_needs_the_login(s):
 
 
 @case(pc=True)
+def a_request_sent_again_gets_a_fresh_nonce_not_a_wrong_password(s):
+    """A browser sends a request again, login and all, when its connection drops, as many do while a page loads. The
+    hub refuses the count it has had, but as stale, with a new nonce, so the browser takes it without asking the person
+    again; told as wrong, the password box came back with the right password. A wrong password is still wrong."""
+    def ask(authorization):
+        c = http.client.HTTPConnection(HOST, WEB, timeout=5)
+        c.request('GET', '/api/info', headers={'Authorization': authorization})
+        r = c.getresponse()
+        r.read()
+        c.close()
+        return r.status, r.getheader('WWW-Authenticate') or ''
+
+    login = login_header('GET', '/api/info')
+    check('a request with the login is taken', ask(login)[0] == 200)
+    code, challenge = ask(login)
+    check('sent again, it is refused, with a new nonce marked stale', code == 401 and 'stale=true' in challenge, (code, challenge))
+    code, challenge = ask(login_header('GET', '/api/info', 'not-the-password'))
+    check('a wrong password is refused as wrong, not stale', code == 401 and 'stale' not in challenge, (code, challenge))
+
+
+@case(pc=True)
 def headers_that_protect_the_pages(s):
     """Never framed by another site, which could lead someone to click Disarm unseen, and the backup never cached."""
     for path in ('/', '/setup'):

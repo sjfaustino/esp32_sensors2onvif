@@ -56,6 +56,10 @@ before that, a new minor version may change settings or the messages.
 
 ### Fixed
 
+- With the Digest login, the browser asked for the password again and again on the first load, the right one
+  included: a page loads more at once than the hub has connections for, the browser sends a request whose connection
+  dropped again, login and all, and the hub took its count, which it had had, as a wrong password. It is refused still,
+  but as stale, with a new nonce, which the browser takes without asking.
 - A node's key could be read through the file API, `GET /api/file?path=<node>/pairing.txt`, by anyone with the hub's
   login, which crosses the network readably, and written over, which silenced the node. Keys leave the hub only
   sealed, in a full backup, as that backup already took for granted: the file API refuses to send one, and writes one

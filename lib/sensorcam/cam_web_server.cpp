@@ -469,7 +469,10 @@ bool CamWeb::authorized(HttpConn& c, const std::string& headers) {
   size_t sp1 = headers.find(' '), sp2 = sp1 == std::string::npos ? sp1 : headers.find_first_of(" \r\n", sp1 + 1);
   std::string method = headers.substr(0, sp1), target = sp2 == std::string::npos ? std::string() : headers.substr(sp1 + 1, sp2 - sp1 - 1);
   CamDigestResult r = webLogin_.check(auth, method, target, HUB_USER, webPassword_, now);
-  c.loginStale = r == CAM_DIGEST_STALE;
+  // A count it has had is refused, but told as stale, with a new nonce: browsers send a request again, login and all, when
+  // its connection drops, as many do while a page loads more at once than the hub has connections for. Told as wrong,
+  // that asked the person for the password again and again, the right one included.
+  c.loginStale = r == CAM_DIGEST_STALE || r == CAM_DIGEST_REPLAY;
   if (r == CAM_DIGEST_OK || r == CAM_DIGEST_WRONG) logins_.note(c.peer, r == CAM_DIGEST_OK, now);
   c.login = r == CAM_DIGEST_OK ? 1 : 0;
   return c.login == 1;
