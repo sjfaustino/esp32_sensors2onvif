@@ -71,7 +71,7 @@ bool camParseNodeInfo(const std::string& text, CamNodeInfo& out) {
     else if (key == "saving")
       info.saving = value == "1";
     else if (key == "restart" && number)
-      info.restart = n < CAM_RESTART_KINDS ? (uint8_t)n : CAM_RESTART_UNKNOWN;
+      info.restart = n < CAM_RESTART_KINDS ? (uint8_t)n : (uint8_t)CAM_RESTART_UNKNOWN;
     else if (key == "restarts" && number && n <= 0xFFFF)
       info.restarts = (uint16_t)n;
     else if (key == "chip" && number && n <= 0xFFFF)

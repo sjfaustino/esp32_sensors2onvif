@@ -440,16 +440,18 @@ void CamWeb::postRestore(const ApiRequest& r) {
         continue;
       }
       size_t eq = line.find('='), comma = line.find(',');
-      uint8_t mac[6], pub[S2O_X25519_LEN], key[S2O_NODE_KEY_LEN];
+      uint8_t mac[6], pub[S2O_X25519_LEN], nodeKey[S2O_NODE_KEY_LEN];
       std::string folder = eq == std::string::npos ? "" : line.substr(8, eq - 8);
       if (comma == std::string::npos || comma < eq || !camParseMac(folder, mac) ||
-          !camParseHex(line.substr(eq + 1, comma - eq - 1), pub, sizeof(pub)) || !camParseHex(line.substr(comma + 1), key, sizeof(key))) {
+          !camParseHex(line.substr(eq + 1, comma - eq - 1), pub, sizeof(pub)) || !camParseHex(line.substr(comma + 1), nodeKey, sizeof(nodeKey))) {
+        crypto_wipe(nodeKey, sizeof(nodeKey));
+        wipe(line);
         wipe(plain);
         c.out = jsonFail(400, "could not restore that file: it is damaged");
         return;
       }
-      pairings.push_back({folder, camPairingText(pub, key)});
-      crypto_wipe(key, sizeof(key));
+      pairings.push_back({folder, camPairingText(pub, nodeKey)});
+      crypto_wipe(nodeKey, sizeof(nodeKey));
       wipe(line);
     }
     wipe(plain);

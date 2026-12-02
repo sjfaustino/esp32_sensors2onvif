@@ -367,8 +367,10 @@ static bool parseBackup(const std::string& text, std::vector<BackupLine>& lines)
 static bool writeBackupLine(const BackupLine& l) {
   return withPrefs(l.key->space, [&](Preferences& p) {
     if (l.key->kind == CAM_KIND_TEXT) return putText(p, l.key->key, l.value.c_str());
-    if (l.key->kind == CAM_KIND_PORT) return p.putUShort(l.key->key, (uint16_t)atoi(l.value.c_str())) == 2;
-    if (l.key->kind == CAM_KIND_INT) return p.putInt(l.key->key, atoi(l.value.c_str())) == 4;
+    uint16_t port = 0;
+    int32_t number = 0;
+    if (l.key->kind == CAM_KIND_PORT) return camNumber(l.value, port) && p.putUShort(l.key->key, port) == 2;
+    if (l.key->kind == CAM_KIND_INT) return camNumber(l.value, number) && p.putInt(l.key->key, number) == 4;
     return p.putBool(l.key->key, l.value == "1") == 1;
   });
 }

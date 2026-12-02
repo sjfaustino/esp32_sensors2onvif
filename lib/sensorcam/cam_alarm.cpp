@@ -591,8 +591,8 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     uint32_t number = 0;
     if (sealed && takeSeal(number)) {
       uint8_t body[S2O_CONFIRMATION_BODY_MAX];
-      int len = s2oConfirmationBody(r, extra, body);
-      slot.len = (uint8_t)camSeal(mac, number, body, len, key, true, slot.message, sealed == S2O_SEALED);
+      int bodyLen = s2oConfirmationBody(r, extra, body);
+      slot.len = (uint8_t)camSeal(mac, number, body, bodyLen, key, true, slot.message, sealed == S2O_SEALED);
     } else {
       slot.len = (uint8_t)camConfirmationInto(mac, r, extra, key, slot.message);
     }
