@@ -47,12 +47,7 @@ def answer(page, accept=True):
 
 def notice(page, text, timeout=5):
     """Waits until the notice at the foot of the page holds text, and says whether it did."""
-    try:
-        page.wait_for_function('t => { const n = document.getElementById("toast"); return !n.hidden && n.textContent.includes(t); }',
-                               arg=text, timeout=timeout * 1000)
-        return True
-    except Exception:
-        return False
+    return wait_js(page, 't => { const n = document.getElementById("toast"); return !n.hidden && n.textContent.includes(t); }', text, timeout)
 
 
 def page_wait(page, condition, timeout=5):
@@ -64,17 +59,24 @@ def page_wait(page, condition, timeout=5):
     return condition()
 
 
+def wait_js(page, fn, arg=None, timeout=30):
+    """Waits until fn, run in the page, is true, and says whether it was. Not wait_for_function, which builds its test
+    with eval: the pages' Content Security Policy refuses that, and the tests would see their own wait as the page's."""
+    def holds():
+        try:
+            return bool(page.evaluate(fn, arg))
+        except Exception:
+            return False
+    return page_wait(page, holds, timeout)
+
+
 def hub_arm():
     return get_json('/api/arm')
 
 
 def wait_text(page, element, text, timeout=5):
     """Waits until the element's text holds text, and says whether it did."""
-    try:
-        page.wait_for_function('([id, t]) => document.getElementById(id).textContent.includes(t)', arg=[element, text], timeout=timeout * 1000)
-        return True
-    except Exception:
-        return False
+    return wait_js(page, '([id, t]) => document.getElementById(id).textContent.includes(t)', [element, text], timeout)
 
 
 def panel(page):
@@ -689,7 +691,7 @@ def test_accessibility(browser, dark=False):
     """Every page, light and dark, without what axe-core counts as a serious or critical fault: missing labels and
     names, too little contrast, broken landmarks, controls that cannot be reached."""
     source = axe_source()
-    page = browser.new_context(http_credentials={'username': 'admin', 'password': PASSWORD},
+    page = browser.new_context(http_credentials={'username': 'admin', 'password': PASSWORD}, bypass_csp=True,  # axe goes in inline
                                color_scheme='dark' if dark else 'light').new_page()
     try:
         page.goto(URL + '#overview')
@@ -858,14 +860,14 @@ def moving_image_note(page):
     """Chooses a GIF for the hub's clear picture, encodes it with the pretend encoder, and gives the dialog's two notes:
     the one on choosing, and the one after encoding."""
     page.goto(URL + '#sensors')
-    page.wait_for_function('() => typeof imageDialog == "function"')
+    check('the page gets there', wait_js(page, '() => typeof imageDialog == "function"'))
     page.evaluate(PRETEND_ENCODER)
     page.evaluate("imageDialog('clear.h264')")
     page.set_input_files('dialog input[type=file]', files=[{'name': 'moving.gif', 'mimeType': 'image/gif', 'buffer': TINY_GIF}])
-    page.wait_for_function("() => /then encode/.test(document.querySelector('dialog').innerText)")
+    check('the page gets there', wait_js(page, "() => /then encode/.test(document.querySelector('dialog').innerText)"))
     chosen = page.locator('dialog').inner_text()
     page.click('dialog button:has-text("Encode and preview")')
-    page.wait_for_function("() => /full quality/.test(document.querySelector('dialog').innerText)")
+    check('the page gets there', wait_js(page, "() => /full quality/.test(document.querySelector('dialog').innerText)"))
     encoded = page.locator('dialog').inner_text()
     page.click('dialog button:has-text("Close")')
     return chosen, encoded
@@ -981,7 +983,7 @@ def test_a_moving_picture_plays_when_shown(page):
         stored += bytes([0, 0, 0, 1, 0x68, 2 + i, 0, 0, 0, 1, 0x65, 0x88, 1 + i])  # not ending in 0, which would be padding
     page.route('**/api/file?path=moving-test.h264', lambda route: route.fulfill(status=200, body=stored))
     page.goto(URL + '#sensors')
-    page.wait_for_function('() => typeof showPicture == "function"')
+    check('the page gets there', wait_js(page, '() => typeof showPicture == "function"'))
     page.evaluate("""() => {
       window.sent = [];
       window.decoded = async (d) => {
@@ -990,7 +992,7 @@ def test_a_moving_picture_plays_when_shown(page):
       };
     }""")
     page.evaluate("showPicture('moving-test.h264', 'Moving')")
-    page.wait_for_function("() => document.querySelector('dialog img.pictureShown:not([hidden])')")
+    check('the page gets there', wait_js(page, "() => document.querySelector('dialog img.pictureShown:not([hidden])')"))
     sent = page.evaluate('sent')
     check('each frame is decoded on its own, with the SPS', len(sent) == 3 and all(s[:6] == [0, 0, 0, 1, 0x67, 1] and s[-1] == 1 + i for i, s in enumerate(sent)), sent)
     shown = set()
@@ -1115,6 +1117,9 @@ class Tab:
 
 
 
+POLICY_BROKEN = []  # what the browser refused the pages, by their Content Security Policy
+
+
 def in_english(browser):
     """Every page the tests open in English, whatever the language of the PC they run on, as Chromium otherwise takes
     it from there and the pages follow it; a test that wants another language says so. And none asks GitHub for the
@@ -1124,6 +1129,7 @@ def in_english(browser):
         def run(*a, **k):
             made = opened(*a, **{'locale': 'en-GB', **k})
             made.route('https://api.github.com/**', lambda r: r.abort())
+            made.on('console', lambda m: 'Content Security Policy' in m.text and POLICY_BROKEN.append(m.text))
             return made
         return run
     for name in ('new_context', 'new_page'):
@@ -1219,6 +1225,7 @@ def main():
                     if len(failures) > before:
                         failed.append(n)
                 browser.close()
+            check('nothing the pages do breaks their Content Security Policy', not POLICY_BROKEN, POLICY_BROKEN[:5])
         finally:
             common.HUB.kill()
             common.HUB.wait()

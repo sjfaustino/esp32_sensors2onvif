@@ -127,14 +127,15 @@ std::string CamWeb::treeJson() {
   return out;
 }
 
-void CamWeb::sendPage(const ApiRequest& r, const uint8_t* page, size_t len, const char* tag, const char* type) {
+void CamWeb::sendPage(const ApiRequest& r, const uint8_t* page, size_t len, const char* tag, const char* type, const char* policy) {
   if (headerValue(r.headers, "if-none-match") == tag)
     r.c.out = std::string("HTTP/1.1 304 Not Modified\r\nETag: ") + tag + "\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
   else
-    sendBody(r.c, type, (const char*)page, len, std::string(PAGE_HEADERS) + "ETag: " + tag + "\r\n");
+    sendBody(r.c, type, (const char*)page, len,
+             std::string(PAGE_HEADERS) + "ETag: " + tag + "\r\n" + (policy ? std::string("Content-Security-Policy: ") + policy + "\r\n" : ""));
 }
 
-void CamWeb::getSetup(const ApiRequest& r) { sendPage(r, CAM_SETUP_PAGE, CAM_SETUP_PAGE_SIZE, CAM_SETUP_PAGE_TAG, HTML_TYPE); }
+void CamWeb::getSetup(const ApiRequest& r) { sendPage(r, CAM_SETUP_PAGE, CAM_SETUP_PAGE_SIZE, CAM_SETUP_PAGE_TAG, HTML_TYPE, CAM_SETUP_PAGE_POLICY); }
 
 void CamWeb::getLang(const ApiRequest& r) {
   std::string file = queryParam(r.target, "file");
@@ -179,7 +180,7 @@ void CamWeb::getRoot(const ApiRequest& r) {
     getFiles(r);
 }
 
-void CamWeb::getFiles(const ApiRequest& r) { sendPage(r, CAM_WEB_PAGE, CAM_WEB_PAGE_SIZE, CAM_WEB_PAGE_TAG, HTML_TYPE); }
+void CamWeb::getFiles(const ApiRequest& r) { sendPage(r, CAM_WEB_PAGE, CAM_WEB_PAGE_SIZE, CAM_WEB_PAGE_TAG, HTML_TYPE, CAM_WEB_PAGE_POLICY); }
 
 void CamWeb::getTree(const ApiRequest& r) {
   HttpConn& c = r.c;

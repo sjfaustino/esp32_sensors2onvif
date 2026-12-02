@@ -140,7 +140,7 @@ class CamWeb {
   bool knownHost(const std::string& hostHeader) const;
   static void sendBody(HttpConn& c, const char* type, const char* data, size_t len, const std::string& extraHeaders = std::string());
   // A built-in page with its ETag, or 304 when the browser has it.
-  static void sendPage(const ApiRequest& r, const uint8_t* page, size_t len, const char* tag, const char* type);
+  static void sendPage(const ApiRequest& r, const uint8_t* page, size_t len, const char* tag, const char* type, const char* policy = nullptr);
   static void reply(HttpConn& c, int status, const char* type, std::string body, const std::string& extraHeaders = std::string());
   bool sendFile(HttpConn& c, const std::string& path, const char* type);  // false when there is no such file
   void shortOfMemory(HttpConn& c);

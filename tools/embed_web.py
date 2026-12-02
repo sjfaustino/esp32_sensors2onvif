@@ -67,6 +67,24 @@ def inline(folder, name, languages):
     return page
 
 
+# Each page's Content Security Policy, so a script slipped into a page does not run; tools/e2e_pages.py fails on anything
+# the pages do that it refuses. Scripts: the page's own, which are inline, by their hashes; the
+# hub's; and blobs, for the picture encoder, which a page fetches from the CDN and checks before running it, and its
+# WebAssembly. Connections: the hub, the encoder's CDN, and GitHub for the release check.
+POLICY = ("default-src 'self'; script-src 'self' {hashes} blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; "
+          "connect-src 'self' https://cdn.jsdelivr.net https://api.github.com; img-src 'self' data: blob:; "
+          "style-src 'self' 'unsafe-inline'; manifest-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; "
+          "form-action 'self'")
+
+
+def policy(page):
+    """The page's policy, allowing each script inside it that runs (not one of type text/plain) by its SHA-256."""
+    import base64
+    scripts = re.findall(r'<script(?![^>]*type="text/plain")[^>]*>(.*?)</script>', page, re.S)
+    hashes = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(s.encode('utf-8')).digest()).decode() + "'" for s in scripts)
+    return POLICY.format(hashes=hashes)
+
+
 def c_bytes(name, packed):
     out = [f'static const uint8_t {name}[] = {{']
     for i in range(0, len(packed), 24):
@@ -87,10 +105,12 @@ def generate(root):
     out = ['// Written by tools/embed_web.py from the files in web/ and i18n/ on every build; not kept in git.',
            '#include "cam_web.h"', '']
     for name, var in PAGES:
-        packed = gzip.compress(inline(folder, name, languages).encode('utf-8'), compresslevel=9, mtime=0)
+        page = inline(folder, name, languages)
+        packed = gzip.compress(page.encode('utf-8'), compresslevel=9, mtime=0)
         out += [line.replace('static const', 'const', 1) for line in c_bytes(var, packed)]
         out.append(f'const size_t {var}_SIZE = sizeof({var});')
         out.append(f'const char {var}_TAG[] = {tag(packed)};  // its ETag')
+        out.append(f'const char {var}_POLICY[] = "{policy(page)}";')
         out.append('')
         print(f'web/{name}.html: {len(packed)} bytes gzipped')
     keep = setup_keys(root) if cats else set()
