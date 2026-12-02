@@ -82,7 +82,9 @@ jobs:
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
-        run: py tools/update_hub.py $env:HUB_HOST --env esp32s3 --wait-alert 15 ${{ github.event_name != 'workflow_run' && '--if-behind' || '' }}
+        # Not when the hub runs this commit or one after it: main fast-forwarded to a commit the working branch already
+        # put on would otherwise restart the hub for nothing, or take it back to an older build.
+        run: py tools/update_hub.py $env:HUB_HOST --env esp32s3 --wait-alert 15 --if-behind
 
       - name: What only the board can show
         if: steps.reach.outputs.ok == 'true' && steps.update.outputs.updated != 'false'

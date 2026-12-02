@@ -200,7 +200,7 @@ def main():
     parser.add_argument('--wait-alert', type=float, default=0, metavar='MIN',
                         help='minutes to wait for an alert on the hub to end before giving up (default 0: give up at once)')
     parser.add_argument('--if-behind', action='store_true',
-                        help='do nothing if the hub runs this commit already, or one after it, as a scheduled run catching up')
+                        help='do nothing if the hub runs this commit already, or one after it, as CI does')
     args = parser.parse_args()
 
     hub = Hub(args.host, password(), args.port)
