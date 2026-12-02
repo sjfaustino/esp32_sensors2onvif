@@ -393,7 +393,7 @@ def test_settings_pages(page):
     node = SENSOR.split('/')[0]
     check("a node's name on the Sensors page opens its own page", page.evaluate('location.hash') == '#node:' + node
           and node in page.text_content('#ndFacts'), page.evaluate('location.hash'))
-    check('which shows each of its sensors', page.locator('#ndSensors section').count() >= 1)
+    check('which shows each of its sensors', page_wait(page, lambda: page.locator('#ndSensors section').count() >= 1))
     # Placed, the page shows the signal in large type, or that it waits for the node; stopped, it is gone.
     page.click('#ndPlace')
     check('Place it starts placing the node', wait_text(page, 'ndPlace', 'Stop placing it', 10) and page.is_visible('#ndPlaced'),
