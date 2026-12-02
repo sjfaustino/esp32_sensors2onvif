@@ -404,10 +404,8 @@
     readyItems,
     showStatus,
     statusLost,
-    loadStatus,
     repeat,
     empty,
-    size,
     markDirty,
   };
   firsts.forEach(

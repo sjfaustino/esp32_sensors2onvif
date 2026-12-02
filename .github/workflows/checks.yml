@@ -134,11 +134,7 @@ jobs:
       - uses: ./.github/actions/setup-pio
         with:
           packages: playwright==1.52.0 segno==1.6.1 pillow==13.0.0
-
-      - name: Install the browser and ffmpeg
-        run: |
-          python -m playwright install chromium
-          choco install ffmpeg --no-progress -y
+          browser: 'true'
 
       # In a real browser: arming, disarming and the test alerts, on the pages, the hub and a pretend NVR.
       - name: The web pages in a browser
@@ -207,11 +203,7 @@ jobs:
       - uses: ./.github/actions/setup-pio
         with:
           packages: gcovr==8.8 playwright==1.52.0 segno==1.6.1
-
-      - name: Install the browser and ffmpeg
-        run: |
-          python -m playwright install chromium
-          choco install ffmpeg --no-progress -y
+          browser: 'true'
 
       - name: Measure
         run: |

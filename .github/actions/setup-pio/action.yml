@@ -11,6 +11,10 @@ inputs:
     description: The PlatformIO cache's key, when it should hash more than platformio.ini
     required: false
     default: ''
+  browser:
+    description: "'true' installs Chromium for Playwright and ffmpeg, for the page tests"
+    required: false
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -26,3 +30,10 @@ runs:
     - name: Install PlatformIO
       shell: bash
       run: pip install platformio cryptography ${{ inputs.packages }}
+
+    - name: Install the browser and ffmpeg
+      if: inputs.browser == 'true'
+      shell: pwsh
+      run: |
+        python -m playwright install chromium
+        choco install ffmpeg --no-progress -y
