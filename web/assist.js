@@ -256,8 +256,7 @@
         if (name.value.trim())
           await call("POST", "/api/sensor-settings?path=" + path, "name=" + encodeURIComponent(name.value.trim()));
       } catch (e) {
-        msg.className = "portMsg err";
-        msg.textContent = e.message;
+        showMsg(msg, e.message, true);
         return;
       }
       const base =

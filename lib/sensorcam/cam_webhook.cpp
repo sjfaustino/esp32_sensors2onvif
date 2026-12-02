@@ -33,8 +33,7 @@ void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
             j.str("time", clockOk, clockOk ? iso(now) : std::string()).str("hub", cfg_.hostName).str("message", message);
           }));
   } catch (const std::bad_alloc&) {
-    failures_.note();
-    hooks_.dropOne();
+    droppedForMemory();
   }
 }
 
@@ -52,9 +51,14 @@ void CamWebhookSender::notifyHub(CamEventKind kind, const std::string& detail, c
             j.str("time", clockOk, clockOk ? iso(now) : std::string()).str("hub", cfg_.hostName).str("message", message);
           }));
   } catch (const std::bad_alloc&) {
-    failures_.note();
-    hooks_.dropOne();
+    droppedForMemory();
   }
+}
+
+// A message there was no memory for: counted as dropped, and as memory running out.
+void CamWebhookSender::droppedForMemory() {
+  failures_.note();
+  hooks_.dropOne();
 }
 
 // Each sensor with a problem now, as "Gate: silent", for the daily check and the weekly summary.
@@ -216,8 +220,7 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
           }));
     chip_->healthDayStart();  // told: the next daily check tells the low from here
   } catch (const std::bad_alloc&) {
-    failures_.note();
-    hooks_.dropOne();
+    droppedForMemory();
   }
 }
 
@@ -247,8 +250,7 @@ bool CamWebhookSender::weeklySummary(uint32_t now, bool force) {
     alarm_.log().scanBegin(weekly_->scan, t - 7 * 86400, 2000);
     return true;
   } catch (const std::bad_alloc&) {
-    failures_.note();
-    hooks_.dropOne();
+    droppedForMemory();
     return false;
   }
 }
@@ -279,8 +281,7 @@ void CamWebhookSender::weeklyStep(uint32_t now) {
     });
     if (over) weeklyFinish(w, now);
   } catch (const std::bad_alloc&) {  // the summary is given up, counted as a dropped message
-    failures_.note();
-    hooks_.dropOne();
+    droppedForMemory();
     w.scan.part = 3;
   }
   if (w.scan.part > 2) weekly_.reset();

@@ -202,18 +202,15 @@
       );
       walkTick();
     } catch (e) {
-      $("walkMsg").className = "portMsg err";
-      $("walkMsg").textContent = e.message;
+      showMsg($("walkMsg"), e.message, true);
     }
   };
   $("walkStop").onclick = async () => {
     try {
       await walkAll(true);
-      $("walkMsg").className = "portMsg";
-      $("walkMsg").textContent = tr("Stopped. What fired stays listed until you leave this page.");
+      showMsg($("walkMsg"), tr("Stopped. What fired stays listed until you leave this page."));
     } catch (e) {
-      $("walkMsg").className = "portMsg err";
-      $("walkMsg").textContent = e.message;
+      showMsg($("walkMsg"), e.message, true);
     }
   };
   function setWalk(on) {

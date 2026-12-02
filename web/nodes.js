@@ -4,7 +4,7 @@
   let espTimer = 0;
   async function loadEsp() {
     try {
-      const j = await (await fetch("/api/espnow")).json();
+      const j = await call("GET", "/api/espnow");
       fill("espInfo", [
         [tr("Hub MAC address"), j.mac],
         [tr("WiFi channel"), j.channel],
@@ -387,8 +387,7 @@
       f = $("nfFile").files[0];
     m.className = "portMsg";
     if (!f) {
-      m.className = "portMsg err";
-      m.textContent = tr("Choose a node's firmware .bin file first.");
+      showMsg(m, tr("Choose a node's firmware .bin file first."), true);
       return;
     }
     m.textContent = tr("Uploading. Keep this page open.");

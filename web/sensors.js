@@ -7,6 +7,11 @@ function el(tag, props, ...kids) {
   e.append(...kids);
   return e;
 }
+// A message under a form: text, in red when err.
+function showMsg(m, text, err) {
+  m.className = "portMsg" + (err ? " err" : "");
+  m.textContent = text;
+}
 // An SVG chart of W by H; add(tag, attrs, text, to) appends an element to it, or to to, and returns it.
 function svgChart(W, H) {
   const ns = "http://www.w3.org/2000/svg",

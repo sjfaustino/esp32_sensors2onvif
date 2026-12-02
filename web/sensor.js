@@ -125,17 +125,21 @@
     );
   }
 
-  // Its readings from battery.txt, one every 6 hours, as a line over time.
-  async function drawBattery(node, box = $("snBattery")) {
-    let points = [];
+  // A node's log as rows of n numbers, each kept when good(row); none when it cannot be read.
+  async function readLog(node, file, n, good) {
     try {
-      const r = await fetch("/api/file?path=" + node + "/battery.txt");
+      const r = await fetch("/api/file?path=" + node + "/" + file);
       if (r.ok)
-        points = (await r.text())
+        return (await r.text())
           .split("\n")
           .map((l) => l.split(" ").map(Number))
-          .filter((p) => p.length == 2 && p[0] > 0 && p[1] >= 0);
+          .filter((p) => p.length == n && p[0] > 0 && good(p));
     } catch (e) {}
+    return [];
+  }
+  // Its readings from battery.txt, one every 6 hours, as a line over time.
+  async function drawBattery(node, box = $("snBattery")) {
+    const points = await readLog(node, "battery.txt", 2, (p) => p[1] >= 0);
     if (points.length < 2) {
       box.replaceChildren(
         el("p", { className: "note", textContent: tr("Not enough readings yet: the hub keeps one every 6 hours.") }),
@@ -161,15 +165,7 @@
 
   // The week's hourly signal from signal.txt: average and weakest, against the strong and weak lines.
   async function drawSignal(node, box) {
-    let points = [];
-    try {
-      const r = await fetch("/api/file?path=" + node + "/signal.txt");
-      if (r.ok)
-        points = (await r.text())
-          .split("\n")
-          .map((l) => l.split(" ").map(Number))
-          .filter((p) => p.length == 3 && p[0] > 0 && p[1] < 0);
-    } catch (e) {}
+    const points = await readLog(node, "signal.txt", 3, (p) => p[1] < 0);
     if (points.length < 2) {
       box.replaceChildren(
         el("p", { className: "note", textContent: tr("Not enough hours yet: the hub keeps each hour's signal.") }),
@@ -262,11 +258,9 @@
   $("snTest").onclick = async () => {
     try {
       await call("POST", "/api/test-alert?path=" + shown, "x=1");
-      $("snMsg").className = "portMsg";
-      $("snMsg").textContent = tr("Test alert sent. The NVR should now record it: check that the recording is there.");
+      showMsg($("snMsg"), tr("Test alert sent. The NVR should now record it: check that the recording is there."));
     } catch (e) {
-      $("snMsg").className = "portMsg err";
-      $("snMsg").textContent = e.message;
+      showMsg($("snMsg"), e.message, true);
     }
   };
 

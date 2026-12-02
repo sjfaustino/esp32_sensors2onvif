@@ -24,8 +24,7 @@
       const r = await fetch(url, { method: method || "POST", body });
       const j = await r.json();
       if (!r.ok) {
-        m.className = "portMsg err";
-        m.textContent = hubSaid(j);
+        showMsg(m, hubSaid(j), true);
         return false;
       }
       if (done) m.textContent = typeof done == "function" ? done(j) : done;
@@ -33,8 +32,7 @@
       if (form) markClean(form.dataset.save);
       return j || true;
     } catch (e) {
-      m.className = "portMsg err";
-      m.textContent = failed || tr("The hub did not answer. Try again.");
+      showMsg(m, failed || tr("The hub did not answer. Try again."), true);
       return false;
     }
   }
@@ -532,8 +530,7 @@
     const m = $("needPwMsg"),
       pw = $("needPw").value;
     if (pw != $("needPw2").value) {
-      m.className = "portMsg err";
-      m.textContent = tr("The two passwords differ.");
+      showMsg(m, tr("The two passwords differ."), true);
       return;
     }
     if (

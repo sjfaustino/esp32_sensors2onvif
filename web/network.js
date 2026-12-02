@@ -88,8 +88,7 @@
         img.src = url;
         img.classList.remove("off");
         liveSeq = seq;
-        m.className = "portMsg";
-        m.textContent = "";
+        showMsg(m, "");
       }
     } catch (e) {
       wait = e.soon ? 500 : 5000;
@@ -111,7 +110,7 @@
   }
   async function loadNvr() {
     try {
-      const n = await (await fetch("/api/nvr")).json();
+      const n = await call("GET", "/api/nvr");
       $("nvrIp").value = n.ip;
       $("nvrWarn").hidden = !!n.ip;
       const state = (on) => (!n.ip ? tr("Enter the NVR's IP address") : on ? tr("Connected") : tr("Not connected"));
@@ -127,7 +126,7 @@
   };
   async function loadNet() {
     try {
-      const n = await (await fetch("/api/network")).json();
+      const n = await call("GET", "/api/network");
       $("netType").value = n.type;
       $("netMode").value = n.dhcp ? "dhcp" : "static";
       $("netIp").value = n.ip;

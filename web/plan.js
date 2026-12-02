@@ -117,10 +117,7 @@ const plan = (() => {
     throw new Error(tr("That picture is too detailed to fit the hub's 32 KB. Try a simpler drawing, or crop it."));
   }
 
-  const msg = (text, err) => {
-    $("planMsg").className = "portMsg" + (err ? " err" : "");
-    $("planMsg").textContent = text;
-  };
+  const msg = (text, err) => showMsg($("planMsg"), text, err);
 
   async function refresh() {
     try {

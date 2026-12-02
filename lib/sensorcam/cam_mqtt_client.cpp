@@ -43,6 +43,11 @@ static const int DISCOVERY_STEPS = HUB_STEPS + CAM_MAX_SENSORS * SLOT_STEPS;
 static const char* const SENSOR_PART[SENSOR_PARTS] = {"alert", "battery", "signal", "problem", "events", "test"};
 static const char* const SENSOR_COMPONENT[SENSOR_PARTS] = {"binary_sensor", "sensor", "sensor", "binary_sensor", "event", "button"};
 // Both event entities list every camEventName, as Home Assistant refuses an event type it was not told of.
+static void eventTypes(CamJson& j) {
+  j.array("event_types");
+  for (const char* type : camEventNames()) j.str(type);
+  j.end();
+}
 
 // A sensor in topics and ids: its MAC address in lower-case hex, and its input.
 static std::string sensorKey(const uint8_t mac[6], uint8_t input) {
@@ -405,11 +410,7 @@ bool CamMqttClient::discoveryStep(int step, std::string& out) {
           common(j, id, NAMES[step], base + "/hub/" + (step == 2 ? "event" : "state"));
           if (step == 0) j.str("device_class", "motion").str("value_template", "{{ value_json.alert }}");
           if (step == 1) j.str("device_class", "connectivity").str("entity_category", "diagnostic").str("value_template", "{{ value_json.nvr }}");
-          if (step == 2) {
-            j.array("event_types");
-            for (const char* type : camEventNames()) j.str(type);
-            j.end();
-          }
+          if (step == 2) eventTypes(j);
           if (step == 3) {  // no code: Home Assistant guards who may use it
             j.str("value_template", "{{ value_json.alarm }}").str("command_topic", base + "/armed/set").str("payload_arm_away", "ARM_AWAY");
             j.str("payload_arm_home", "ARM_HOME").str("payload_disarm", "DISARM").array("supported_features").str("arm_away").str("arm_home").end();
@@ -482,11 +483,7 @@ bool CamMqttClient::discoveryStep(int step, std::string& out) {
           .str("value_template", "{{ value_json.rssi }}");
     if (part == 3)
       j.str("device_class", "problem").str("value_template", "{{ value_json.problem }}").str("json_attributes_topic", base + "/" + key + "/state");
-    if (part == 4) {
-      j.array("event_types");
-      for (const char* type : camEventNames()) j.str(type);
-      j.end();
-    }
+    if (part == 4) eventTypes(j);
     j.object("device").array("identifiers").str(hubId + "_" + key).end().str("name", s.name.empty() ? "Sensor " + sensor : s.name);
     j.str("model", "Sensor input " + std::to_string(s.input)).str("via_device", hubId).end();
   });

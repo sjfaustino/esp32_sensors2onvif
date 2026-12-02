@@ -28,6 +28,10 @@ static std::string percentDecode(const std::string& s) {
 }
 
 std::string CamWeb::ApiRequest::field(const char* name) const { return percentDecode(queryParam(form(), name)); }
+bool CamWeb::ApiRequest::node(uint8_t mac[6]) const {
+  std::string path = queryParam(target, "path");
+  return camClassifyPath(path) == CAM_PATH_NODE && camParseMac(path, mac);
+}
 
 bool CamWeb::ApiRequest::has(const char* name) const {
   std::string f = form(), key = std::string(name) + "=";

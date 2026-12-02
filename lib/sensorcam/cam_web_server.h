@@ -121,6 +121,7 @@ class CamWeb {
     // A posted form's field, decoded, as every page sends its values through encodeURIComponent; "" when absent.
     std::string field(const char* name) const;
     bool has(const char* name) const;                                      // the form carries this field, even empty
+    bool node(uint8_t mac[6]) const;                                       // ?path= names a node's folder, whose MAC address goes into mac
     std::string form() const { return "?" + std::string(body, bodyLen); }  // so queryParam can read a posted form
   };
 

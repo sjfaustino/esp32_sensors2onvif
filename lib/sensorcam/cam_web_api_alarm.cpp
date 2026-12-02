@@ -152,11 +152,10 @@ void CamWeb::postNodeHardware(const ApiRequest& r) {
 
 void CamWeb::postWalkTest(const ApiRequest& r) {
   HttpConn& c = r.c;
-  std::string path = queryParam(r.target, "path");
   uint8_t mac[6];
   time_t t = chip_->wallTime();
   bool stop = r.field("stop") == "1";
-  if (camClassifyPath(path) != CAM_PATH_NODE || !camParseMac(path, mac) || !table_.findNode(mac)) {
+  if (!r.node(mac) || !table_.findNode(mac)) {
     c.out = jsonFail(404, "no such node");
   } else if (t < CAM_CLOCK_VALID_AFTER) {
     c.out = jsonFail(409, "the hub's clock is not set yet, and the node needs it to know when the walk test ends");
@@ -168,24 +167,14 @@ void CamWeb::postWalkTest(const ApiRequest& r) {
 
 // Placing a node: for 5 minutes it reports every 2 s, so its page shows the signal where it is held. stop=1 ends it.
 void CamWeb::postPlaceNode(const ApiRequest& r) {
-  HttpConn& c = r.c;
-  std::string path = queryParam(r.target, "path");
   uint8_t mac[6];
-  if (camClassifyPath(path) != CAM_PATH_NODE || !camParseMac(path, mac) || !alarm_.setPlacing(mac, r.field("stop") != "1"))
-    c.out = jsonFail(404, "no such node");
-  else
-    c.out = jsonOk(JSON_OK);
+  r.c.out = r.node(mac) && alarm_.setPlacing(mac, r.field("stop") != "1") ? jsonOk(JSON_OK) : jsonFail(404, "no such node");
 }
 
 // Finding a node: it blinks at its next report. stop=1 takes the ask back.
 void CamWeb::postFindNode(const ApiRequest& r) {
-  HttpConn& c = r.c;
-  std::string path = queryParam(r.target, "path");
   uint8_t mac[6];
-  if (camClassifyPath(path) != CAM_PATH_NODE || !camParseMac(path, mac) || !alarm_.setFinding(mac, r.field("stop") != "1"))
-    c.out = jsonFail(404, "no such node");
-  else
-    c.out = jsonOk(JSON_OK);
+  r.c.out = r.node(mac) && alarm_.setFinding(mac, r.field("stop") != "1") ? jsonOk(JSON_OK) : jsonFail(404, "no such node");
 }
 
 void CamWeb::getArm(const ApiRequest& r) {

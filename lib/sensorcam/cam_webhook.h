@@ -47,6 +47,7 @@ class CamWebhookSender {
 
  private:
   std::vector<std::string> sensorProblems() const;
+  void droppedForMemory();
   void start(uint32_t now);
 
   const CamConfig& cfg_;

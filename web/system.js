@@ -22,7 +22,7 @@
   $("tmMode").onchange = timeState;
   async function tickTime() {
     try {
-      const t = await (await fetch("/api/time")).json();
+      const t = await call("GET", "/api/time");
       $("tmNow").value = t.synced ? t.local : tr("Not set yet");
       return t;
     } catch (e) {
@@ -55,8 +55,7 @@
       ":" +
       two(d.getSeconds());
     const m = $("tmMsg");
-    m.className = "portMsg";
-    m.textContent = tr("Read from this PC. Press Save to set the hub to this time.");
+    showMsg(m, tr("Read from this PC. Press Save to set the hub to this time."));
     window.hub.markDirty($("saveTime"));
   };
   $("saveTime").onclick = async () => {
@@ -65,8 +64,7 @@
       v = $("tmManual").value;
     m.className = "portMsg";
     if (manual && !v) {
-      m.className = "portMsg err";
-      m.textContent = tr("Enter the date and time, or use Read from this PC.");
+      showMsg(m, tr("Enter the date and time, or use Read from this PC."), true);
       return;
     }
     let body =
@@ -83,7 +81,7 @@
   };
   async function loadSchedule() {
     try {
-      const s = await (await fetch("/api/schedule")).json();
+      const s = await call("GET", "/api/schedule");
       $("rbOn").checked = s.on;
       $("rbDay").value = s.day;
       $("rbTime").value = two(Math.floor(s.minute / 60)) + ":" + two(s.minute % 60);
@@ -94,8 +92,7 @@
       v = $("rbTime").value;
     m.className = "portMsg";
     if (!v) {
-      m.className = "portMsg err";
-      m.textContent = tr("Enter a time.");
+      showMsg(m, tr("Enter a time."), true);
       return;
     }
     const minute = Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
@@ -275,7 +272,7 @@
     send($("ledMsg"), "/api/leds/test", "led=rgb", tr("The RGB LED shows red, green, then blue, a second each."));
   async function loadDevice() {
     try {
-      const j = await (await fetch("/api/device")).json();
+      const j = await call("GET", "/api/device");
       if (Date.now() - historyAt >= 60000) loadHistory();
       fill(
         "devInfo",
@@ -524,8 +521,7 @@
       saveFile(await sealedSettings(p, m), "hub-settings.txt");
       m.textContent = tr("Saved, sealed with your passphrase. Keep the passphrase apart from the file.");
     } catch (e) {
-      m.className = "portMsg err";
-      m.textContent = e.message;
+      showMsg(m, e.message, true);
     }
   };
   $("fbSave").onclick = async () => {
@@ -571,8 +567,7 @@
         n: files.length,
       });
     } catch (e) {
-      m.className = "portMsg err";
-      m.textContent = e.message;
+      showMsg(m, e.message, true);
     }
   };
   $("fbLoad").onclick = async () => {
@@ -580,8 +575,7 @@
       f = $("fbFile").files[0];
     m.className = "portMsg";
     if (!f) {
-      m.className = "portMsg err";
-      m.textContent = tr("Choose a full backup .tar file first.");
+      showMsg(m, tr("Choose a full backup .tar file first."), true);
       return;
     }
     if (
@@ -638,8 +632,7 @@
       if (failed.length) m.className = "portMsg err";
       setTimeout(() => location.reload(), 15000);
     } catch (e) {
-      m.className = "portMsg err";
-      m.textContent = e.message;
+      showMsg(m, e.message, true);
     }
   };
   // A newer release from GitHub, asked by this browser at most once a day and kept on this device; the board's file is
@@ -704,8 +697,7 @@
       f = $("fwFile").files[0];
     m.className = "portMsg";
     if (!f) {
-      m.className = "portMsg err";
-      m.textContent = tr("Choose a firmware .bin file first.");
+      showMsg(m, tr("Choose a firmware .bin file first."), true);
       return;
     }
     if (
@@ -761,8 +753,7 @@
       f = $("rsFile").files[0];
     m.className = "portMsg";
     if (!f) {
-      m.className = "portMsg err";
-      m.textContent = tr("Choose a backup file first.");
+      showMsg(m, tr("Choose a backup file first."), true);
       return;
     }
     if (

@@ -11,13 +11,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = os.environ.get('E2E_EXE') or os.path.join(ROOT, '.pio', 'build', 'host', 'program.exe')  # tools/coverage.py names its own
 
 
+def signing_key(key_file='test/firmware-test-key.pem'):
+    from cryptography.hazmat.primitives import serialization
+    with open(os.path.join(ROOT, key_file), 'rb') as f:
+        return serialization.load_pem_private_key(f.read(), password=None)
+
+
 def signed(image, release=4000, key_file='test/firmware-test-key.pem'):
     """The image signed for the PC build, which takes updates signed with the test key from release 0.4.0 (4000) on
     (tools/sign_firmware.py). release=None signs it as before release numbers."""
     import sign_firmware
-    from cryptography.hazmat.primitives import serialization
-    with open(os.path.join(ROOT, key_file), 'rb') as f:
-        key = serialization.load_pem_private_key(f.read(), password=None)
+    key = signing_key(key_file)
     if release is None:  # the first signed format, without a release number
         import hashlib
         return image + key.sign(sign_firmware.CONTEXT + hashlib.sha512(image).digest()) + sign_firmware.MAGIC
@@ -27,9 +31,7 @@ def signed(image, release=4000, key_file='test/firmware-test-key.pem'):
 def signed_node(image, release=0, key_file='test/firmware-test-key.pem'):
     """A node's firmware signed with the test key, as the node project's (sign_firmware.py --node)."""
     import sign_firmware
-    from cryptography.hazmat.primitives import serialization
-    with open(os.path.join(ROOT, key_file), 'rb') as f:
-        return sign_firmware.sign(image, serialization.load_pem_private_key(f.read(), password=None), release, node=True)
+    return sign_firmware.sign(image, signing_key(key_file), release, node=True)
 
 
 def other_key_signed(image):
