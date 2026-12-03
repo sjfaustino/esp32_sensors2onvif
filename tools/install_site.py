@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # Each board the release workflow builds: its PlatformIO environment, and the chip ESP Web Tools checks it is put on.
-BOARDS = {'esp32s3': 'ESP32-S3', 'esp32_16mb': 'ESP32', 'esp32dev': 'ESP32'}
+BOARDS = {'esp32s3': 'ESP32-S3'}
 
 
 def main(tag, assets, out):

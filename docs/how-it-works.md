@@ -40,7 +40,7 @@ tag, so the page's request every 3 seconds is answered "not changed" until an ev
 changed is built at its exact size. Video is sent a packet at a time straight from the picture, and files and snapshots are read from storage as they are
 sent, so the only picture-sized buffer is the one the pictures load into; a stream partway through a picture that is
 being replaced drops the rest of that frame, and the next one plays. During a firmware upload the hub closes its video streams and takes no new
-connections until the upload ends: on a board without PSRAM, an upload beside a running stream could use up the memory
+connections until the upload ends: an upload beside a running stream could use up the network's memory
 and stop the hub.
 
 ## Checking delivery, and replaying what the NVR missed

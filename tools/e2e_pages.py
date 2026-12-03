@@ -545,18 +545,18 @@ def test_the_encoders_worker_may_do_what_it_does(page):
 def test_status_lights(page):
     """Device info sets the status LEDs' pins, from a list that starts with None, and lights each alone as a test."""
     page.goto(URL + '#device')
-    page.wait_for_selector('#ledGreen option[value="32"]', state='attached', timeout=10000)
+    page.wait_for_selector('#ledGreen option[value="4"]', state='attached', timeout=10000)
     check('the LEDs start as None, the first choice', page.input_value('#ledGreen') == '-1' and page.input_value('#ledRed') == '-1')
     try:
-        page.select_option('#ledGreen', '32')
-        page.select_option('#ledRed', '33')
+        page.select_option('#ledGreen', '4')
+        page.select_option('#ledRed', '5')
         page.click('#saveLeds')
-        check('their pins are saved', page_wait(page, lambda: get_json('/api/leds')['red'] == 33), page.text_content('#ledMsg'))
+        check('their pins are saved', page_wait(page, lambda: get_json('/api/leds')['red'] == 5), page.text_content('#ledMsg'))
         page.click('#testGreen')
         check('and the test says what it lights', page_wait(page, lambda: 'green LED' in page.text_content('#ledMsg')), page.text_content('#ledMsg'))
-        page.select_option('#ledRgb', '25')
+        page.select_option('#ledRgb', '48')
         page.click('#saveLeds')
-        check('an RGB LED is saved too', page_wait(page, lambda: get_json('/api/leds')['rgb'] == 25), page.text_content('#ledMsg'))
+        check('an RGB LED is saved too', page_wait(page, lambda: get_json('/api/leds')['rgb'] == 48), page.text_content('#ledMsg'))
         page.click('#testRgb')
         check('and its test says its colours', page_wait(page, lambda: 'RGB LED' in page.text_content('#ledMsg')), page.text_content('#ledMsg'))
     finally:
@@ -669,7 +669,7 @@ def test_a_newer_release_is_offered(page):
     files = 'https://github.com/sjfaustino/esp32_sensors2onvif/releases/download/v0.9.0/'
     release = {'tag_name': 'v0.9.0', 'html_url': 'https://github.com/sjfaustino/esp32_sensors2onvif/releases/tag/v0.9.0',
                'assets': [{'name': f'sensors2onvif-v0.9.0-{b}.bin', 'browser_download_url': f'{files}{b}.bin'}
-                          for b in ('esp32_16mb', 'esp32dev', 'esp32s3')]}
+                          for b in ('esp32s3',)]}
     asked = []
 
     def answer(route):
@@ -681,7 +681,7 @@ def test_a_newer_release_is_offered(page):
     text = page.text_content('#fwNew')
     check('a newer release is offered, saying what the hub runs', 'v0.9.0' in text and get_json('/api/info')['version'] in text, text)
     link = page.get_attribute('#fwNew a[href$=".bin"]', 'href')
-    check("with the file for this hub's board", link == files + 'esp32_16mb.bin', link)
+    check("with the file for this hub's board", link == files + 'esp32s3.bin', link)
     page.reload()
     page.wait_for_selector('#fwNew', state='visible', timeout=10000)
     check('and GitHub is asked once a day, not on each visit', len(asked) == 1, asked)

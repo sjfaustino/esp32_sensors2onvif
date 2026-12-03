@@ -12,7 +12,7 @@
 #include <vector>
 #include "cam_frames.h"
 
-const size_t CAM_MAX_FRAME = 32 * 1024;  // one frame of a picture; on a board without PSRAM, the whole picture buffer
+const size_t CAM_MAX_FRAME = 32 * 1024;  // one frame of a picture; the whole picture buffer when the larger could not be had
 // A moving picture: up to this many keyframes at CAM_FPS, with PSRAM; without it, one frame (CamConfig::pictureMax).
 const int CAM_MAX_FRAMES = 20;
 const size_t CAM_MAX_PICTURE = CAM_MAX_FRAMES * CAM_MAX_FRAME + 1024;

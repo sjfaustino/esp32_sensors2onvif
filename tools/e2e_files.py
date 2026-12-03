@@ -217,17 +217,17 @@ def status_light_pins(s):
     can be lit alone to check its wiring. On the PC build only, so a board's pins are never driven by a test."""
     leds = get_json('/api/leds')
     check('no status LEDs until they are set, with the pins the board can spare',
-          leds['green'] == -1 and leds['red'] == -1 and 32 in leds['pins'] and 6 not in leds['pins'] and 0 not in leds['pins'], leds)
-    check("a pin the board needs, such as the flash's, is refused", api('POST', '/api/leds', 'green=6&red=-1&lowOn=0')[0] == 400)
-    check('so are both LEDs on one pin', api('POST', '/api/leds', 'green=32&red=32&lowOn=0')[0] == 400)
-    check('and the RGB LED on one of theirs', api('POST', '/api/leds', 'green=32&red=-1&rgb=32&lowOn=0')[0] == 400)
-    check('the RGB LED is offered the same pins here', leds.get('rgbPins') == leds.get('pins'), leds)
+          leds['green'] == -1 and leds['red'] == -1 and 4 in leds['pins'] and 30 not in leds['pins'] and 0 not in leds['pins'], leds)
+    check("a pin the board needs, such as the flash's, is refused", api('POST', '/api/leds', 'green=30&red=-1&lowOn=0')[0] == 400)
+    check('so are both LEDs on one pin', api('POST', '/api/leds', 'green=4&red=4&lowOn=0')[0] == 400)
+    check('and the RGB LED on one of theirs', api('POST', '/api/leds', 'green=4&red=-1&rgb=4&lowOn=0')[0] == 400)
+    check('the RGB LED is offered 47 and 48 besides, where boards put theirs', leds.get('rgbPins') == leds.get('pins') + [47, 48], leds)
     check('a test needs the pin saved first', api('POST', '/api/leds/test', 'led=green')[0] == 400)
-    check('pins from the list are saved', api('POST', '/api/leds', 'green=32&red=33&lowOn=1')[0] == 200
-          and get_json('/api/leds') == {**leds, 'green': 32, 'red': 33, 'lowOn': True}, get_json('/api/leds'))
+    check('pins from the list are saved', api('POST', '/api/leds', 'green=4&red=5&lowOn=1')[0] == 200
+          and get_json('/api/leds') == {**leds, 'green': 4, 'red': 5, 'lowOn': True}, get_json('/api/leds'))
     check('and each LED can be lit alone', api('POST', '/api/leds/test', 'led=red')[0] == 200)
     check('the RGB LED, once it has a pin', api('POST', '/api/leds/test', 'led=rgb')[0] == 400
-          and api('POST', '/api/leds', 'green=32&red=33&rgb=25&lowOn=1')[0] == 200 and get_json('/api/leds')['rgb'] == 25
+          and api('POST', '/api/leds', 'green=4&red=5&rgb=48&lowOn=1')[0] == 200 and get_json('/api/leds')['rgb'] == 48
           and api('POST', '/api/leds/test', 'led=rgb')[0] == 200, get_json('/api/leds'))
     check('the LEDs can be taken out again', api('POST', '/api/leds', 'green=-1&red=-1&lowOn=0')[0] == 200
           and get_json('/api/leds') == leds, get_json('/api/leds'))
@@ -475,7 +475,7 @@ def moving_pictures(s):
 
 @case(pc=True, last=True)
 def a_hub_that_holds_one_frame(s):
-    """As on a board without PSRAM, or one whose picture buffer could not be had at boot: it says it holds one frame,
+    """As on a hub whose picture buffer could not be had at boot: it says it holds one frame,
     takes a still picture, and refuses a moving one, or one larger than a frame, without growing its buffer for it."""
     s.restart(env={'S2O_STILL_PICTURES': '1'})
     path = f'{name(4)}/active.h264'

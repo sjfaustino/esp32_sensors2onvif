@@ -444,7 +444,7 @@ int main(int argc, char** argv) {
   cfg.sealStart = 0x5EA10000;
   storageFolder = argv[2];
   cfg.firmwareVersion = "v0.6.0-3-gabcdef0";  // a build after a release, as a test of the update check
-  cfg.board = "esp32_16mb";
+  cfg.board = "esp32s3";
   // The public half of test/firmware-test-key.pem, which signs the test's updates; never the release key.
   cfg.firmwareKey = "dfc5cbdf9e1c75ed681052835e1c02e0bb2f93d37916b9b9b445764120d03407";
   cfg.firmwareRelease = 4000;  // as if release 0.4.0; the test sends older and newer ones
@@ -462,7 +462,7 @@ int main(int argc, char** argv) {
   cfg.serial = "0123456789ab";
   cfg.holdMs = (uint32_t)strtoul(argv[1], nullptr, 10);
   cfg.pictureMax = CAM_MAX_PICTURE;  // as on a board with PSRAM, so the tests cover moving pictures
-  // S2O_STILL_PICTURES: as on a board without PSRAM, or one whose picture buffer could not be had, which holds one frame.
+  // S2O_STILL_PICTURES: as on a hub whose picture buffer could not be had as it started, which holds one frame.
   if (getenv("S2O_STILL_PICTURES")) cfg.pictureMax = CAM_MAX_FRAME;
   cfg.fsRoot = argv[2];
   if (argc > 3) cfg.webPassword = argv[3];

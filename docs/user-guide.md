@@ -11,10 +11,9 @@ messages between the hub and its nodes.
 ### From a release
 
 1. Plug the board into a computer, open the [install page](https://sjfaustino.github.io/esp32_sensors2onvif/) in Chrome or Edge, and press **Install** for your
-   board: the ESP32-S3 with 16 MB of flash and 8 MB of PSRAM (N16R8), or an ESP32 with 16 MB or 4 MB of flash. It
-   writes the newest release to the whole board, checked against the release's `SHA256SUMS`.
+   board, the ESP32-S3 with 16 MB of flash and 8 MB of PSRAM (N16R8), the least the hub needs. It writes the newest release to the whole board, checked against the release's `SHA256SUMS`.
 2. Or by hand: download `sensors2onvif-<version>-<board>-full.bin` from the
-   [releases](https://github.com/sjfaustino/esp32_sensors2onvif/releases) (`esp32s3`, `esp32_16mb` or `esp32dev`), and
+   [releases](https://github.com/sjfaustino/esp32_sensors2onvif/releases) (`<board>` is `esp32s3`), and
    write it to the board at address 0 with [ESP Tool](https://espressif.github.io/esptool-js/): connect, press **Erase
    Flash**, add the file at address `0x0`, and press **Program**. `esptool.py write_flash 0x0 <file>` does the same
    from a PC.
@@ -67,12 +66,10 @@ two LEDs or alone.
 1. Copy `include/secrets.example.h` to `include/secrets.h`. Everything in it may stay empty, and the hub then starts as
    one from a release does. `WIFI_SSID` and `WIFI_PASSWORD` give the first network to try, `WEB_PASSWORD` the hub
    password, and `SETUP_AP_PASSWORD` a fixed password for the setup network instead of the hub password.
-2. Flash with `pio run -t upload`, which targets a regular ESP32 with 16 MB of flash. Add `-e esp32dev` for one with
-   4 MB, or `-e esp32s3` for an ESP32-S3 with 16 MB of flash and 8 MB of PSRAM. Build from VS Code or PowerShell, because the pioarduino toolchain setup
-   refuses to run under Git Bash.
+2. Flash with `pio run -t upload`, which builds for the ESP32-S3 with 16 MB of flash and 8 MB of PSRAM (N16R8). Build
+   from VS Code or PowerShell, because the pioarduino toolchain setup refuses to run under Git Bash.
 
-A 4 MB board keeps a shorter event history, about 650 events, so that it always fits beside a few pictures; should
-storage still fill, the older half of the history gives way, since a report that cannot be saved cannot be confirmed.
+Should storage fill, the older half of the history gives way, since a report that cannot be saved cannot be confirmed.
 The hub sets its storage up only when it is blank, as on a new board. Storage that will not mount is never erased, as
 it holds the nodes' keys, the sensors and the history: the hub runs on its built-in pictures, knows no sensors, and the
 bar at the top of every page says it is not protecting. Restart it; if that does not help, restore a backup.
@@ -616,7 +613,7 @@ After a crash, Device Info names the task and address where it happened and offe
 until it is deleted or the next crash replaces it. The report holds a copy of the hub's memory, which can include
 passwords. Reading it needs the `firmware.elf` of the exact build that crashed, because two builds of the same commit
 differ. Each build keeps a copy in `builds/`, named after the board and version, such as
-`builds/esp32_16mb-0adf209.elf`, and the newest 10 per board are kept. Then:
+`builds/esp32s3-0adf209.elf`, and the newest 10 per board are kept. Then:
 
 ```
 python -m esp_coredump --chip esp32 info_corefile -t raw -c hub-crash.bin firmware.elf
@@ -802,7 +799,7 @@ A GIF, an animated WebP or PNG, or a short video makes a **moving picture**: the
 them in turn, looping, while that picture is shown. Each frame reaches the NVR exactly as a still picture does, at the
 same rate, so nothing about the video the NVR records changes but what it shows. The preview plays the frames as they
 will be sent, and **Show it**, or the picture's thumbnail on the Sensors page, plays a saved one the same way. A hub
-without PSRAM holds still pictures only, and keeps the first frame.
+whose picture buffer could not be had as it started holds still pictures only, and keeps the first frame.
 
 Without internet, list the sensors in `sensors.json` and run `python tools/make_frames.py` (needs ffmpeg). The files
 appear in `data/`, ready to upload one by one, or all together with `pio run -t uploadfs`, which replaces everything

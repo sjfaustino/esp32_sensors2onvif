@@ -37,7 +37,7 @@ python tools/e2e_test.py      # the end-to-end test, playing the NVR's part
 python tools/e2e_pages.py     # the pages in a real browser: pip install playwright==1.52.0, then
                               # python -m playwright install chromium
 python tools/e2e_test.py node  # only the tests with "node" in their names; --list names them all
-pio run -e esp32_16mb         # the firmware for the board you have; CI builds the others
+pio run -e esp32s3            # the hub's firmware, for the ESP32-S3 N16R8
 pio run -e host -t compiledb  # then python tools/tidy.py: clang-tidy's checks, as .clang-tidy lists them
 python tools/precheck.py      # CI's quick checks: C++ and page style, settings and colours; --fix formats.
                               # Run before each push once you have run: git config core.hooksPath tools/hooks
@@ -117,7 +117,7 @@ The update files are signed with the `FIRMWARE_SIGNING_KEY` secret, whose public
 THIRD_PARTY_NOTICES.md by `tools/sbom.py`, and has GitHub's build attestation.
 
 A hub takes an update over the network only when it is signed with the key it trusts, so a build of your own goes on
-over the USB cable (`pio run -e esp32_16mb -t upload`). To update your hubs over the network with your own builds, make a
+over the USB cable (`pio run -e esp32s3 -t upload`). To update your hubs over the network with your own builds, make a
 key with `python tools/sign_firmware.py --new-key`, put its public half in `secrets.h` as `FIRMWARE_PUBLIC_KEY`, flash
 that build over USB once, and sign each later build with `python tools/sign_firmware.py firmware.bin signed.bin`.
 

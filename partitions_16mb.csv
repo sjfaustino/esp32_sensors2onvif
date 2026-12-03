@@ -1,4 +1,4 @@
-# 16 MB boards: two 3 MB program slots, so firmware can be updated from the web page, and about 10 MB of LittleFS for pictures.
+# The ESP32-S3 N16R8 hub, 16 MB of flash: two 3 MB program slots, so firmware can be updated from the web page, and about 10 MB of LittleFS for pictures.
 # Name,   Type, SubType,  Offset,   Size
 nvs,      data, nvs,      0x9000,   0x5000
 otadata,  data, ota,      0xe000,   0x2000

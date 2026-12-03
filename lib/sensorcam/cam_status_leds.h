@@ -14,9 +14,8 @@
 #include <string>
 #include "cam_config.h"
 
-// The pins offered for an LED on this board (CamConfig::board). ESP32: not 0, 2, 5, 12, 15 (strapping), 6-11 (flash),
-// 16-17 (PSRAM), 1, 3 (serial), 34-39 (input only). ESP32-S3: not 0, 3, 45, 46 (strapping), 19-20 (USB), 26-37 (flash,
-// PSRAM), 43-44 (serial). The RGB LED may also be on the S3's 47 and 48, where boards put theirs.
+// The pins offered for an LED on this board (CamConfig::board), the ESP32-S3: not 0, 3, 45, 46 (strapping), 19-20 (USB),
+// 26-37 (flash, octal PSRAM), 43-44 (serial). The RGB LED may also be on 47 and 48, where boards put theirs.
 struct CamPinList {
   const int* pins = nullptr;
   int count = 0;  // 0 for a board this does not know: no LEDs, rather than a guess
@@ -28,16 +27,12 @@ struct CamPinList {
 };
 
 inline CamPinList camPinList(const std::string& board, bool rgb) {
-  static const int ESP32[] = {4, 13, 14, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33};
   static const int ESP32S3[] = {1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39, 40, 41, 42, 47, 48};
   const int S3_RGB_ONLY = 2;  // 47 and 48, at the end
   CamPinList l;
   if (board == "esp32s3") {
     l.pins = ESP32S3;
     l.count = (int)(sizeof(ESP32S3) / sizeof(ESP32S3[0])) - (rgb ? 0 : S3_RGB_ONLY);
-  } else if (board == "esp32_16mb" || board == "esp32dev") {
-    l.pins = ESP32;
-    l.count = (int)(sizeof(ESP32) / sizeof(ESP32[0]));
   }
   return l;
 }

@@ -49,7 +49,7 @@ Each release's update files are signed, and a hub takes no other. Its `SHA256SUM
 and GitHub's build attestation shows a file was built by this repository's release workflow from the tagged commit:
 
 ```sh
-gh attestation verify sensors2onvif-<version>-esp32_16mb.bin --repo sjfaustino/esp32_sensors2onvif
+gh attestation verify sensors2onvif-<version>-esp32s3.bin --repo sjfaustino/esp32_sensors2onvif
 ```
 
 The release's `.spdx.json` file lists the software built into the firmware, with versions and licences.

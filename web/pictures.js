@@ -137,7 +137,7 @@ async function encode(colour, lines) {
 }
 // ---- moving pictures ----
 // A GIF, animated WebP or PNG, or video becomes a moving picture: 2 frames a second, each encoded as a still. A hub
-// without PSRAM takes the first.
+// that holds one frame takes the first.
 const MOVING_TYPES = ["image/gif", "image/webp", "image/apng", "image/png"];
 const isMoving = (f) => MOVING_TYPES.includes(f.type) || f.type.startsWith("video/");
 const MOST_SOURCE = 100 * 1024 * 1024; // larger, and the browser runs out of memory taking it apart

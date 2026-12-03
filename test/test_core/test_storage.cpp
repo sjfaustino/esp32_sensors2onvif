@@ -482,7 +482,7 @@ static void a_history_read_in_steps_follows_a_new_log() {
   TEST_ASSERT_EQUAL((int)(1800000000 + perFile + 49), (int)seen.front());
 }
 
-// A 4 MB board's storage holds some 190 KB: the history is kept small enough to fit, and storage that refuses a save
+// On storage as small as some 190 KB, the history is kept small enough to fit, and storage that refuses a save
 // gives up the older log for room, as the report waiting on that save cannot be confirmed without it.
 static void a_small_storage_keeps_a_smaller_history_that_always_saves() {
   TEST_ASSERT_EQUAL((int)CamEventLog::FILE_MAX, (int)camLogFileMax(12 * 1024 * 1024, 64 * 1024));  // 16 MB board: unchanged

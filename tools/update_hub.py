@@ -13,7 +13,7 @@ It refuses, before sending anything:
   - while an alert is active, as an update pauses the video the NVR records. Alerts waiting their turn, as while the
     NVR is away, do not stop it: the hub keeps them in flash and replays them after the restart, as after any other.
 
-Then it builds the 16 MB board's firmware (--env for another), signs it with the project's key (tools/sign_firmware.py),
+Then it builds the ESP32-S3's firmware, signs it with the project's key (tools/sign_firmware.py),
 sends it to the hub's /api/firmware, and waits for it to come back with the new version. A new firmware is only on
 trial: the hub goes back to the previous one by itself if it crashes or cannot reach what it needs. So this watches
 until the hub says its firmware check is Good and it has run for --watch minutes without restarting, and says plainly
@@ -192,7 +192,7 @@ def behind(runs):
 def main():
     parser = argparse.ArgumentParser(description='Update a hub over the network and watch that it keeps the firmware.')
     parser.add_argument('host', help="the hub's address, such as 192.168.1.50")
-    parser.add_argument('--env', default='esp32_16mb', help="the board's PlatformIO environment (default esp32_16mb)")
+    parser.add_argument('--env', default='esp32s3', help="the board's PlatformIO environment (default esp32s3)")
     parser.add_argument('--watch', type=float, default=5, help='minutes it must run without restarting (default 5)')
     parser.add_argument('--untested', action='store_true', help="send a build CI has not passed, or not committed")
     parser.add_argument('--release', metavar='TAG', help='send a published release, such as v0.6.0, instead of a build')

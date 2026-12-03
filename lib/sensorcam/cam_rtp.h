@@ -13,7 +13,7 @@ struct RtpState {
 };
 
 // Where a stream is in the frame it is sending. Packets are made one at a time straight from the frame, so a frame is
-// never copied: a 32 KB copy per viewer is more memory than a board without PSRAM can spare.
+// never copied: a 32 KB copy per viewer is memory better spared.
 struct RtpSend {
   const CamFrame* frame = nullptr;  // null between frames
   int nal = 0;

@@ -929,30 +929,30 @@ static void the_status_leds_say_what_the_hub_is_doing() {
 
 // The LEDs go only on pins the board can spare; one saved for another board, or both on one pin, is left out.
 static void the_status_leds_go_only_on_pins_the_board_can_spare() {
-  TEST_ASSERT_TRUE(camLedPinAllowed("esp32_16mb", 32) && camLedPinAllowed("esp32dev", 33) && camLedPinAllowed("esp32s3", 4));
-  for (int pin : {0, 2, 5, 6, 11, 12, 15, 16, 17, 34, 39}) TEST_ASSERT_FALSE(camLedPinAllowed("esp32_16mb", pin));  // start, flash, PSRAM, input
-  for (int pin : {0, 3, 19, 20, 33, 37, 43, 45, 46}) TEST_ASSERT_FALSE(camLedPinAllowed("esp32s3", pin));           // start, USB, octal PSRAM, serial
-  TEST_ASSERT_FALSE(camLedPinAllowed("", 32));                                                                      // a board not known: none
+  TEST_ASSERT_TRUE(camLedPinAllowed("esp32s3", 4) && camLedPinAllowed("esp32s3", 21) && camLedPinAllowed("esp32s3", 42));
+  for (int pin : {0, 3, 19, 20, 26, 30, 33, 37, 43, 45, 46})
+    TEST_ASSERT_FALSE(camLedPinAllowed("esp32s3", pin));                            // start, USB, flash, octal PSRAM, serial
+  TEST_ASSERT_FALSE(camLedPinAllowed("", 4) || camLedPinAllowed("esp32_16mb", 4));  // a board not known: none
   CamLedPins p;
-  p.green = 32;
-  p.red = 32;
-  CamLedPins c = camLedPinsChecked("esp32_16mb", p);
-  TEST_ASSERT_TRUE(c.green == 32 && c.red == -1);
-  p.green = 8;  // fine on an ESP32-S3, the flash's on an ESP32
-  p.red = 33;
-  c = camLedPinsChecked("esp32_16mb", p);
-  TEST_ASSERT_TRUE(c.green == -1 && c.red == 33);
+  p.green = 4;
+  p.red = 4;
+  CamLedPins c = camLedPinsChecked("esp32s3", p);
+  TEST_ASSERT_TRUE(c.green == 4 && c.red == -1);
+  p.green = 30;  // the flash's
+  p.red = 5;
+  c = camLedPinsChecked("esp32s3", p);
+  TEST_ASSERT_TRUE(c.green == -1 && c.red == 5);
   TEST_ASSERT_TRUE(camLedPinsChecked("esp32s3", CamLedPins()).green == -1);  // none unless set
-  // An RGB LED: also on 48 on an ESP32-S3, where boards put theirs, and never on a pin of the other two.
-  TEST_ASSERT_TRUE(camRgbPinAllowed("esp32s3", 48) && camRgbPinAllowed("esp32s3", 38) && camRgbPinAllowed("esp32_16mb", 25));
-  TEST_ASSERT_FALSE(camRgbPinAllowed("esp32_16mb", 48) || camLedPinAllowed("esp32s3", 48) || camRgbPinAllowed("esp32s3", 35));
+  // An RGB LED: also on 47 and 48, where boards put theirs, which the plain LEDs are not offered.
+  TEST_ASSERT_TRUE(camRgbPinAllowed("esp32s3", 48) && camRgbPinAllowed("esp32s3", 47) && camRgbPinAllowed("esp32s3", 38));
+  TEST_ASSERT_FALSE(camLedPinAllowed("esp32s3", 48) || camRgbPinAllowed("esp32s3", 35));
   p = CamLedPins();
   p.green = 4;
   p.rgb = 4;
   TEST_ASSERT_EQUAL(-1, camLedPinsChecked("esp32s3", p).rgb);
   p.rgb = 48;
   TEST_ASSERT_EQUAL(48, camLedPinsChecked("esp32s3", p).rgb);
-  TEST_ASSERT_EQUAL(-1, camLedPinsChecked("esp32_16mb", p).rgb);
+  TEST_ASSERT_EQUAL(-1, camLedPinsChecked("", p).rgb);
 }
 
 // The RGB LED shows red while red is lit, otherwise green, dim; blue only in its test.
