@@ -19,3 +19,5 @@ ignore = [
 "tools/version.py" = ["F821"]
 "tools/embed_web.py" = ["F821"]
 "tools/sanitize.py" = ["F821"]
+# Kept byte for byte the same as the node project's copy, which CI compares: changed in both, or in neither.
+"tools/hub_login.py" = ["B904"]

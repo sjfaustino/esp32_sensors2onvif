@@ -21,7 +21,7 @@ def hub_password(secrets):
     try:
         text = open(secrets, encoding='utf-8').read()
     except (OSError, TypeError):
-        raise ValueError(f'no HUB_PASSWORD, and no secrets.h to read it from ({secrets})') from None
+        raise ValueError(f'no HUB_PASSWORD, and no secrets.h to read it from ({secrets})')
     for name in ('WEB_PASSWORD', 'SETUP_AP_PASSWORD'):
         m = re.search(r'^\s*#define\s+' + name + r'\s+"([^"]*)"', text, re.M)
         if m and m.group(1):

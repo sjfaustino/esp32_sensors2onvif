@@ -47,9 +47,10 @@ struct CamFsEntry {
 };
 
 #ifdef CAM_TEST_HOOKS
-extern bool camStorageListsFail;   // PC builds only: every folder listing fails, as a storage error would
-extern bool camStorageStatsFail;   // PC builds only: a listed entry cannot be looked at, as when memory runs out
-extern bool camStorageWritesFail;  // PC builds only: every write fails, as on storage that failed
+extern bool camStorageListsFail;    // PC builds only: every folder listing fails, as a storage error would
+extern bool camStorageStatsFail;    // PC builds only: a listed entry cannot be looked at, as when memory runs out
+extern bool camStorageWritesFail;   // PC builds only: every write fails, as on storage that failed
+extern int camStorageWritesToFail;  // PC builds only: this many writes fail, then they work, as full storage given room
 #endif
 
 class CamStorage {

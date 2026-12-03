@@ -511,11 +511,11 @@ static void a_small_storage_keeps_a_smaller_history_that_always_saves() {
   }
   TEST_ASSERT_TRUE(log.bytesOnStorage() <= 2 * 10 * CAM_EVENT_RECORD);  // the older ones went, as on a full log
 
-  // Storage refusing the log, as full storage would: here the log is a folder, which cannot be written to.
-  storage.removeTree("events.log");
-  storage.makeDirs("events.log");
+  // Storage refusing the log once, as full storage would until the older log gives way.
+  camStorageWritesToFail = 1;
   log.add(sampleEvent(99));
   TEST_ASSERT_TRUE(log.save(false));  // the older log gave way, and the save went through
+  TEST_ASSERT_EQUAL(0, camStorageWritesToFail);
   TEST_ASSERT_FALSE(log.saveFailed());
   TEST_ASSERT_EQUAL((int)CAM_EVENT_RECORD, (int)storage.fileSize("events.log"));
   TEST_ASSERT_EQUAL_STRING(sampleEvent(99).text, log.recent(0).text);
