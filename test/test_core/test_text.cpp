@@ -2,6 +2,7 @@
 #include "tests.h"
 #include "cam_json_read.h"
 #include "cam_telegram.h"
+#include "cam_fetch.h"
 #include "cam_number.h"
 #include "cam_text.h"
 
@@ -338,6 +339,84 @@ static void telegram_chats_are_found_from_the_bots_messages() {
   TEST_ASSERT_FALSE(camTelegramChats("{\"ok\":false,\"error_code\":401}", chats));
 }
 
+// ---- the cameras and the NVR ----
+
+// NetIP's login hash, against the Python client that logged in to the real NVR (reference/dvrip.py).
+static void netip_messages_are_built_and_read_and_only_reading_ones_sent() {
+  TEST_ASSERT_EQUAL_STRING("tlJwpbo6", camNetIpHash("").c_str());
+  TEST_ASSERT_EQUAL_STRING("LkM7s2Ht", camNetIpHash("abc").c_str());
+  const std::string ask = "{\"Name\":\"ChannelTitle\"}";
+  std::string m = camNetIpMessage(0x31, 2, CAM_NETIP_CONFIG_GET, ask);
+  TEST_ASSERT_EQUAL(20 + (int)ask.size() + 2, (int)m.size());  // the header, the JSON, and "\n\0"
+  TEST_ASSERT_EQUAL(0xFF, (uint8_t)m[0]);
+  TEST_ASSERT_EQUAL(0x31, (uint8_t)m[4]);
+  TEST_ASSERT_EQUAL(2, (uint8_t)m[8]);
+  TEST_ASSERT_EQUAL(1042, (uint8_t)m[14] | (uint8_t)m[15] << 8);
+  uint16_t id = 0;
+  std::string json;
+  TEST_ASSERT_EQUAL((int)m.size(), (int)camNetIpComplete(m + "more"));
+  TEST_ASSERT_TRUE(camNetIpRead(m, id, json) && id == 1042 && json == "{\"Name\":\"ChannelTitle\"}");
+  TEST_ASSERT_EQUAL(0, (int)camNetIpComplete(m.substr(0, m.size() - 1)));  // not whole yet
+  TEST_ASSERT_TRUE(camNetIpMessage(1, 1, 1506, "{}").empty());             // restarts the NVR: never built
+  TEST_ASSERT_TRUE(camNetIpMessage(1, 1, 1040, "{}").empty());             // writes its settings: never built
+  TEST_ASSERT_FALSE(camNetIpMessage(0, 0, CAM_NETIP_LOGIN, "{}").empty());
+}
+
+static void the_nvrs_cameras_are_read_from_its_settings() {
+  const char* devices =
+      "{\"Name\":\"NetWork.RemoteDeviceV3\",\"NetWork.RemoteDeviceV3\":["
+      "{\"Enable\":true,\"Decoder\":[{\"IPAddress\":\"192.168.8.224\",\"Port\":34567,\"Protocol\":\"TCP\",\"UserName\":\"admin\",\"PassWord\":\"s1\"}"
+      "]},"
+      "{\"Enable\":true,\"Decoder\":[{\"IPAddress\":\"192.168.8\",\"Port\":80,\"Protocol\":\"ONVIF\"}]},"
+      "{\"Enable\":false,\"Decoder\":[{\"IPAddress\":\"192.168.8.9\",\"Port\":80,\"Protocol\":\"ONVIF\"}]},"
+      "{\"Enable\":true,\"Decoder\":[{\"IPAddress\":\"192.168.8.232\",\"Port\":80,\"Protocol\":\"ONVIF\",\"UserName\":\"admin\",\"PassWord\":\"s4\"}]"
+      "}],"
+      "\"Ret\":100}";
+  std::vector<CamNvrCamera> cams;
+  TEST_ASSERT_TRUE(camNvrCameras(devices, "{\"ChannelTitle\":[\"D01\",\"D02\",\"D03\",\"Gate\"],\"Ret\":100}", cams));
+  TEST_ASSERT_EQUAL(2, (int)cams.size());  // the cut-short address and the channel turned off are left out
+  TEST_ASSERT_EQUAL(1, cams[0].channel);
+  TEST_ASSERT_EQUAL_STRING("D01", cams[0].name.c_str());
+  TEST_ASSERT_EQUAL(34567, cams[0].port);
+  TEST_ASSERT_EQUAL(4, cams[1].channel);
+  TEST_ASSERT_EQUAL_STRING("Gate", cams[1].name.c_str());
+  TEST_ASSERT_EQUAL_STRING("192.168.8.232", cams[1].ip.c_str());
+  TEST_ASSERT_EQUAL_STRING("s4", cams[1].password.c_str());
+  TEST_ASSERT_TRUE(camNvrCameras(devices, "", cams) && cams[1].name == "Channel 4");  // no titles: named for the channel
+  TEST_ASSERT_FALSE(camNvrCameras("{\"Ret\":100}", "", cams));
+}
+
+// Digest as Python's hashlib works it out for the same values; Basic as RFC 7617 has it.
+static void a_cameras_login_is_answered() {
+  std::string a = camHttpAuthorization("Digest realm=\"cam\", nonce=\"n0nce\", qop=\"auth\", opaque=\"op\"", "GET", "/cgi-bin/snapshot.cgi", "admin",
+                                       "secret", "c1");
+  TEST_ASSERT_TRUE(a.find("response=\"dda9e3dbcfe8a6079728c749479d9dc4\"") != std::string::npos);
+  TEST_ASSERT_TRUE(a.find("qop=auth, nc=00000001, cnonce=\"c1\"") != std::string::npos && a.find("opaque=\"op\"") != std::string::npos);
+  a = camHttpAuthorization("Digest realm=\"cam\", nonce=\"n0nce\"", "GET", "/cgi-bin/snapshot.cgi", "admin", "secret", "c1");
+  TEST_ASSERT_TRUE(a.find("response=\"1ac433f6fcbb92193486cff244a55de8\"") != std::string::npos && a.find("qop") == std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("Basic YWRtaW46c2VjcmV0", camHttpAuthorization("Basic realm=\"cam\"", "GET", "/", "admin", "secret", "").c_str());
+  TEST_ASSERT_TRUE(camHttpAuthorization("Bearer x", "GET", "/", "admin", "secret", "").empty());
+  // ONVIF's login, as the hub's own check reads one.
+  std::string soap = "<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\">" +
+                     camWsseHeader("admin", "secret", "0123456789abcdef", "2026-12-03T10:00:00Z") + "<s:Body><GetProfiles/></s:Body></s:Envelope>";
+  TEST_ASSERT_TRUE(camWsseValid(soap, "admin", "secret"));
+  TEST_ASSERT_FALSE(camWsseValid(soap, "admin", "other"));
+}
+
+static void onvif_answers_give_the_picture_address() {
+  TEST_ASSERT_EQUAL_STRING("http://192.168.8.232/onvif/Media",
+                           camOnvifMediaAddress("<tds:GetCapabilitiesResponse><tt:Media><tt:XAddr>http://192.168.8.232/onvif/Media</tt:XAddr>"
+                                                "</tt:Media></tds:GetCapabilitiesResponse>")
+                               .c_str());
+  TEST_ASSERT_EQUAL_STRING("MainStreamToken",
+                           camOnvifFirstProfile("<trt:GetProfilesResponse><trt:Profiles fixed=\"true\" token=\"MainStreamToken\"><tt:Name>m</tt:Name>"
+                                                "</trt:Profiles><trt:Profiles token=\"Sub\"/></trt:GetProfilesResponse>")
+                               .c_str());
+  TEST_ASSERT_EQUAL_STRING("http://192.168.8.5/snap.jpg?a=1&b=2",
+                           camOnvifSnapshotUri("<trt:MediaUri><tt:Uri>http://192.168.8.5/snap.jpg?a=1&amp;b=2</tt:Uri></trt:MediaUri>").c_str());
+  TEST_ASSERT_TRUE(camOnvifSnapshotUri("<trt:MediaUri><tt:Uri></tt:Uri></trt:MediaUri>").empty());  // as camera 12 gives: none
+}
+
 void runTextTests() {
   RUN_TEST(each_notification_has_one_wording);
   RUN_TEST(durations_read_as_people_say_them);
@@ -356,4 +435,8 @@ void runTextTests() {
   RUN_TEST(telegram_messages_are_sendmessage_bodies);
   RUN_TEST(telegram_answers_say_what_to_do);
   RUN_TEST(telegram_chats_are_found_from_the_bots_messages);
+  RUN_TEST(netip_messages_are_built_and_read_and_only_reading_ones_sent);
+  RUN_TEST(the_nvrs_cameras_are_read_from_its_settings);
+  RUN_TEST(a_cameras_login_is_answered);
+  RUN_TEST(onvif_answers_give_the_picture_address);
 }

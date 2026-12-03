@@ -1,0 +1,95 @@
+// Asking the cameras and the NVR for things from the hub's loop, never waiting on them: one request and its answer on
+// one connection (CamExchange); an HTTP request to a camera that answers its login (CamFetch); and the NVR's own NetIP,
+// which the hub uses only to read its list of cameras. Each moves on a little each pass, so a slow or silent camera or
+// NVR never holds up an alert.
+#pragma once
+#include <stdint.h>
+#include <string>
+#include <vector>
+#include "cam_net.h"
+#include "cam_soap.h"
+
+// One request and its answer, over a TCP connection the caller may use again for the next request.
+class CamExchange {
+ public:
+  enum State : uint8_t { IDLE, CONNECTING, SENDING, READING, DONE, FAILED };
+  // Connects to ip:port and sends request; within timeoutMs the answer must be whole. False without a socket.
+  bool start(const std::string& ip, uint16_t port, std::string request, uint32_t now, uint32_t timeoutMs);
+  // Sends another request on the same connection, once an answer is DONE.
+  void again(std::string request, uint32_t now, uint32_t timeoutMs);
+  void watch(fd_set& rd, fd_set& wr, int& maxFd) const;
+  // complete(answer so far): the length of a whole answer, or 0 for not yet; null: it ends when the connection closes.
+  State service(bool readable, bool writable, uint32_t now, size_t (*complete)(const std::string&));
+  std::string& answer() { return in_; }
+  const char* why() const { return why_; }  // for FAILED, in English
+  bool open() const { return fd_ >= 0; }
+  void close();
+
+ private:
+  void fail(const char* why);
+  State state_ = IDLE;
+  int fd_ = -1;
+  std::string out_, in_;
+  size_t outPos_ = 0;
+  uint32_t deadline_ = 0;
+  const char* why_ = "";
+};
+
+// The Authorization header's value for a 401's challenge, Digest (MD5, with qop=auth when offered) or Basic; empty for a
+// challenge of neither kind. cnonce: the client's own random text, for Digest.
+std::string camHttpAuthorization(const std::string& challenge, const std::string& method, const std::string& uri, const std::string& user,
+                                 const std::string& password, const std::string& cnonce);
+// WS-Security's UsernameToken header for an ONVIF request: the password as a digest, with nonce (16 bytes) and created.
+std::string camWsseHeader(const std::string& user, const std::string& password, const std::string& nonce, const std::string& created);
+
+// An HTTP/1.0 request to a camera, GET, or POST with a body: a 401 is answered once with the login it asks for.
+class CamFetch {
+ public:
+  static const size_t ANSWER_MOST = 1024 * 1024;  // a picture larger than this is not one the hub sends on
+  bool start(const HttpUrl& url, const std::string& user, const std::string& password, const std::string& body, const std::string& type,
+             const std::string& cnonce, uint32_t now);
+  void watch(fd_set& rd, fd_set& wr, int& maxFd) const { x_.watch(rd, wr, maxFd); }
+  bool service(bool readable, bool writable, uint32_t now);  // true once it has ended
+  bool busy() const { return busy_; }
+  int status() const { return status_; }  // the answer's HTTP status; 0 when there was none
+  std::string& body() { return body_; }
+  const std::string& contentType() const { return type_; }
+  const char* why() const { return why_; }  // when there was no answer, in English
+
+ private:
+  std::string request(const std::string& authorization) const;
+  CamExchange x_;
+  HttpUrl url_;
+  std::string user_, password_, sendBody_, sendType_, cnonce_, body_, type_;
+  bool busy_ = false, answered_ = false;
+  int status_ = 0;
+  uint32_t started_ = 0;
+  const char* why_ = "";
+};
+
+// ---- the NVR's NetIP, reading only ----
+//
+// A 20-byte header, then a JSON body ending in "\n\0". The hub builds only the login (1000) and a configuration read
+// (1042): any other message, such as 1506, which restarts the NVR, is refused here, so it can never be sent.
+const uint16_t CAM_NETIP_LOGIN = 1000, CAM_NETIP_CONFIG_GET = 1042;
+std::string camNetIpHash(const std::string& password);  // the password as the login sends it
+// The message, or empty for one the hub may not send.
+std::string camNetIpMessage(uint32_t session, uint32_t seq, uint16_t id, const std::string& json);
+size_t camNetIpComplete(const std::string& in);  // the length of the first whole message in in, or 0
+// The first message's id and its JSON body; false for one that is not a NetIP message.
+bool camNetIpRead(const std::string& message, uint16_t& id, std::string& json);
+
+// A camera the NVR records, from its settings: its 1-based channel, the NVR's name for it, and how the NVR reaches it.
+struct CamNvrCamera {
+  int channel = 0;
+  std::string name, ip, protocol, user, password;
+  uint16_t port = 0;
+};
+// The NVR's cameras from its NetWork.RemoteDeviceV3 and ChannelTitle answers: each enabled channel with a whole IPv4
+// address. titles may be empty, and then each is named for its channel. False when devices is not that answer.
+bool camNvrCameras(const std::string& devices, const std::string& titles, std::vector<CamNvrCamera>& out);
+
+// The picture address an ONVIF camera gives in its GetSnapshotUri answer, or empty, as many give none.
+std::string camOnvifSnapshotUri(const std::string& answer);
+std::string camOnvifMediaAddress(const std::string& capabilities);  // the media service, from GetCapabilities
+std::string camOnvifFirstProfile(const std::string& profiles);      // the first profile's token, from GetProfiles
