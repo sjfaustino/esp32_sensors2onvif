@@ -341,13 +341,6 @@ FILE* CamStorage::openWrite(const std::string& path) const {
   return fopen(full(path).c_str(), "wb");
 }
 
-bool CamStorage::appendFile(const std::string& path, const char* data, size_t len) const {
-  FILE* f = fopen(full(path).c_str(), "ab");
-  if (!f) return false;
-  bool ok = fwrite(data, 1, len, f) == len;
-  return fclose(f) == 0 && ok;
-}
-
 bool CamStorage::writeAt(const std::string& path, size_t offset, const char* data, size_t len) const {
 #ifdef CAM_TEST_HOOKS
   if (writeRefused()) return false;

@@ -14,6 +14,15 @@ static int at_most_hour(const std::string& text, long long hour) {  // the lines
   return lines;
 }
 
+// Each event since then, newest first: the history's scan, run to its end at once.
+static bool eachSince(const CamEventLog& log, time_t since, size_t most, const std::function<void(const CamEvent&)>& each) {
+  CamHistoryScan s;
+  log.scanBegin(s, since, most);
+  while (!log.scanStep(s, 64, each)) {
+  }
+  return s.complete;
+}
+
 static void classifies_storage_paths() {
   const char* mac = "AA-BB-CC-DD-EE-01";
   TEST_ASSERT_EQUAL(CAM_PATH_CLEAR, camClassifyPath("clear.h264"));
@@ -431,15 +440,15 @@ static void the_history_is_read_back_newest_first_to_a_time() {
   }
   std::vector<time_t> seen;
   time_t since = 1800000000 + (time_t)perFile - 100;  // reaches into the older log
-  TEST_ASSERT_TRUE(log.eachSince(since, 100000, [&](const CamEvent& e) { seen.push_back(e.received); }));
+  TEST_ASSERT_TRUE(eachSince(log, since, 100000, [&](const CamEvent& e) { seen.push_back(e.received); }));
   TEST_ASSERT_EQUAL((int)(total - (perFile - 100) - 1), (int)seen.size());  // all since then, but the one without a time
   TEST_ASSERT_EQUAL((int)(1800000000 + total - 1), (int)seen.front());      // the newest, still waiting, first
   for (size_t i = 1; i < seen.size(); i++) TEST_ASSERT_TRUE(seen[i] < seen[i - 1]);
   TEST_ASSERT_EQUAL((int)since, (int)seen.back());
   seen.clear();
-  TEST_ASSERT_FALSE(log.eachSince(since, 10, [&](const CamEvent& e) { seen.push_back(e.received); }));  // stopped at most
+  TEST_ASSERT_FALSE(eachSince(log, since, 10, [&](const CamEvent& e) { seen.push_back(e.received); }));  // stopped at most
   TEST_ASSERT_EQUAL(10, (int)seen.size());
-  TEST_ASSERT_FALSE(log.eachSince(0, 100000, [](const CamEvent&) {}));  // the history ends before then
+  TEST_ASSERT_FALSE(eachSince(log, 0, 100000, [](const CamEvent&) {}));  // the history ends before then
 }
 
 // Read in steps, a new log begun in the middle moves the log being read to the older one: the scan follows it, hands

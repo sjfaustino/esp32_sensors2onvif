@@ -65,13 +65,6 @@ size_t rtpNextPacket(RtpSend& s, RtpState& st, int channel, uint8_t* out) {
   return len;
 }
 
-void rtpAppendFrame(const CamFrame& frame, RtpState& st, int channel, uint32_t nowMs, std::string& out) {
-  RtpSend s;
-  rtpStartFrame(s, frame, st, nowMs);
-  uint8_t packet[RTP_PACKET_MAX];
-  while (size_t len = rtpNextPacket(s, st, channel, packet)) out.append((const char*)packet, len);
-}
-
 std::string base64(const uint8_t* d, size_t len) {
   static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   std::string o;

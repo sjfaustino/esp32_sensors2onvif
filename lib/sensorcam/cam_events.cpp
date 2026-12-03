@@ -438,14 +438,6 @@ bool CamEventLog::save(bool downloading) {
   return true;
 }
 
-bool CamEventLog::eachSince(time_t since, size_t most, const std::function<void(const CamEvent&)>& each) const {
-  CamHistoryScan s;
-  scanBegin(s, since, most);
-  while (!scanStep(s, 64, each)) {
-  }
-  return s.complete;
-}
-
 void CamEventLog::scanBegin(CamHistoryScan& s, time_t since, size_t most) const {
   s = CamHistoryScan();
   s.since = since;

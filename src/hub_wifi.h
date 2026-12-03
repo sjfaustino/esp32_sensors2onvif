@@ -15,9 +15,7 @@ void serveSetupNetwork();  // once a pass: its name lookups, which send every na
 bool onNetwork();  // joined, and with an address: joined without one counts as off
 bool setupIsOpen();
 bool usingStaticAddress();  // a fixed address, not DHCP, on the network the hub is on
-// The fixed address is not used until the next start: the last start ended because the router did not answer it.
-bool fixedAddressHeldBack();
-bool swapNetworks();  // the main and backup networks the other way round, saved; see hub_wifi.cpp
+bool swapNetworks();        // the main and backup networks the other way round, saved; see hub_wifi.cpp
 // On the backup network, by the network actually joined: its name and seconds on it. False on the main one.
 bool backupNetworkInfo(std::string& name, uint32_t& forS);
 // +1 when the hub joined its backup network since the last call, -1 when it got back on its main one, else 0.

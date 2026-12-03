@@ -40,7 +40,6 @@ bool camTimedDisarmOver(int64_t until, time_t wallNow, uint32_t msSinceStart, ui
 std::string camMinutesText(uint32_t minutes);  // "30 min", "2 h", "1 day"
 
 // Copies text into a fixed buffer, shortened if needed without splitting a UTF-8 character.
-void camCopyText(char* out, size_t size, const std::string& text);
 void camCopyText(char* out, size_t size, const char* text);  // without using the heap
 
 struct CamSettings {

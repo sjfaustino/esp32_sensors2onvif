@@ -149,11 +149,10 @@ class CamEventLog {
   // The history as CSV: after csvBegin, csvRead gives it piece by piece (repeating a piece is fine), short only at the
   // end. Optionally one sensor's, or since a time (by halving). One at a time.
   void csvBegin(const std::string& sensor = std::string(), time_t since = 0);
-  // Each event since then, newest first, at most most of them, skipping undated ones. True when it reached an older event,
-  // so none was missed; false when the history ended, most was reached or storage failed.
-  bool eachSince(time_t since, size_t most, const std::function<void(const CamEvent&)>& each) const;
-  // The same in steps: scanBegin, then scanStep each pass. It follows a roll-over, and stops incomplete when the log it
-  // was reading is gone.
+  // Each event since a time, newest first, at most most of them, skipping undated ones, in steps: scanBegin, then
+  // scanStep each pass until it gives true. s.complete is then true when it reached an older event, so none was missed;
+  // false when the history ended, most was reached or storage failed. It follows a roll-over, and stops incomplete when
+  // the log it was reading is gone.
   void scanBegin(CamHistoryScan& s, time_t since, size_t most) const;
   bool scanStep(CamHistoryScan& s, size_t records, const std::function<void(const CamEvent&)>& each) const;
   size_t csvRead(size_t offset, char* out, size_t len);

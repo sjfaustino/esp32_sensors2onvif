@@ -28,8 +28,6 @@ void rtpStartFrame(RtpSend& s, const CamFrame& frame, RtpState& st, uint32_t now
 // Writes the frame's next packet, as RTP over RTSP-interleaved TCP, into out (RTP_PACKET_MAX bytes). Gives its length,
 // or 0 once the frame has been sent.
 size_t rtpNextPacket(RtpSend& s, RtpState& st, int channel, uint8_t* out);
-// The whole frame at once, for the tests.
-void rtpAppendFrame(const CamFrame& frame, RtpState& st, int channel, uint32_t nowMs, std::string& out);
 
 std::string base64(const uint8_t* data, size_t len);
 std::string cameraSdp();

@@ -101,7 +101,7 @@ def generate(root):
     i18n, _ = tools(root)
     folder = os.path.join(root, 'web')
     cats = [c for c in i18n.catalogs().values() if c.complete]
-    languages = {'en': 'English', **{c.code: c.name for c in cats}}
+    languages = i18n.offered()
     out = ['// Written by tools/embed_web.py from the files in web/ and i18n/ on every build; not kept in git.',
            '#include "cam_web.h"', '']
     for name, var in PAGES:

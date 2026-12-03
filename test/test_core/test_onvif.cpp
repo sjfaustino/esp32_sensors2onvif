@@ -151,6 +151,14 @@ static uint32_t rtpTime(const std::string& wire) {
   return ((uint32_t)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
 }
 
+// A whole frame's packets at once, as the video sends them one at a time.
+static void rtpAppendFrame(const CamFrame& frame, RtpState& st, int channel, uint32_t nowMs, std::string& out) {
+  RtpSend s;
+  rtpStartFrame(s, frame, st, nowMs);
+  uint8_t packet[RTP_PACKET_MAX];
+  while (size_t len = rtpNextPacket(s, st, channel, packet)) out.append((const char*)packet, len);
+}
+
 static void rtp_time_follows_the_clock_when_frames_are_skipped() {
   RtpState st;
   std::string wire;

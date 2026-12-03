@@ -24,7 +24,6 @@ static uint32_t dropsAtTry = 0;  // so a drop since the last try can be told fro
 // A silent router looks like a wrong fixed address, so after that restart the hub runs on DHCP but keeps the setting:
 // a wrong address cannot keep it unreachable, nor a router outage lose a right one.
 static bool heldBack = false;
-bool fixedAddressHeldBack() { return heldBack; }
 
 static void tryNetwork(int i) {
   WiFi.disconnect(false);

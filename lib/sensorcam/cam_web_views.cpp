@@ -14,8 +14,6 @@
 #include "cam_soap.h"
 #include "cam_server_internal.h"
 
-void camCopyText(char* out, size_t size, const std::string& text) { camCopyText(out, size, text.c_str()); }
-
 void camCopyText(char* out, size_t size, const char* text) {
   if (!size) return;
   size_t len = strlen(text);
