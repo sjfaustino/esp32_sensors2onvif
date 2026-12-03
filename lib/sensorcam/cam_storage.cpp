@@ -221,7 +221,12 @@ bool camStorageStatsFail = false;
 bool camStorageWritesFail = false;
 int camStorageWritesToFail = 0;
 
-static bool writeRefused() { return camStorageWritesFail || (camStorageWritesToFail > 0 && camStorageWritesToFail--); }
+static bool writeRefused() {
+  if (camStorageWritesFail) return true;
+  if (camStorageWritesToFail <= 0) return false;
+  camStorageWritesToFail--;
+  return true;
+}
 #endif
 
 static int statEntry(const std::string& path, struct stat* st) {
