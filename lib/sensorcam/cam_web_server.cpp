@@ -762,7 +762,10 @@ void CamWeb::serviceHttp(HttpConn& c, bool readable, bool writable, uint32_t now
       if (c.answered) std::string().swap(c.in);  // the request is done with, and may be as large as 8 KB
     }
   }
-  if (c.answered && !c.discardLeft && (writable || c.outPos == 0)) {
+  // Piece after piece until the network stack takes no more, or SEND_PER_PASS: one piece a pass held a file read from
+  // storage to a few KB a second, as each small segment waited for the last one's acknowledgement.
+  static const size_t SEND_PER_PASS = 16 * 1024;
+  for (size_t sentNow = 0; c.answered && !c.discardLeft && (writable || c.outPos == 0) && sentNow < SEND_PER_PASS;) {
     bool inHeader = c.outPos < c.out.size();
     const char* data = inHeader ? c.out.data() + c.outPos : c.staticBody + (c.outPos - c.out.size());
     size_t left = inHeader ? c.out.size() - c.outPos : c.stream ? 0 : c.staticLen - (c.outPos - c.out.size());
@@ -789,12 +792,14 @@ void CamWeb::serviceHttp(HttpConn& c, bool readable, bool writable, uint32_t now
     }
     if (n > 0) {
       c.outPos += n;
+      sentNow += n;
       c.openedAt = now;  // the time limit is for a stalled reply, so a long download is not cut off part way
     }
     if (!c.stream && c.outPos >= c.out.size() + c.staticLen) {
       closeHttp(c);
       return;
     }
+    if (n <= 0 || (size_t)n < left) break;  // the stack is full: the rest goes once it drains
   }
   bool stalled = !c.pollWaiting && now - c.openedAt > CAM_HTTP_STALL_MS;
   bool trickling = c.discardLeft && now - c.drainFrom > drainMs_;  // still sending the body of a refused request
