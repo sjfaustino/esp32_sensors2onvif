@@ -1244,10 +1244,6 @@ span.thumb.same {
 .flush {
   margin: 0;
 }
-.spaced {
-  display: block;
-  margin-top: 10px;
-}
 h2.plain {
   font-family: inherit;
   margin-bottom: 6px;

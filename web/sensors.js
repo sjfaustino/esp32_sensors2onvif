@@ -91,6 +91,13 @@ function notice(text, opts) {
   t.hidden = false;
   noticeTimer = setTimeout(() => (t.hidden = true), opts.undo || opts.err ? 8000 : 4000);
 }
+// Starts a node's walk test from the getting started list or the node's page, and says whether it did.
+function walkTest(mac) {
+  return call("POST", "/api/walk-test?path=" + mac, "go=1").then(
+    () => notice(tr("The walk test is on for 10 minutes")),
+    (e) => notice(e.message, { err: true }),
+  );
+}
 // The Sensors page's messages: an error stays on the page, next to what it is about; anything else is a notice.
 function say(t, err) {
   $("msg").textContent = err ? t : "";

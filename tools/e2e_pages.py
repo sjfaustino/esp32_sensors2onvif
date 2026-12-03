@@ -319,7 +319,7 @@ def test_notifications_page(page):
     page.select_option('#hookFormat', 'json')
     check('JSON needs no token', not page.is_visible('#hookToken'))
     page.select_option('#hookFormat', 'gotify')
-    page.fill('#hookUrl', f'http://127.0.0.1:9/message')
+    page.fill('#hookUrl', 'http://127.0.0.1:9/message')
     page.fill('#hookToken', '')
     page.click('#saveHook')
     check('Gotify without its token is refused, with the reason', wait_text(page, 'hookMsg', 'token'), page.text_content('#hookMsg'))
@@ -394,6 +394,12 @@ def test_settings_pages(page):
     check("a node's name on the Sensors page opens its own page", page.evaluate('location.hash') == '#node:' + node
           and node in page.text_content('#ndFacts'), page.evaluate('location.hash'))
     check('which shows each of its sensors', page_wait(page, lambda: page.locator('#ndSensors section').count() >= 1))
+    # The first-hour checks' walk test button, on this page and in Getting started, says whether the walk test began.
+    page.evaluate('n => walkTest(n)', node)
+    check('Start a walk test on it says the walk test began', notice(page, 'The walk test is on', 10), page.text_content('#toast'))
+    page.evaluate('walkTest("00-00-00-00-00-00")')
+    check('or why the hub refused it', wait_js(page, '() => document.getElementById("toast").className.includes("err")', timeout=10),
+          page.text_content('#toast'))
     # Placed, the page shows the signal in large type, or that it waits for the node; stopped, it is gone.
     page.click('#ndPlace')
     check('Place it starts placing the node', wait_text(page, 'ndPlace', 'Stop placing it', 10) and page.is_visible('#ndPlaced'),

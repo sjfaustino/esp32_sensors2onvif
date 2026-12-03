@@ -110,7 +110,7 @@
           ),
           el("button", {
             textContent: tr("Start a walk test on it"),
-            onclick: () => call("POST", "/api/walk-test?path=" + mac, "go=1").catch(() => {}),
+            onclick: () => walkTest(mac),
           }),
         ),
       ],

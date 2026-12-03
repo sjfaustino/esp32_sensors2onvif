@@ -102,10 +102,7 @@
         tr(
           "Mount the node, press its reset button, and walk past it from where an intruder would come: its light flashes 3, 2 or 1 times for a strong, fair or weak signal, and its alert shows here.",
         ),
-        node &&
-          button(tr("Start a walk test on it"), () =>
-            call("POST", "/api/walk-test?path=" + node.mac, "go=1").catch(() => {}),
-          ),
+        node && button(tr("Start a walk test on it"), () => walkTest(node.mac)),
       ),
     ];
   }

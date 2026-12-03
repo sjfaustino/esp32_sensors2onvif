@@ -9,7 +9,6 @@ files are copied because a page cannot fetch a release's downloads from another 
 """
 import hashlib
 import json
-import shutil
 import sys
 from pathlib import Path
 
