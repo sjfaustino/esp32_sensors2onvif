@@ -5,6 +5,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7  # a release this new is not proposed yet: a compromised one is usually caught within days
     groups:
       actions:
         patterns: ['*']

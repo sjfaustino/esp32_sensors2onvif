@@ -14,7 +14,7 @@ if len(settings) < 30:
     sys.exit(f'found only {len(settings)} settings in CAM_SETTINGS: has its layout changed?')
 
 missing = []
-for space, key, kind in settings:
+for space, key, _kind in settings:
     quoted = re.escape(f'"{key}"')
     loads = re.search(r'\bget\w*\(\s*' + quoted, code) or re.search(r'\bisKey\(\s*' + quoted, code)
     saves = re.search(r'\bput\w*\(\s*' + quoted, code) or re.search(r'\bputText\(\s*p,\s*' + quoted, code)

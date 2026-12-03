@@ -27,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           fetch-depth: 0  # tools/version.py names the firmware after the tag with git describe; and main, for the check below
 
       # A tag is usually pushed with the commit, while that commit's Checks still run: so it waits for them, up to the

@@ -29,7 +29,9 @@ runs:
 
     - name: Install PlatformIO
       shell: bash
-      run: pip install platformio cryptography ${{ inputs.packages }}
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: pip install platformio cryptography $PACKAGES  # unquoted: a list, split into its packages
 
     - name: Install the browser and ffmpeg
       if: inputs.browser == 'true'

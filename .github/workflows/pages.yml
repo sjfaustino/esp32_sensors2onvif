@@ -5,7 +5,7 @@
 name: Install page
 
 on:
-  workflow_run:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] the job runs only for this repository's own Release runs
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
@@ -21,7 +21,10 @@ concurrency:
 
 jobs:
   pages:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # A Release run of this repository's own, never one from a fork.
+    if: >-
+      github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -29,6 +32,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false  # nothing here pushes with git
 
       - name: The newest release's files, as the site
         env:

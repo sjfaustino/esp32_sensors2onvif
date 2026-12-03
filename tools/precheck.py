@@ -9,8 +9,9 @@ Run before each push by the hook in tools/hooks, once git is told to use it:
 
     git config core.hooksPath tools/hooks
 
-Needs clang-format 19.1.7 (pip install clang-format==19.1.7), Node.js for node --check and npx, and Python. A check
-whose tool is missing fails, saying what to install, as CI would otherwise be the first to find the problem.
+Needs clang-format 19.1.7, ruff 0.17.6 and zizmor 1.33.1 (pip install clang-format==19.1.7 ruff==0.17.6
+zizmor==1.33.1), Node.js for node --check and npx, and Python. A check whose tool is missing fails, saying what to
+install, as CI would otherwise be the first to find the problem.
 """
 import os
 import shutil
@@ -24,6 +25,8 @@ ROOT = HUB
 if '--root' in sys.argv:
     ROOT = os.path.abspath(sys.argv[sys.argv.index('--root') + 1])
 CLANG_FORMAT = '19.1.7'
+RUFF = '0.17.6'
+ZIZMOR = '1.33.1'
 PRETTIER = ['prettier@3.3.3', '--print-width', '120', '--end-of-line', 'lf']
 
 
@@ -78,6 +81,26 @@ def prettier(fix):
     return run([npx, '--yes', *PRETTIER, '--write' if fix else '--check', *web_files()])
 
 
+def pinned(name, want):
+    """The tool's path when it is the version CI uses, else None, having said what to install."""
+    path = tool(name)
+    version = subprocess.run([path, '--version'], capture_output=True, text=True).stdout if path else ''
+    if want not in version:
+        print(f'  {name} {want} is what CI uses: pip install {name}=={want}')
+        return None
+    return path
+
+
+def ruff(fix):  # the Python tools: undefined names, unused imports and likely bugs, as ruff.toml chooses
+    path = pinned('ruff', RUFF)
+    return bool(path) and run([path, 'check', *(['--fix'] if fix else []), 'tools', 'test'])
+
+
+def zizmor(fix):  # the workflows: injected expressions, stored credentials, unsafe triggers
+    path = pinned('zizmor', ZIZMOR)
+    return bool(path) and run([path, '--offline', '--min-severity', 'medium', '.github'])
+
+
 def python_check(script):
     return lambda fix: run([sys.executable, os.path.join(HUB, 'tools', script)])
 
@@ -86,6 +109,8 @@ CHECKS = [
     ('C++ style (clang-format)', clang_format),
     ('page scripts parse (node --check)', scripts_parse),
     ('page scripts and styles (Prettier)', prettier),
+    ('Python tools (ruff)', ruff),
+    ('workflows (zizmor)', zizmor),
     ('every setting is loaded and saved', python_check('check_settings.py')),
     ('every colour of the pages is named, light and dark', python_check('check_colours.py')),
     ('every phrase of the pages has its Portuguese', python_check('check_translations.py')),

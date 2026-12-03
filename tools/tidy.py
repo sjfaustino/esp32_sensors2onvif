@@ -43,7 +43,7 @@ def main():
 
     failed = 0
     with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
-        for f, code, out in pool.map(run, files):
+        for _f, code, out in pool.map(run, files):
             lines = [line for line in out.splitlines() if 'warnings generated' not in line and 'warning generated' not in line
                      and 'Suppressed' not in line and 'Use -header-filter' not in line and line.strip()]
             if code or lines:

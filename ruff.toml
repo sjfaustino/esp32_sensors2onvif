@@ -1,0 +1,21 @@
+# The Python tools' lint, as tools/precheck.py runs it: pyflakes' checks (undefined names, unused imports) and
+# bugbear's likely bugs. Not style: the tools keep their own.
+line-length = 140
+
+[lint]
+select = ["F", "B", "E9", "PLE"]
+ignore = [
+  "B905",  # zip() without strict=: the tools zip lists made the same length on purpose
+]
+
+[lint.per-file-ignores]
+# The end-to-end test's parts and the picture tool share e2e_common's names by import *.
+"tools/e2e_*.py" = ["F403", "F405"]
+"tools/screenshots.py" = ["F403", "F405"]
+# Imported for the parts that take them from it by import *, and for e2e_test's parts to register their tests.
+"tools/e2e_common.py" = ["F401"]
+"tools/e2e_test.py" = ["F401"]
+# PlatformIO gives its build scripts Import and env.
+"tools/version.py" = ["F821"]
+"tools/embed_web.py" = ["F821"]
+"tools/sanitize.py" = ["F821"]

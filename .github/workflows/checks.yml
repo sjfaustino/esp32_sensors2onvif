@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           fetch-depth: 0  # tools/version.py names the build with git describe
 
       - uses: ./.github/actions/setup-pio
@@ -33,7 +34,7 @@ jobs:
       # every setting loaded and saved, and every colour of the pages named.
       - name: Style, settings and colours
         run: |
-          pip install clang-format==19.1.7
+          pip install clang-format==19.1.7 ruff==0.17.6 zizmor==1.33.1
           python tools/precheck.py
 
       # clang-tidy's bug-finding checks over the library and the PC build; .clang-tidy says which, and why not the rest.
@@ -56,10 +57,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           fetch-depth: 0  # tools/version.py names the build with git describe
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           repository: sjfaustino/esp32_sensors2onvif_node
           path: node
           fetch-depth: 0  # its releases, by tag
@@ -107,6 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           fetch-depth: 0  # tools/version.py names the build with git describe
 
       - uses: ./.github/actions/setup-pio
@@ -129,6 +133,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           fetch-depth: 0
 
       - uses: ./.github/actions/setup-pio
@@ -170,6 +175,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           fetch-depth: 0  # tools/version.py names the firmware with git describe
 
       - uses: ./.github/actions/setup-pio
@@ -198,6 +204,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           fetch-depth: 0
 
       - uses: ./.github/actions/setup-pio
@@ -219,12 +226,15 @@ jobs:
           retention-days: 30
 
   # Every parser of what reaches the hub from outside, under libFuzzer with AddressSanitizer and UndefinedBehavior
-  # Sanitizer, for two minutes: on Linux, where clang has them. The inputs it built up are kept for the next run.
+  # Sanitizer, for two minutes: on Linux, where clang has them. The inputs it built up are kept for the next run. Then
+  # the unit tests under the same two sanitizers, with GCC, which has them here and not on Windows.
   fuzz:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false  # nothing here pushes with git
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
@@ -234,6 +244,11 @@ jobs:
 
       - name: Fuzz the parsers
         run: FUZZ_SECONDS=120 sh tools/fuzz.sh
+
+      - uses: ./.github/actions/setup-pio
+
+      - name: Unit tests under AddressSanitizer and UndefinedBehaviorSanitizer
+        run: pio test -e native_sanitized
 
       - name: Keep what made it fail
         if: failure()

@@ -6,7 +6,7 @@
 name: On the hub
 
 on:
-  workflow_run:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] the job runs only for a push to this repository, never a fork's
     workflows: [Checks]
     types: [completed]
     branches: [main, initial-firmware]
@@ -26,7 +26,10 @@ concurrency:
 
 jobs:
   hub:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    # A run of Checks for a push to this repository, never one from a fork, which could name a branch main.
+    if: >-
+      github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: [self-hosted, hub]
     timeout-minutes: 40
     steps:
@@ -36,14 +39,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_run") { $sha = "${{ github.event.workflow_run.head_sha }}" }
+          if ($env:EVENT -eq "workflow_run") { $sha = $env:HEAD_SHA }
           else { $sha = gh run list --workflow Checks --event push --status success --limit 1 --json headSha --jq '.[0].headSha' }
           if (-not $sha) { throw "no pushed commit has passed Checks" }
           [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "sha=$sha`n")
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
+          persist-credentials: false  # nothing here pushes with git
           ref: ${{ steps.commit.outputs.sha }}
           fetch-depth: 0  # the version is named with git describe, and tools/update_hub.py checks the commit is pushed
 
