@@ -491,6 +491,23 @@ def test_the_floor_plan_by_signal(page):
         api('DELETE', '/api/file?path=plan.json')
 
 
+def test_the_encoders_worker_may_do_what_it_does(page):
+    """Under the page's own policy, a worker made from a blob fetches its WebAssembly from another blob, as the encoder's
+    does. The tests' encoder is a stand-in, and a refusal inside a worker reaches neither the page nor its console, so
+    this is checked on its own: refused, the live view and every picture fail with "Failed to fetch"."""
+    page.goto(URL + '#overview')
+    got = page.evaluate("""async () => {
+      const data = URL.createObjectURL(new Blob([new Uint8Array([0, 97, 115, 109])], { type: "application/wasm" }));
+      const code = "self.onmessage = async (e) => { try { const r = await fetch(e.data); postMessage((await r.arrayBuffer()).byteLength); }"
+        + " catch (x) { postMessage(String(x)); } };";
+      const w = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+      const answer = await new Promise((ok) => { w.onmessage = (e) => ok(e.data); w.postMessage(data); });
+      w.terminate();
+      return answer;
+    }""")
+    check("the encoder's worker may fetch its blob, as the live view needs", got == 4, got)
+
+
 def test_status_lights(page):
     """Device info sets the status LEDs' pins, from a list that starts with None, and lights each alone as a test."""
     page.goto(URL + '#device')
@@ -1171,6 +1188,7 @@ def page_cases(nvr, storage):
         ('the_wifi_page_frames_the_setup_page', on_page(test_the_wifi_page_frames_the_setup_page)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
         ('the_floor_plan_by_signal', on_page(test_the_floor_plan_by_signal)),
+        ('the_encoders_worker_may_do_what_it_does', on_page(test_the_encoders_worker_may_do_what_it_does)),
         ('status_lights', on_page(test_status_lights)),
         ('the_bar_says_why_the_nvr_cannot_hear_the_hub', on_page(test_the_bar_says_why_the_nvr_cannot_hear_the_hub)),
         ('the_history_is_shown_by_time', on_page(test_the_history_is_shown_by_time)),

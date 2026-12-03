@@ -70,9 +70,10 @@ def inline(folder, name, languages):
 # Each page's Content Security Policy, so a script slipped into a page does not run; tools/e2e_pages.py fails on anything
 # the pages do that it refuses. Scripts: the page's own, which are inline, by their hashes; the
 # hub's; and blobs, for the picture encoder, which a page fetches from the CDN and checks before running it, and its
-# WebAssembly. Connections: the hub, the encoder's CDN, and GitHub for the release check.
+# WebAssembly. Connections: the hub, the encoder's CDN, GitHub for the release check, and blobs, as the encoder's worker
+# fetches its checked WebAssembly from one.
 POLICY = ("default-src 'self'; script-src 'self' {hashes} blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; "
-          "connect-src 'self' https://cdn.jsdelivr.net https://api.github.com; img-src 'self' data: blob:; "
+          "connect-src 'self' blob: https://cdn.jsdelivr.net https://api.github.com; img-src 'self' data: blob:; "
           "style-src 'self' 'unsafe-inline'; manifest-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; "
           "form-action 'self'")
 
