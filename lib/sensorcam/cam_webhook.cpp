@@ -16,7 +16,7 @@ void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
   bool wanted = kind == CAM_EVENT_REPORT                                          ? w.alerts
                 : kind == CAM_EVENT_NOT_DELIVERED || kind == CAM_EVENT_TEST_ALERT ? w.alerts || w.problems
                                                                                   : w.problems;
-  if (w.url.empty() || !wanted) return;
+  if (!sending() || !wanted) return;
   try {
     std::string event = camEventName(kind, true, delayed);
     std::string sensor = table_.slotName(id), name = table_.slotOf(id).name;
@@ -40,7 +40,7 @@ void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
 // The hub's own events, sent with node problems, in the same shape as the event history.
 void CamWebhookSender::notifyHub(CamEventKind kind, const std::string& detail, const std::string& message) {
   const CamWebhook& w = settings_;
-  if (w.url.empty() || !w.problems) return;
+  if (!sending() || !w.problems) return;
   time_t now = chip_->wallTime();
   bool clockOk = now >= CAM_CLOCK_VALID_AFTER;
   // Arming and disarming are news; the rest of the hub's events are problems.
@@ -88,6 +88,8 @@ static std::string headerText(const std::string& s) {
 void CamWebhookSender::queue(const std::string& title, int priority, const std::string& message, const std::string& json) {
   const CamWebhook& w = settings_;
   std::string full = cfg_.hostName + ": " + title;
+  if (telegramOn()) tg_.add(camTelegramMessage(w.telegramChat, full + "\n" + message, priority <= 2), priority);
+  if (w.url.empty()) return;
   if (w.format == CAM_HOOK_NTFY) {
     static const char* const TAGS[] = {"", "information_source", "information_source", "white_check_mark", "warning", "rotating_light"};
     std::string head = "Title: " + headerText(full) + "\r\nPriority: " + std::to_string(priority) + "\r\nTags: " + TAGS[priority] + "\r\n";
@@ -103,7 +105,60 @@ void CamWebhookSender::queue(const std::string& title, int priority, const std::
 }
 
 void CamWebhookSender::tick(uint32_t now, bool mayConnect) {
-  if (online_ && post_.idle() && hooks_.ready(now) && mayConnect) start(now);
+  bool started = online_ && post_.idle() && hooks_.ready(now) && mayConnect;
+  if (started) start(now);
+  telegramTick(now, mayConnect && !started);  // one new socket a pass
+}
+
+bool CamWebhookSender::findChats() {
+  if (!link_ || settings_.telegramToken.empty()) return false;
+  findWanted_ = true;
+  findResult_ = "looking";
+  chats_.clear();
+  return true;
+}
+
+// The link sends on its own task; here its answer is taken, and the next request handed to it.
+void CamWebhookSender::telegramTick(uint32_t now, bool mayConnect) {
+  if (!link_) return;
+  try {
+    int status = 0;
+    std::string answer;
+    if (tgAsk_ != TG_NONE) {
+      if (!link_->result(status, answer)) return;
+      TelegramAsk was = tgAsk_;
+      tgAsk_ = TG_NONE;
+      if (was == TG_FIND) {
+        std::vector<CamTelegramChat> chats;
+        if (status == 200 && camTelegramChats(answer, chats))
+          findResult_ = chats.empty() ? "no one has written to the bot yet: send it a message, then look again" : "found";
+        else
+          findResult_ = camTelegramReply(status, answer).result;
+        chats_.swap(chats);
+        return;
+      }
+      CamTelegramReply r = camTelegramReply(status, answer);
+      if (r.outcome == CamTelegramReply::SENT) {
+        tg_.takeOldest();
+      } else if (r.outcome == CamTelegramReply::REFUSED) {
+        tg_.refused();
+      } else {
+        tg_.failed(now);  // sent again in a while, as the webhook's are
+        if (r.retryAfterS) tg_.waitAtLeast(now, r.retryAfterS * 1000);
+      }
+      tg_.noteResult(r.result, chip_->wallTime());
+      return;
+    }
+    if (!online_ || !mayConnect || settings_.telegramToken.empty()) return;
+    if (findWanted_) {
+      findWanted_ = false;
+      if (link_->send(camTelegramPath(settings_.telegramToken, "getUpdates"), camTelegramUpdatesAsk())) tgAsk_ = TG_FIND;
+      return;
+    }
+    if (telegramOn() && tg_.ready(now) && link_->send(camTelegramPath(settings_.telegramToken, "sendMessage"), tg_.oldest())) tgAsk_ = TG_SEND;
+  } catch (const std::bad_alloc&) {
+    failures_.note();  // the answer is lost; the message waits, and goes again
+  }
 }
 
 void CamWebhookSender::serve(fd_set& rd, fd_set& wr, uint32_t now) {
@@ -161,13 +216,19 @@ std::string CamWebhookSender::pageJson() {
     j.num("daily", w.dailyMinute).num("weekday", w.weeklyDay).num("weekminute", w.weeklyMinute).str("language", w.language);
     j.str("last", hooks_.result()).str("lastAt", clockOk, clockOk ? iso(hooks_.resultAt()) : std::string());
     j.num("waiting", hooks_.count() + !post_.idle()).num("dropped", hooks_.dropped());
+    bool tgClock = tg_.resultAt() >= CAM_CLOCK_VALID_AFTER;
+    j.object("telegram").flag("token", !w.telegramToken.empty()).str("chat", w.telegramChat);
+    j.str("last", tg_.result()).str("lastAt", tgClock, tgClock ? iso(tg_.resultAt()) : std::string());
+    j.num("waiting", tg_.count()).num("dropped", tg_.dropped()).str("find", findResult_).array("chats");
+    for (const CamTelegramChat& c : chats_) j.object().str("id", c.id).str("name", c.name).end();
+    j.end().end();
   });
 }
 
 // At the set local minute: the nodes, alerts and NVR in one message. Needs the clock; its absence is itself a sign.
 void CamWebhookSender::dailyCheck(uint32_t now) {
   const CamWebhook& w = settings_;
-  if (w.url.empty() || w.dailyMinute < 0 || chip_->localMinute() != w.dailyMinute) return;
+  if (!sending() || w.dailyMinute < 0 || chip_->localMinute() != w.dailyMinute) return;
   if (dailySent_ && now - dailySentAt_ < CAM_DAILY_ONCE_MS) return;  // once in the minute it is due
   dailySent_ = true;
   dailySentAt_ = now;
@@ -234,7 +295,7 @@ static std::string nodeLabel(const CamSensorTable& table, int node) {
 // The past week from the history: up to 2000 events, 32 records a pass so the loop is never held long.
 bool CamWebhookSender::weeklySummary(uint32_t now, bool force) {
   const CamWebhook& w = settings_;
-  if (w.url.empty()) return false;
+  if (!sending()) return false;
   if (!force) {
     if (w.weeklyDay < 0 || chip_->localWeekday() != w.weeklyDay || chip_->localMinute() != w.weeklyMinute) return false;
     if (weeklySent_ && now - weeklySentAt_ < CAM_DAILY_ONCE_MS) return false;  // once in the minute it is due

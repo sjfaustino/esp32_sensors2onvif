@@ -1,4 +1,5 @@
-// Messages to a web address (Home Assistant, Node-RED, ntfy...): alerts, node problems, hub events and a daily check.
+// Messages to a web address (Home Assistant, Node-RED, ntfy...) and to a Telegram bot: alerts, node problems, hub events,
+// a daily check and a weekly summary. Both get the same messages, each from a queue of its own.
 #pragma once
 #include "cam_text.h"
 #include <stdint.h>
@@ -17,23 +18,30 @@ class CamWebhookSender {
   // cfg holds the start-up settings, which never change; what the pages change later is the part's own. It and the others outlive the sender.
   CamWebhookSender(const CamConfig& cfg, const CamAlarm& alarm, const CamSensorTable& table, CamChip& chip, const CamOnvifEvents& events,
                    CamMemoryFailures& failures)
-      : cfg_(cfg), alarm_(alarm), table_(table), chip_(&chip), events_(events), failures_(failures), settings_(cfg.webhook) {
+      : cfg_(cfg), alarm_(alarm), table_(table), chip_(&chip), events_(events), failures_(failures), settings_(cfg.webhook), link_(cfg.telegram) {
     camSetTextLanguage(settings_.language);
   }
   // Queued if the settings want it. Out of memory drops the message, counted; the alert goes on.
   void notify(int id, CamEventKind kind, bool delayed);
   void notifyHub(CamEventKind kind, const std::string& detail, const std::string& message);
-  // In the settings' format. title such as "alert"; priority 1 (news) to 5 (alert), for ntfy and Gotify.
+  // To each place set: the webhook in its format, and Telegram. title such as "alert"; priority 1 (news) to 5 (alert),
+  // for ntfy and Gotify, and on Telegram 2 and under come without a sound.
   void queue(const std::string& title, int priority, const std::string& message, const std::string& json);
   void dailyCheck(uint32_t now);  // queued at the minute the settings give
   // Begins the week's summary when due or forced; weeklyStep reads the history a little each pass. False without a clock
   // or memory.
   bool weeklySummary(uint32_t now, bool force);
   void weeklyStep(uint32_t now);
-  void tick(uint32_t now, bool mayConnect);  // starts the next message; mayConnect: a socket is free
+  void tick(uint32_t now, bool mayConnect);  // starts the next message, and takes Telegram's answer; mayConnect: a socket is free
   // Off the network nothing is tried, so a try is never spent where it could not get through: the messages wait.
   void setOnline(bool online) { online_ = online; }
-  int waiting() const { return hooks_.count(); }  // messages not yet taken by their server
+  int waiting() const { return hooks_.count(); }  // messages not yet taken by the webhook's server
+  bool telegramOn() const { return link_ && !settings_.telegramToken.empty() && !settings_.telegramChat.empty(); }
+  bool sending() const { return !settings_.url.empty() || telegramOn(); }  // there is somewhere to send to
+  bool telegramBusy() const { return link_ && link_->busy(); }             // its socket, counted with the hub's
+  const std::string& telegramResult() const { return tg_.result(); }       // how its last message went
+  // Asks Telegram which chats wrote to the bot; pageJson shows them. False without a saved token, or without a link.
+  bool findChats();
   void watch(fd_set& rd, fd_set& wr, int& maxFd) const { post_.watch(rd, wr, maxFd); }
   void serve(fd_set& rd, fd_set& wr, uint32_t now);
   int fd() const { return post_.fd(); }
@@ -42,6 +50,7 @@ class CamWebhookSender {
   const CamWebhook& settings() const { return settings_; }
   void setSettings(const CamWebhook& w) {  // a message already waiting goes to the new address, as it was worded
     settings_ = w;
+    if (!telegramOn()) tg_.clear();  // nowhere to go
     camSetTextLanguage(w.language);  // the language of every message from here on, Home Assistant's too
   }
 
@@ -49,6 +58,7 @@ class CamWebhookSender {
   std::vector<std::string> sensorProblems() const;
   void droppedForMemory();
   void start(uint32_t now);
+  void telegramTick(uint32_t now, bool mayConnect);
 
   const CamConfig& cfg_;
   const CamAlarm& alarm_;
@@ -72,5 +82,12 @@ class CamWebhookSender {
     time_t t = 0;
   };
   std::unique_ptr<WeeklyWork> weekly_;
+  CamTelegramLink* link_;
+  CamHookQueue tg_;  // Telegram's messages, each sendMessage's body
+  enum TelegramAsk : uint8_t { TG_NONE, TG_SEND, TG_FIND };
+  TelegramAsk tgAsk_ = TG_NONE;  // what the link is doing for it
+  bool findWanted_ = false;
+  std::string findResult_;  // "" before any, "looking", "found", or why not
+  std::vector<CamTelegramChat> chats_;
   void weeklyFinish(WeeklyWork& w, uint32_t now);
 };

@@ -127,6 +127,10 @@ std::string CamWeb::overviewJson(uint32_t now) {
         .flag("set", !webhook_.settings().url.empty())
         .str("last", webhook_.result())
         .end()
+        .object("telegram")
+        .flag("set", webhook_.telegramOn())
+        .str("last", webhook_.telegramResult())
+        .end()
         .array("problems");
     for (int id = 1; id <= alarm_.board().count(); id++) {
       const Health& h = table_.healthOf(id);
@@ -210,8 +214,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
     bool setupPassword = !cfg_.setupPasswordHash.empty() && camSameText(camSha1(webPassword_), cfg_.setupPasswordHash);
     bool testKnown = clockOk && lastTest >= CAM_CLOCK_VALID_AFTER && lastTest <= t;
     j.object("ready").flag("password", !webPassword_.empty() && !setupPassword).flag("clock", clockOk).flag("heard", heard);
-    j.flag("notify", !webhook_.settings().url.empty() || !mqtt_.settings().host.empty())
-        .flag("daily", !webhook_.settings().url.empty() && webhook_.settings().dailyMinute >= 0);
+    j.flag("notify", webhook_.sending() || !mqtt_.settings().host.empty()).flag("daily", webhook_.sending() && webhook_.settings().dailyMinute >= 0);
     j.num("testAgo_s", testKnown, (long long)(t - lastTest));
     bool recordedKnown = clockOk && recordedAt_ >= CAM_CLOCK_VALID_AFTER && recordedAt_ <= (int64_t)t;
     j.num("recordedAgo_s", recordedKnown, (long long)(t - recordedAt_));

@@ -89,10 +89,33 @@
     $("hookForgetRow").hidden = !token || !hookTokenSaved;
   }
   $("hookFormat").onchange = showHookFormat;
+  // The chats to choose from: the saved one, and those Find my chat found.
+  function showChats(t) {
+    const keep = $("tgChat").value || t.chat,
+      seen = new Set([""]),
+      options = [el("option", { value: "", textContent: tr("None") })];
+    for (const c of t.chats || []) {
+      seen.add(c.id);
+      options.push(el("option", { value: c.id, textContent: (c.name || tr("chat")) + " (" + c.id + ")" }));
+    }
+    if (t.chat && !seen.has(t.chat))
+      options.push(el("option", { value: t.chat, textContent: tr("Saved chat") + " (" + t.chat + ")" }));
+    $("tgChat").replaceChildren(...options);
+    $("tgChat").value = seen.has(keep) || keep == t.chat ? keep : "";
+  }
   async function loadHook(all) {
     try {
       const h = await call("GET", "/api/webhook");
+      const t = h.telegram;
       hookTokenSaved = h.token;
+      $("tgToken").placeholder = t.token ? tr("saved; leave blank to keep it") : "123456789:AAH…";
+      $("tgForgetRow").hidden = !t.token;
+      if (all) {
+        $("tgToken").value = "";
+        $("tgForget").checked = false;
+        $("tgChat").value = "";
+      }
+      showChats(t);
       if (all) {
         $("hookUrl").value = h.url;
         $("hookFormat").value = h.url ? h.format : "ntfy";
@@ -113,7 +136,20 @@
         ],
         [tr("Waiting to send"), h.waiting],
         [tr("Dropped, too many waiting"), h.dropped],
+        ...(t.token
+          ? [
+              [
+                tr("Telegram's last message"),
+                t.last
+                  ? hubText(t.last) + (t.lastAt ? ", " + new Date(t.lastAt).toLocaleString() : "")
+                  : tr("None sent yet"),
+              ],
+              [tr("Waiting to send to Telegram"), t.waiting],
+              [tr("Dropped for Telegram, too many waiting"), t.dropped],
+            ]
+          : []),
       ]);
+      return t;
     } catch (e) {}
   }
   $("saveHook").onclick = async () => {
@@ -140,11 +176,35 @@
           "&language=" +
           $("hookLang").value +
           "&daily=" +
-          dailyMinute($("hookDaily").value),
+          dailyMinute($("hookDaily").value) +
+          "&tgtoken=" +
+          encodeURIComponent($("tgToken").value.trim()) +
+          "&tgforget=" +
+          ($("tgForget").checked ? 1 : 0) +
+          "&tgchat=" +
+          encodeURIComponent($("tgChat").value),
         tr("Saved."),
       )
     )
       loadHook(true);
+  };
+  // Telegram is asked for the chats that wrote to the bot; the answer comes within a few seconds.
+  $("tgFind").onclick = async () => {
+    const m = $("tgMsg");
+    if (!(await send(m, "/api/telegram/find", "x=1", tr("Asking Telegram…")))) return;
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const t = await loadHook(false);
+      if (!t || t.find == "looking") continue;
+      if (t.find == "found") {
+        if (!$("tgChat").value && t.chats.length) $("tgChat").value = t.chats[0].id;
+        showMsg(m, tr("Choose your chat, then save."), false);
+      } else {
+        showMsg(m, hubText(t.find), true);
+      }
+      return;
+    }
+    showMsg(m, tr("Telegram did not answer; try again."), true);
   };
   $("testHook").onclick = async () => {
     if (

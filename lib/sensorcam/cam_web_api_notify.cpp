@@ -1,4 +1,4 @@
-// The API's notification routes: the webhook, ntfy or Gotify, and Home Assistant's MQTT broker.
+// The API's notification routes: the webhook, ntfy or Gotify, a Telegram bot, and Home Assistant's MQTT broker.
 #include "cam_web_server.h"
 #include "cam_number.h"
 #include "cam_text.h"
@@ -30,6 +30,9 @@ void CamWeb::postWebhook(const ApiRequest& r) {
   if (w.token.empty() && r.field("forget") != "1") w.token = webhook_.settings().token;
   w.alerts = r.field("alerts") == "1";
   w.problems = r.field("problems") == "1";
+  w.telegramToken = r.field("tgtoken");  // the same: left blank, the saved one is kept unless tgforget=1
+  if (w.telegramToken.empty() && r.field("tgforget") != "1") w.telegramToken = webhook_.settings().telegramToken;
+  w.telegramChat = r.field("tgchat");
   std::string language = r.field("language");  // "en", or a language the build put in; left out keeps the one saved
   w.language = language.empty() ? webhook_.settings().language : language;
   std::string daily = r.field("daily"), weekDay = r.field("weekday"), weekMinute = r.field("weekminute");
@@ -47,6 +50,10 @@ void CamWeb::postWebhook(const ApiRequest& r) {
     c.out = jsonFail(400, "the token must be up to 64 letters, digits, dots, hyphens and underscores");
   } else if (w.format == CAM_HOOK_GOTIFY && !w.url.empty() && w.token.empty()) {
     c.out = jsonFail(400, "Gotify needs the application's token");
+  } else if (!camSettingValid("net.tgtok", w.telegramToken)) {
+    c.out = jsonFail(400, "that is not a bot token: copy the whole of it from @BotFather, as 123456789:AAH...");
+  } else if (!camSettingValid("net.tgchat", w.telegramChat)) {
+    c.out = jsonFail(400, "the chat must be its number, as Find my chat gives it");
   } else if (!daily.empty() && !settingInt("net.hookdy", daily, w.dailyMinute)) {
     c.out = jsonFail(400, "the daily check's time must be 0 to 1439 minutes after midnight, or -1 for none");
   } else if (!weekDay.empty() && !settingInt("net.hookwd", weekDay, w.weeklyDay)) {
@@ -62,8 +69,8 @@ void CamWeb::postWebhook(const ApiRequest& r) {
 
 void CamWeb::postWebhookTest(const ApiRequest& r) {
   HttpConn& c = r.c;
-  if (webhook_.settings().url.empty()) {
-    c.out = jsonFail(400, "save an address first");
+  if (!webhook_.sending()) {
+    c.out = jsonFail(400, "save an address or a Telegram chat first");
   } else {
     std::string message = camText("Test from {0}", {cfg_.hostName});
     webhook_.queue("test", 3, message, jsonObject([&](CamJson& j) { j.str("event", "test").str("hub", cfg_.hostName).str("message", message); }));
@@ -74,10 +81,16 @@ void CamWeb::postWebhookTest(const ApiRequest& r) {
 // The weekly summary now, to see what it says.
 void CamWeb::postWebhookWeekly(const ApiRequest& r) {
   HttpConn& c = r.c;
-  if (webhook_.settings().url.empty())
-    c.out = jsonFail(400, "save an address first");
+  if (!webhook_.sending())
+    c.out = jsonFail(400, "save an address or a Telegram chat first");
   else
     c.out = saved(webhook_.weeklySummary(millis_(), true), "the hub's clock is not set, or it is short of memory");
+}
+
+// The chats that wrote to the bot, so its number need not be looked up: asked of Telegram, shown by GET /api/webhook.
+void CamWeb::postTelegramFind(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  c.out = webhook_.findChats() ? jsonOk(JSON_OK) : jsonFail(400, "save the bot's token first");
 }
 
 void CamWeb::getMqtt(const ApiRequest& r) {

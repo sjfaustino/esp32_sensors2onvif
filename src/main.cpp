@@ -17,6 +17,7 @@
 #include "hub_restart.h"
 #include "hub_router.h"
 #include "hub_settings.h"
+#include "hub_telegram.h"
 #include "hub_time.h"
 #include "hub_wifi.h"
 
@@ -190,6 +191,7 @@ static CamConfig makeConfig() {
   c.chip = &hubChip;
   c.radio = &hubRadio;
   c.store = &hubStore;
+  c.telegram = &hubTelegram();
   c.onvifPort = settings.onvifPort;
   c.webPort = settings.webPort;
   c.schedule = settings.schedule;

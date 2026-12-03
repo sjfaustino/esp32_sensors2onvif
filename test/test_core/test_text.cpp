@@ -1,5 +1,7 @@
 // Text for people: event names and notifications, durations, names cut to fit, and the JSON the pages read.
 #include "tests.h"
+#include "cam_json_read.h"
+#include "cam_telegram.h"
 #include "cam_number.h"
 #include "cam_text.h"
 
@@ -234,6 +236,108 @@ static void json_writer_escapes_any_text() {
   TEST_ASSERT_EQUAL_STRING("{\"ok\":false,\"error\":\"can't \\\"x\\\"\"}\n", camJsonError("can't \"x\"").c_str());
 }
 
+// ---- reading JSON, as Telegram answers ----
+
+static void json_reader_reads_what_telegram_sends() {
+  CamJsonValue v;
+  TEST_ASSERT_TRUE(
+      camJsonParse(" {\"ok\":true,\"n\":-42,\"f\":1.5e3,\"s\":\"a\\\"b\\\\c\\n\\u00e9\\ud83d\\ude00\",\"l\":[1,null,false],\"o\":{}} ", v));
+  TEST_ASSERT_TRUE(v.get("ok").flag);
+  TEST_ASSERT_EQUAL(-42, (int)v.get("n").number);
+  TEST_ASSERT_EQUAL(1, (int)v.get("f").number);                                            // the fraction dropped
+  TEST_ASSERT_EQUAL_STRING("a\"b\\c\n\xC3\xA9\xF0\x9F\x98\x80", v.get("s").text.c_str());  // é and an emoji, as UTF-8
+  TEST_ASSERT_EQUAL(3, (int)v.get("l").items.size());
+  TEST_ASSERT_TRUE(v.get("l").items[1].type == CamJsonValue::NONE && v.get("l").items[2].type == CamJsonValue::BOOL);
+  TEST_ASSERT_TRUE(v.get("o").type == CamJsonValue::OBJECT && v.get("missing").type == CamJsonValue::NONE);
+  TEST_ASSERT_TRUE(v.get("n").get("x").type == CamJsonValue::NONE);  // a member of what is not an object
+  TEST_ASSERT_TRUE(camJsonParse("9223372036854775807", v) && v.number == 9223372036854775807LL);
+}
+
+static void json_reader_refuses_what_is_not_json() {
+  CamJsonValue v;
+  const char* bad[] = {"",    "{",          "{\"a\":}",    "[1,]",        "{\"a\" 1}", "\"\\x\"", "\"a", "tru",      "01x",
+                       "1 2", "{\"a\":1}x", "\"\\ud83d\"", "\"\\ude00\"", "-",         "1.",      "1e",  "\"\x01\"", "92233720368547758070"};
+  for (const char* b : bad) TEST_ASSERT_FALSE_MESSAGE(camJsonParse(b, v), b);
+  std::string deep(CAM_JSON_DEPTH + 2, '[');
+  deep += std::string(CAM_JSON_DEPTH + 2, ']');
+  TEST_ASSERT_FALSE(camJsonParse(deep, v));  // nesting that could use up the stack
+  std::string fine(CAM_JSON_DEPTH, '[');
+  fine += std::string(CAM_JSON_DEPTH, ']');
+  TEST_ASSERT_TRUE(camJsonParse(fine, v));
+}
+
+// ---- Telegram ----
+
+static void telegram_tokens_and_chats_are_checked() {
+  TEST_ASSERT_TRUE(camTelegramTokenValid("123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"));
+  TEST_ASSERT_FALSE(camTelegramTokenValid("123456789AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"));  // no colon
+  TEST_ASSERT_FALSE(camTelegramTokenValid(":AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"));
+  TEST_ASSERT_FALSE(camTelegramTokenValid("12a:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"));
+  TEST_ASSERT_FALSE(camTelegramTokenValid("123456789:short"));
+  TEST_ASSERT_FALSE(camTelegramTokenValid("123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PAL/saw"));  // would change the path
+  TEST_ASSERT_TRUE(camTelegramChatValid("123456789") && camTelegramChatValid("-1001234567890"));
+  TEST_ASSERT_FALSE(camTelegramChatValid("") || camTelegramChatValid("-") || camTelegramChatValid("12a") || camTelegramChatValid("@channel"));
+  TEST_ASSERT_EQUAL_STRING("/bot1:abc/sendMessage", camTelegramPath("1:abc", "sendMessage").c_str());
+}
+
+static void telegram_messages_are_sendmessage_bodies() {
+  CamJsonValue v;
+  TEST_ASSERT_TRUE(camJsonParse(camTelegramMessage("-100", "hub.local: alert: Gate\nGate (AA-BB-CC-DD-EE-01/1): alert", false), v));
+  TEST_ASSERT_EQUAL_STRING("-100", v.get("chat_id").text.c_str());
+  TEST_ASSERT_EQUAL_STRING("hub.local: alert: Gate\nGate (AA-BB-CC-DD-EE-01/1): alert", v.get("text").text.c_str());
+  TEST_ASSERT_TRUE(v.get("disable_notification").type == CamJsonValue::BOOL && !v.get("disable_notification").flag);
+  TEST_ASSERT_TRUE(camJsonParse(camTelegramMessage("1", "daily check", true), v) && v.get("disable_notification").flag);
+  // A long one is cut to what Telegram takes, between characters.
+  std::string longText(3999, 'x');
+  longText += "\xC3\xA9\xC3\xA9";
+  TEST_ASSERT_TRUE(camJsonParse(camTelegramMessage("1", longText, false), v));
+  TEST_ASSERT_EQUAL(3999, (int)v.get("text").text.size());
+  TEST_ASSERT_TRUE(camJsonParse(camTelegramUpdatesAsk(), v) && v.get("limit").number == 20);
+}
+
+static void telegram_answers_say_what_to_do() {
+  CamTelegramReply r = camTelegramReply(200, "{\"ok\":true,\"result\":{\"message_id\":5}}");
+  TEST_ASSERT_TRUE(r.outcome == CamTelegramReply::SENT);
+  TEST_ASSERT_EQUAL_STRING("sent", r.result.c_str());
+  r = camTelegramReply(0, "");
+  TEST_ASSERT_TRUE(r.outcome == CamTelegramReply::RETRY);  // no connection: sent again
+  TEST_ASSERT_EQUAL_STRING("could not reach Telegram", r.result.c_str());
+  r = camTelegramReply(429,
+                       "{\"ok\":false,\"error_code\":429,\"description\":\"Too Many Requests: retry after 7\",\"parameters\":{\"retry_after\":7}}");
+  TEST_ASSERT_TRUE(r.outcome == CamTelegramReply::RETRY && r.retryAfterS == 7);
+  TEST_ASSERT_TRUE(camTelegramReply(502, "<html>Bad Gateway</html>").outcome == CamTelegramReply::RETRY);
+  TEST_ASSERT_TRUE(camTelegramReply(200, "not json").outcome == CamTelegramReply::RETRY);
+  r = camTelegramReply(401, "{\"ok\":false,\"error_code\":401,\"description\":\"Unauthorized\"}");
+  TEST_ASSERT_TRUE(r.outcome == CamTelegramReply::REFUSED);
+  TEST_ASSERT_EQUAL_STRING("Telegram refused the bot's token", r.result.c_str());
+  r = camTelegramReply(400, "{\"ok\":false,\"error_code\":400,\"description\":\"Bad Request: chat not found\"}");
+  TEST_ASSERT_TRUE(r.outcome == CamTelegramReply::REFUSED);
+  TEST_ASSERT_TRUE(r.result.find("does not know that chat") != std::string::npos);
+  r = camTelegramReply(403, "{\"ok\":false,\"error_code\":403,\"description\":\"Forbidden: bot was blocked by the user\"}");
+  TEST_ASSERT_TRUE(r.outcome == CamTelegramReply::REFUSED && r.result.find("may not write") != std::string::npos);
+}
+
+static void telegram_chats_are_found_from_the_bots_messages() {
+  std::vector<CamTelegramChat> chats;
+  const char* updates =
+      "{\"ok\":true,\"result\":["
+      "{\"update_id\":1,\"message\":{\"chat\":{\"id\":111,\"type\":\"private\",\"first_name\":\"Ana\",\"last_name\":\"Silva\",\"username\":\"ana\"},"
+      "\"text\":\"hi\"}},"
+      "{\"update_id\":2,\"my_chat_member\":{\"chat\":{\"id\":-1002,\"type\":\"supergroup\",\"title\":\"Casa\"}}},"
+      "{\"update_id\":3,\"message\":{\"chat\":{\"id\":111,\"type\":\"private\",\"first_name\":\"Ana\"},\"text\":\"again\"}},"
+      "{\"update_id\":4,\"callback_query\":{}}]}";
+  TEST_ASSERT_TRUE(camTelegramChats(updates, chats));
+  TEST_ASSERT_EQUAL(2, (int)chats.size());  // each once, the newest first
+  TEST_ASSERT_EQUAL_STRING("111", chats[0].id.c_str());
+  TEST_ASSERT_EQUAL_STRING("Ana", chats[0].name.c_str());
+  TEST_ASSERT_EQUAL_STRING("-1002", chats[1].id.c_str());
+  TEST_ASSERT_EQUAL_STRING("Casa", chats[1].name.c_str());
+  TEST_ASSERT_TRUE(camTelegramChats("{\"ok\":true,\"result\":[{\"update_id\":1,\"message\":{\"chat\":{\"id\":5,\"username\":\"bob\"}}}]}", chats));
+  TEST_ASSERT_EQUAL_STRING("@bob", chats[0].name.c_str());
+  TEST_ASSERT_TRUE(camTelegramChats("{\"ok\":true,\"result\":[]}", chats) && chats.empty());
+  TEST_ASSERT_FALSE(camTelegramChats("{\"ok\":false,\"error_code\":401}", chats));
+}
+
 void runTextTests() {
   RUN_TEST(each_notification_has_one_wording);
   RUN_TEST(durations_read_as_people_say_them);
@@ -246,4 +350,10 @@ void runTextTests() {
   RUN_TEST(each_language_has_every_event_name);
   RUN_TEST(the_weekly_summary_says_what_matters);
   RUN_TEST(every_event_kind_has_its_own_name);
+  RUN_TEST(json_reader_reads_what_telegram_sends);
+  RUN_TEST(json_reader_refuses_what_is_not_json);
+  RUN_TEST(telegram_tokens_and_chats_are_checked);
+  RUN_TEST(telegram_messages_are_sendmessage_bodies);
+  RUN_TEST(telegram_answers_say_what_to_do);
+  RUN_TEST(telegram_chats_are_found_from_the_bots_messages);
 }

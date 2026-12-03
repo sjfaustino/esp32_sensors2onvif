@@ -101,6 +101,7 @@ const CamWeb::Route* CamWeb::routes(size_t& count) {
       {"POST", "/api/webhook", &CamWeb::postWebhook, LOGIN},
       {"POST", "/api/webhook/test", &CamWeb::postWebhookTest, LOGIN},
       {"POST", "/api/webhook/weekly", &CamWeb::postWebhookWeekly, LOGIN},
+      {"POST", "/api/telegram/find", &CamWeb::postTelegramFind, LOGIN},
       {"GET", "/api/arm", &CamWeb::getArm, LOGIN},
       {"POST", "/api/arm", &CamWeb::postArm, LOGIN},
       {"POST", "/api/test-alert", &CamWeb::postTestAlert, LOGIN},

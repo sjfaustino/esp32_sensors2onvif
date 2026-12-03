@@ -1,5 +1,5 @@
 // Every parser of outside input under libFuzzer with ASan and UBSan: radio messages, stored files, HTTP headers and
-// logins, ONVIF XML, MQTT and backups. The first byte picks the parser. tools/fuzz.sh (Linux, CI) or tools/fuzz.ps1 runs it.
+// logins, ONVIF XML, MQTT, backups and Telegram's answers. The first byte picks the parser. tools/fuzz.sh (Linux, CI) or tools/fuzz.ps1 runs it.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -11,6 +11,7 @@
 #include "cam_events.h"
 #include "s2o_fw_sig.h"
 #include "cam_frames.h"
+#include "cam_json_read.h"
 #include "cam_mqtt.h"
 #include "cam_node_files.h"
 #include "cam_pairing.h"
@@ -18,6 +19,7 @@
 #include "cam_sensors.h"
 #include "cam_soap.h"
 #include "cam_storage.h"
+#include "cam_telegram.h"
 #include "s2o_messages.h"
 
 static const uint8_t MAC[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
@@ -33,7 +35,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   std::string text(in.begin(), in.end());
   S2oKey key{KEY, 32};
 
-  switch (pick % 33) {
+  switch (pick % 34) {
     // ---- the radio: messages from nodes, and on the node, from the hub ----
     case 0: {
       S2oReport r;
@@ -222,6 +224,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         for (char ch : *s)
           if ((unsigned char)ch < 0x20 || ch == 0x7F) __builtin_trap();
       if (q.channel < 0 || q.channel > 254) __builtin_trap();
+      break;
+    }
+    case 33: {  // Telegram's answer, by the status the first byte gives: read as JSON, a message's outcome and chats found
+      CamJsonValue v;
+      camJsonParse(text, v);
+      int status = len ? (d[0] % 2 ? 200 : 400 + d[0] % 100) : 0;
+      CamTelegramReply r = camTelegramReply(status, text);
+      if (r.retryAfterS >= 3600) __builtin_trap();
+      std::vector<CamTelegramChat> chats;
+      camTelegramChats(text, chats);
       break;
     }
   }

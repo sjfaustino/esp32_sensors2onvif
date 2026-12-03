@@ -66,6 +66,73 @@ static void radio(SensorCamServer* hub, uint8_t last, uint32_t counter, uint8_t 
   hub->espNowPacket(mac, p, len + 8, rssi);
 }
 
+// Telegram, as the board's link is to it but over plain HTTP, to the test's pretend Telegram on telegram-port: each
+// request on a thread of its own, as the board's has a task, so a slow or missing Telegram never holds up the hub.
+class TestTelegram : public CamTelegramLink {
+ public:
+  std::atomic<int> port{0};  // 0: nothing listens, so every request fails to connect
+  bool send(const std::string& path, const std::string& body) override {
+    std::lock_guard<std::mutex> hold(lock_);
+    if (state_ != IDLE) return false;
+    state_ = BUSY;
+    std::thread([this, path, body] {
+      int status = 0;
+      std::string answer;
+      post(path, body, status, answer);
+      std::lock_guard<std::mutex> done(lock_);
+      status_ = status;
+      answer_.swap(answer);
+      state_ = DONE;
+    }).detach();
+    return true;
+  }
+  bool result(int& status, std::string& answer) override {
+    std::lock_guard<std::mutex> hold(lock_);
+    if (state_ != DONE) return false;
+    status = status_;
+    answer.swap(answer_);
+    state_ = IDLE;
+    return true;
+  }
+  bool busy() const override {
+    std::lock_guard<std::mutex> hold(lock_);
+    return state_ != IDLE;
+  }
+
+ private:
+  void post(const std::string& path, const std::string& body, int& status, std::string& answer) const {
+    int fd = (int)socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_port = htons((uint16_t)port.load());
+    a.sin_addr.s_addr = inet_addr("127.0.0.1");
+    if (fd < 0 || !port.load() || connect(fd, (sockaddr*)&a, sizeof(a)) != 0) {
+      if (fd >= 0) netClose(fd);
+      return;
+    }
+    std::string request = "POST " + path +
+                          " HTTP/1.1\r\nHost: api.telegram.org\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) +
+                          "\r\nConnection: close\r\n\r\n" + body;
+    std::string reply;
+    if (::send(fd, request.data(), (int)request.size(), 0) == (int)request.size()) {
+      char buf[1024];
+      int n;
+      while ((n = (int)recv(fd, buf, sizeof(buf), 0)) > 0) reply.append(buf, n);
+    }
+    netClose(fd);
+    size_t head = reply.find("\r\n\r\n");
+    if (reply.compare(0, 7, "HTTP/1.") != 0 || reply.size() < 9 || head == std::string::npos) return;  // 1.0 or 1.1
+    status = (int)strtol(reply.c_str() + 9, nullptr, 10);
+    answer = reply.substr(head + 4);
+  }
+  enum State { IDLE, BUSY, DONE };
+  mutable std::mutex lock_;
+  State state_ = IDLE;
+  int status_ = 0;
+  std::string answer_;
+};
+static TestTelegram telegram;
+
 // The test's controls: one command a line on stdin, answered "done COMMAND[: ANSWER]" once in effect, or "unknown COMMAND".
 static bool control(SensorCamServer& hub, const std::string& command, std::string& reply) {
   static uint32_t counter = 77;
@@ -93,6 +160,8 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
     joinedFixedFor = fixedFor;
   } else if (command == "push-no-socket") {  // the next push finds no socket, as when the board's 16 are all taken
     camPostSocketsFail = 1;
+  } else if (command.compare(0, 14, "telegram-port ") == 0) {  // where the pretend Telegram listens; 0 for nowhere
+    telegram.port = (int)strtol(command.c_str() + 14, nullptr, 10);
   } else if (command == "end-alerts") {  // so the test need not wait out each hold
     hub.alarm().endAlerts();
   } else if (command == "forget-waiting") {  // so a test need not wait out the past events another left
@@ -387,6 +456,7 @@ int main(int argc, char** argv) {
   cfg.chip = &chip;
   cfg.radio = &radio;
   cfg.store = &store;
+  cfg.telegram = &telegram;
   cfg.rtspPort = 18554;
   cfg.discoveryPort = 13702;
   cfg.serial = "0123456789ab";

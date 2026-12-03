@@ -339,6 +339,40 @@ def test_notifications_page(page):
     api('POST', '/api/webhook', 'url=&alerts=1&problems=1&forget=1')
 
 
+def test_telegram_on_the_page(page):
+    """The Telegram card: the token saved and never shown, then Find my chat lists the chat that wrote to the bot, and
+    the one chosen is saved with it."""
+    from e2e_sensors import PretendTelegram, TOKEN
+    tg = PretendTelegram()
+    control(f'telegram-port {tg.port}')
+    try:
+        page.goto(URL + '#notify')
+        page.wait_for_selector('#tgToken', state='visible')
+        page.fill('#tgToken', 'not-a-token')
+        page.click('#saveHook')
+        check('a token that is not one is refused, with the reason', wait_text(page, 'hookMsg', 'BotFather'), page.text_content('#hookMsg'))
+        page.fill('#tgToken', TOKEN)
+        page.click('#saveHook')
+        check('a bot token is saved', wait_text(page, 'hookMsg', 'Saved'), page.text_content('#hookMsg'))
+        page_wait(page, lambda: 'leave blank' in (page.get_attribute('#tgToken', 'placeholder') or ''))
+        check('and not shown again', page.input_value('#tgToken') == '' and TOKEN not in page.content())
+        page.click('#tgFind')
+        check('Find my chat lists the chat that wrote to the bot, chosen', wait_text(page, 'tgMsg', 'Choose your chat', 15)
+              and page.input_value('#tgChat') == '111' and 'Ana (111)' in page.text_content('#tgChat'), page.text_content('#tgMsg'))
+        page.click('#saveHook')
+        page_wait(page, lambda: get_json('/api/webhook')['telegram']['chat'] == '111')
+        saved = get_json('/api/webhook')['telegram']
+        check('the chat is saved, and the token with it', saved['chat'] == '111' and saved['token'] is True, saved)
+        page.click('#testHook')
+        check('a test reaches the chat', bool(wait_until(lambda: tg.sent(), timeout=10)) and tg.sent()[0]['chat_id'] == '111', tg.asked)
+        check("and the status says Telegram's last message was sent",
+              page_wait(page, lambda: 'sent' in page.text_content('#hookInfo'), timeout=10), page.text_content('#hookInfo'))
+    finally:
+        control('telegram-port 0')
+        api('POST', '/api/webhook', 'url=&alerts=1&problems=1&tgforget=1&tgchat=')
+        tg.close()
+
+
 def test_settings_pages(page):
     """A settings page holds its changes until they are saved or discarded, and asks before they are left behind; a file
     is chosen in a drop zone; the events have coloured labels."""
@@ -1176,6 +1210,7 @@ def page_cases(nvr, storage):
         ('clearing_alerts_waiting_for_the_nvr', on_page(test_clearing_alerts_waiting_for_the_nvr, 'dialogs')),
         ('the_first_steps', on_page(test_the_first_steps)),
         ('notifications_page', on_page(test_notifications_page)),
+        ('telegram_on_the_page', on_page(test_telegram_on_the_page)),
         ('settings_pages', on_page(test_settings_pages)),
         ('a_sealed_backup_from_the_page', on_page(test_a_sealed_backup_from_the_page)),
         ('a_sensor_camera', on_page(test_a_sensor_camera)),

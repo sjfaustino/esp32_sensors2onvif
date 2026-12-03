@@ -94,6 +94,8 @@ void loadSettings() {
     s.webhook.problems = p.getBool("hookpr", true);
     s.webhook.dailyMinute = p.getInt("hookdy", -1);
     s.webhook.language = p.getString("hooklg", "en").c_str();  // by its code, as "pt"
+    s.webhook.telegramToken = p.getString("tgtok", "").c_str();
+    s.webhook.telegramChat = p.getString("tgchat", "").c_str();
     s.mqtt.host = p.getString("mqhost", "").c_str();
     s.mqtt.port = p.getUShort("mqport", 1883);
     s.mqtt.user = p.getString("mquser", "").c_str();
@@ -254,7 +256,8 @@ bool HubStore::webhookSave(const CamWebhook& w) {
   return withPrefs("net", [&w](Preferences& p) {
     return putText(p, "hook", w.url.c_str()) && p.putInt("hookfm", w.format) == 4 && putText(p, "hooktk", w.token.c_str()) &&
            p.putInt("hookwd", w.weeklyDay) == 4 && p.putInt("hookwm", w.weeklyMinute) == 4 && p.putBool("hookal", w.alerts) == 1 &&
-           p.putBool("hookpr", w.problems) == 1 && p.putInt("hookdy", w.dailyMinute) == 4 && putText(p, "hooklg", w.language.c_str());
+           p.putBool("hookpr", w.problems) == 1 && p.putInt("hookdy", w.dailyMinute) == 4 && putText(p, "hooklg", w.language.c_str()) &&
+           putText(p, "tgtok", w.telegramToken.c_str()) && putText(p, "tgchat", w.telegramChat.c_str());
   });
 }
 

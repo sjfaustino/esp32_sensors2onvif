@@ -112,6 +112,11 @@ Update the hub to this before any node to the node's v0.6.0: a node whose update
 
 ### Added
 
+- Notifications go to a Telegram chat too, straight over https: the same messages, chosen the same way, from a queue of
+  their own. **Find my chat** lists the chats that wrote to the bot. Alerts and problems come with a sound, news and the
+  daily check without; Telegram's request to wait is kept. The hub sends from a task on its second core, so a slow or
+  missing Telegram never holds up an alert, and checks Telegram's certificate against the root certificates in its
+  firmware. The hub's minimum is now an ESP32-S3 N16R8, whose memory this needs.
 - The hub restarts itself when its memory stays cut into pieces too small to use, no piece of 4 KB left for half an
   hour, once no alert is on: free in all, such memory looks fine, yet new connections and uploads are refused. Device
   info's last restart then says **Memory cut into small pieces**, and it counts as an unplanned start.

@@ -61,6 +61,12 @@ class CamHookQueue {
     retrying_ = true;
     retryAt_ = now + retryMs(tries_, urgent);
   }
+  // Not tried again before ms from now, as when its server asked to wait; the try is counted once, by failed().
+  void waitAtLeast(uint32_t now, uint32_t ms) {
+    if (!count_ || (retrying_ && (int32_t)(retryAt_ - (now + ms)) >= 0)) return;
+    retrying_ = true;
+    retryAt_ = now + ms;
+  }
   // The oldest was refused for what it is (as HTTP 400): dropped, as a retry would block the rest.
   void refused() {
     if (!count_) return;

@@ -149,6 +149,13 @@
 <p class="hint" id="hookHelp"></p>
 <label class="netRow" id="hookTokenRow"><span>Token</span><input id="hookToken" maxlength="64" autocapitalize="none" autocomplete="off" class="wide"></label>
 <label class="check hint" id="hookForgetRow" hidden><input id="hookForget" type="checkbox"> Forget the saved token</label></section>
+<section class="card" data-save="saveHook"><h2>Telegram</h2>
+<p class="note">A Telegram bot brings the same messages to your phone over the internet, with nothing else to run. In Telegram, make a bot with @BotFather and copy its token. Paste it here and save, send your bot any message, then press Find my chat, choose your chat and save again.</p>
+<label class="netRow"><span>Bot token</span><input id="tgToken" maxlength="80" autocapitalize="none" autocomplete="off" class="wide"></label>
+<label class="check hint" id="tgForgetRow" hidden><input id="tgForget" type="checkbox"> Forget the saved token</label>
+<label class="netRow"><span>Chat</span><select id="tgChat"><option value="">None</option></select></label>
+<div class="acts"><button id="tgFind">Find my chat</button></div>
+<div class="portMsg" id="tgMsg"></div></section>
 <section class="card" data-save="saveHook"><h2>What to send</h2>
 <label class="netRow"><span>Language of the messages</span><select id="hookLang"></select></label>
 <label class="check"><input id="hookAlerts" type="checkbox"> Alerts</label>

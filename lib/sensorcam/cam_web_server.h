@@ -218,6 +218,7 @@ class CamWeb {
   void postWebhook(const ApiRequest& r);
   void postWebhookTest(const ApiRequest& r);
   void postWebhookWeekly(const ApiRequest& r);
+  void postTelegramFind(const ApiRequest& r);
   void radioTest(const ApiRequest& r);
   std::string espNowJson();
   std::string treeJson();

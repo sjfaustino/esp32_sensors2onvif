@@ -9,6 +9,7 @@
 #include <nvs.h>
 #include "config.h"
 #include "hub_settings.h"
+#include "hub_telegram.h"
 
 static const uint32_t CHIP_MEMORY = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;  // the chip's own, as malloc uses it
 uint32_t largestBlock() { return heap_caps_get_largest_free_block(CHIP_MEMORY); }
@@ -207,6 +208,7 @@ void deviceRows(CamJson& j, const DeviceStatus& status) {
   add("Free memory", String(ESP.getFreeHeap() / 1024) + " KB");
   add("Lowest free memory", String(memoryLowSinceStart() / 1024) + " KB");
   add("Least free stack of the main loop", String(loopStackLeast()) + " of " + getArduinoLoopTaskStackSize() + " bytes");
+  if (telegramStackLeast()) add("Least free stack of the Telegram task", String(telegramStackLeast()) + " of 10240 bytes");
   {
     uint32_t low;
     int64_t at;

@@ -1,6 +1,7 @@
 // What a good value is: every saved setting in CAM_SETTINGS (cam_config.h), and the checks of addresses, names and
 // tokens the API's handlers share (cam_web_checks.h).
 #include "cam_text.h"
+#include "cam_telegram.h"
 #include "cam_web_server.h"
 #include "cam_number.h"
 #include <ctype.h>
@@ -166,6 +167,8 @@ const CamSetting CAM_SETTINGS[] = {
     {"net", "hookwd", CAM_KIND_INT, -1, 6, nullptr},  // the weekly summary's day, 0 for Sunday; -1 for none
     {"net", "hookwm", CAM_KIND_INT, 0, 1439, nullptr},
     {"net", "hooklg", CAM_KIND_TEXT, 0, 0, camTextLanguageKnown},  // the messages' language, as "pt"; "en" for English
+    {"net", "tgtok", CAM_KIND_TEXT, 0, 0, [](const std::string& v) { return v.empty() || camTelegramTokenValid(v); }},  // the Telegram bot's
+    {"net", "tgchat", CAM_KIND_TEXT, 0, 0, [](const std::string& v) { return v.empty() || camTelegramChatValid(v); }},
     // The status LEDs' pins, -1 for none; the hub checks them against its own board as it starts.
     {"net", "ledg", CAM_KIND_INT, -1, 48, nullptr},
     {"net", "ledr", CAM_KIND_INT, -1, 48, nullptr},

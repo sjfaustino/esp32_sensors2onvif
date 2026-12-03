@@ -168,6 +168,8 @@ HUB_WORDS = [
     ('lib/sensorcam/cam_mqtt_client.cpp', r'std::string CamMqttClient::state\(\) const \{.*?\n}\n', 'all'),
     ('lib/sensorcam/cam_post.cpp', r'.*', r'(?:finish\(|result = )' + STRING),  # how the last notification went
     ('lib/sensorcam/cam_webhook.cpp', r'.*', r'noteResult\(' + STRING),
+    ('lib/sensorcam/cam_telegram.cpp', r'.*', r'result = ' + STRING),  # how the last Telegram message went
+    ('lib/sensorcam/cam_webhook.cpp', r'.*', r'findResult_ = chats\.empty\(\) \? ' + STRING),  # why no chat was found
     ('lib/sensorcam/cam_sensors.cpp', r'const char\* camRestartName\(.*?\n}\n', 'all'),  # why a node restarted
     ('lib/sensorcam/cam_board_rules.cpp', r'RESTART_TEXT\[RESTART_CAUSES\] = \{.*?\};', 'all'),  # why the hub did
     ('lib/sensorcam/cam_alarm.cpp', r'.*', r'refusal = ' + STRING),  # why a message was refused

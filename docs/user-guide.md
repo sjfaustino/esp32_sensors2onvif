@@ -340,9 +340,19 @@ the oldest of the least urgent makes room for a more urgent one, so an alert is 
   In Home Assistant, use a webhook trigger, at `http://<Home Assistant>:8123/api/webhook/<id>`.
 - **Other (plain text)**: just the message.
 
-A saved token is never shown again; leave the field blank to keep it, or tick **Forget the saved token**. Services on the
-internet, such as Telegram, Pushover or ntfy.sh itself, need https, which the hub does not have: reach them through
-a server on your network, such as Home Assistant or a self-hosted ntfy that forwards to ntfy.sh. Events are `alert`, `delayed alert`, `went silent`, `low battery`, `weak signal`,
+**Telegram** sends the same messages, chosen the same way, to a Telegram chat, beside the address above or instead of
+it, straight to Telegram over https with nothing else to run. In Telegram, make a bot with @BotFather and copy the token
+it gives. Paste it in **Bot token** and save, send your bot any message, then press **Find my chat**: the hub asks
+Telegram who wrote to the bot, and lists them. Choose your chat and save again; **Send a test** then reaches it. Alerts,
+problems and test alerts come with a sound; arming and disarming, the daily check and the weekly summary come silently.
+Telegram's messages have a queue of their own, sent again as the others are; when Telegram asks the hub to wait, as
+when too many were sent, the hub waits that long. A refused token or an unknown chat is said under **Status**. The hub
+checks Telegram's certificate against the root certificates in its firmware, and sends from its second core, so a slow
+or missing Telegram never holds up an alert reaching the NVR. Telegram needs the internet: cut off, its messages wait.
+
+A saved token is never shown again; leave the field blank to keep it, or tick **Forget the saved token**. Other services
+on the internet, such as Pushover or ntfy.sh itself, need https, which the address above does not take: reach them
+through a server on your network, such as Home Assistant or a self-hosted ntfy that forwards to ntfy.sh. Events are `alert`, `delayed alert`, `went silent`, `low battery`, `weak signal`,
 `node restarted by a fault`, `battery running out`, `possible jamming`, `firing often`, `alert not delivered`, `delayed alert not delivered`, `NVR not listening`,
 `NVR listening again`, `hub started`, `network lost`, `on backup network`, `back on main network`, `time refused`, `waiting alerts cleared`,
 `node update stopped`, `node update undone`, `node lost alerts`, `signal dropped`, `networks swapped`, `armed`, `disarmed` and `test`.

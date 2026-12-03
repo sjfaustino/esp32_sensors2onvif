@@ -837,8 +837,44 @@ msgstr "possível interferência"
 msgid "restarting often"
 msgstr "a reiniciar muitas vezes"
 
-msgid "save an address first"
-msgstr "guarde primeiro um endereço"
+msgid "save an address or a Telegram chat first"
+msgstr "guarde primeiro um endereço ou um chat do Telegram"
+
+msgid "save the bot's token first"
+msgstr "guarde primeiro o token do bot"
+
+msgid "that is not a bot token: copy the whole of it from @BotFather, as 123456789:AAH..."
+msgstr "isso não é um token de bot: copie-o inteiro do @BotFather, como 123456789:AAH..."
+
+msgid "the chat must be its number, as Find my chat gives it"
+msgstr "o chat tem de ser o seu número, como o dá Encontrar o meu chat"
+
+msgid "sent"
+msgstr "enviada"
+
+msgid "could not reach Telegram"
+msgstr "não foi possível chegar ao Telegram"
+
+msgid "Telegram asked to wait, as too many were sent"
+msgstr "o Telegram pediu para esperar, por terem sido enviadas demasiadas"
+
+msgid "Telegram did not take it; it is sent again"
+msgstr "o Telegram não a aceitou; é enviada de novo"
+
+msgid "Telegram refused the bot's token"
+msgstr "o Telegram recusou o token do bot"
+
+msgid "Telegram does not know that chat: send the bot a message, then find your chat again"
+msgstr "o Telegram não conhece esse chat: envie uma mensagem ao bot e encontre o seu chat de novo"
+
+msgid "the bot may not write to that chat: start a chat with it, or unblock it"
+msgstr "o bot não pode escrever nesse chat: inicie um chat com ele, ou desbloqueie-o"
+
+msgid "Telegram refused the message"
+msgstr "o Telegram recusou a mensagem"
+
+msgid "no one has written to the bot yet: send it a message, then look again"
+msgstr "ainda ninguém escreveu ao bot: envie-lhe uma mensagem e procure de novo"
 
 msgid "storage is nearly full, and the rest is kept for the event history; delete some pictures first"
 msgstr "o armazenamento está quase cheio, e o resto fica para o histórico de eventos; apague primeiro algumas imagens"
@@ -3102,6 +3138,9 @@ msgstr "Menor memória livre"
 msgid "Least free stack of the main loop"
 msgstr "Menor pilha livre do ciclo principal"
 
+msgid "Least free stack of the Telegram task"
+msgstr "Menor pilha livre da tarefa do Telegram"
+
 msgid "Memory in use"
 msgstr "Memória em uso"
 
@@ -4619,3 +4658,42 @@ msgstr "a chave de um nó nunca é enviada; só sai da central selada, numa cóp
 
 msgid "a node's key comes only from pairing it, or from a sealed backup"
 msgstr "a chave de um nó só vem do seu emparelhamento, ou de uma cópia de segurança selada"
+
+msgid "A Telegram bot brings the same messages to your phone over the internet, with nothing else to run. In Telegram, make a bot with @BotFather and copy its token. Paste it here and save, send your bot any message, then press Find my chat, choose your chat and save again."
+msgstr "Um bot do Telegram leva as mesmas mensagens ao seu telemóvel pela internet, sem mais nada a funcionar. No Telegram, crie um bot com o @BotFather e copie o seu token. Cole-o aqui e guarde, envie uma mensagem qualquer ao seu bot, depois carregue em Encontrar o meu chat, escolha o seu chat e guarde de novo."
+
+msgid "Bot token"
+msgstr "Token do bot"
+
+msgid "Chat"
+msgstr "Chat"
+
+msgid "Find my chat"
+msgstr "Encontrar o meu chat"
+
+msgid "Telegram"
+msgstr "Telegram"
+
+msgid "Asking Telegram…"
+msgstr "A perguntar ao Telegram…"
+
+msgid "Choose your chat, then save."
+msgstr "Escolha o seu chat e guarde."
+
+msgid "Dropped for Telegram, too many waiting"
+msgstr "Descartadas para o Telegram, demasiadas à espera"
+
+msgid "Saved chat"
+msgstr "Chat guardado"
+
+msgid "Telegram did not answer; try again."
+msgstr "O Telegram não respondeu; tente de novo."
+
+msgid "Telegram's last message"
+msgstr "Última mensagem do Telegram"
+
+msgid "Waiting to send to Telegram"
+msgstr "À espera de envio para o Telegram"
+
+msgid "chat"
+msgstr "chat"

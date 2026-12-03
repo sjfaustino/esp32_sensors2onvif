@@ -5,6 +5,7 @@
 #include <string>
 #include "cam_json.h"
 #include "cam_soap.h"
+#include "cam_telegram.h"
 
 // Every setting kept in flash and in a backup, in one table: key, kind and valid range (a number within min and max, a
 // text when check passes). The pages' and the backup's checks come from here; tools/check_settings.py checks that
@@ -89,6 +90,10 @@ struct CamWebhook {
   int weeklyDay = -1;           // the weekly summary's day, 0 for Sunday to 6; -1 sends none
   int weeklyMinute = 9 * 60;    // and its time, in minutes after local midnight
   std::string language = "en";  // of the messages: "en", or a language the build put in (cam_text.h)
+  // A Telegram bot, the other place the same messages go (cam_telegram.h): its token, never shown, and the chat. Either
+  // empty sends nothing there.
+  std::string telegramToken;
+  std::string telegramChat;
 };
 
 // An MQTT broker, through which Home Assistant finds the hub and its sensors by itself.
@@ -233,6 +238,7 @@ struct CamConfig {
   CamChip* chip = nullptr;  // the board's parts, which outlive the server; any may be left out
   CamRadio* radio = nullptr;
   CamStore* store = nullptr;
+  CamTelegramLink* telegram = nullptr;  // HTTPS to Telegram, on a task of its own; none, and Telegram is never used
   std::string fsRoot = "/littlefs";
   std::string webPassword;                       // when set, the web port requires Digest login as "admin"
   std::string hostName;                          // the name shown in the web menu, such as esp-alarmhub.local

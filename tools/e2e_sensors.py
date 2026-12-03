@@ -246,6 +246,132 @@ def webhook(s):
         hook.close()
 
 
+TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw'
+
+
+class PretendTelegram:
+    """Telegram's Bot API, as the PC build reaches it over plain HTTP: each request's method and JSON (asked), answered
+    as Telegram would, or with what answers holds next; hang keeps the next answer back until released."""
+
+    def __init__(self):
+        self.asked, self.answers = [], []
+        self.hang = threading.Event()
+        self.hang.set()
+        me = self
+
+        class Api(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])) or b'{}')
+                me.hang.wait(30)
+                me.asked.append((self.path, body))
+                if me.answers:
+                    code, reply = me.answers.pop(0)
+                elif self.path.endswith('/getUpdates'):
+                    code, reply = 200, {'ok': True, 'result': [
+                        {'update_id': 1, 'message': {'chat': {'id': 111, 'type': 'private', 'first_name': 'Ana'}, 'text': '/start'}}]}
+                else:
+                    code, reply = 200, {'ok': True, 'result': {'message_id': len(me.asked)}}
+                data = json.dumps(reply).encode()
+                self.send_response(code)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_port
+
+    def sent(self):
+        """The messages sent, as sendMessage's bodies."""
+        return [b for p, b in self.asked if p.endswith('/sendMessage')]
+
+    def wait_for(self, count, timeout=10):
+        return bool(wait_until(lambda: len(self.sent()) >= count, timeout=timeout, step=0.1))
+
+    def close(self):
+        self.hang.set()
+        self.server.shutdown()
+
+
+@case(pc=True)
+def telegram(s):
+    """A Telegram bot gets the same messages as the webhook, from a queue of its own: found by the chat that wrote to it,
+    quiet for news, sent again when Telegram asks to wait, and never in the way of an alert reaching the NVR."""
+    tg = PretendTelegram()
+    control(f'telegram-port {tg.port}')
+    tele = lambda: get_json('/api/webhook')['telegram']
+    try:
+        check('a token that is not a bot token is refused', api('POST', '/api/webhook', 'alerts=1&tgtoken=not-a-token')[0] == 400)
+        check('a chat that is not a number is refused', api('POST', '/api/webhook', 'alerts=1&tgchat=%40me')[0] == 400)
+        check('finding a chat needs a saved token', api('POST', '/api/telegram/find', 'x=1')[0] == 400)
+        check('a bot token is saved', api('POST', '/api/webhook', f'alerts=1&problems=1&tgtoken={urllib.parse.quote(TOKEN)}')[0] == 200)
+        page = api('GET', '/api/webhook')[1]
+        check('and never shown again, only that there is one', tele()['token'] is True and TOKEN.encode() not in page and b'AAHdq' not in page, page)
+        check('the test message needs a chat as well', api('POST', '/api/webhook/test', 'x=1')[0] == 400)
+
+        # Find my chat: the chats that wrote to the bot, asked of Telegram with the bot's token.
+        check('Find my chat asks Telegram', api('POST', '/api/telegram/find', 'x=1')[0] == 200)
+        found = poll(tele, lambda t: t['find'] != 'looking')
+        check('and lists the chat that wrote to the bot', found['find'] == 'found' and found['chats'] == [{'id': '111', 'name': 'Ana'}], found)
+        check('asking with the bot token in the path', tg.asked and tg.asked[-1][0] == f'/bot{TOKEN}/getUpdates', tg.asked[-1:])
+        check('the chat is saved, the token kept', api('POST', '/api/webhook', 'alerts=1&problems=1&tgchat=111')[0] == 200
+              and tele()['chat'] == '111' and tele()['token'] is True, tele())
+
+        api('POST', '/api/webhook/test', 'x=1')
+        first = tg.sent()[0] if tg.wait_for(1) else {}
+        check('a test message reaches the chat, with a sound', first.get('chat_id') == '111' and 'Test from hub.local' in first.get('text', '')
+              and first.get('disable_notification') is False, first)
+        check('the page shows it was sent', poll(tele, lambda t: t['last'] == 'sent')['last'] == 'sent')
+        get(f'/sensor?{sid(1)}')
+        alert = tg.sent()[1] if tg.wait_for(2) else {}
+        check('an alert reaches the chat, with a sound', 'alert: Front "gate"' in alert.get('text', '') and alert.get('disable_notification') is False, alert)
+        clear(1)
+        api('POST', '/api/arm', 'mode=home')
+        news = tg.sent()[-1] if tg.wait_for(3) else {}
+        check('arming is news, sent without a sound', 'armed home' in news.get('text', '') and news.get('disable_notification') is True, news)
+        api('POST', '/api/arm', 'mode=away')
+        tg.wait_for(4)
+
+        # Telegram asks to wait: the message goes again once the wait is over, and not before.
+        tg.answers = [(429, {'ok': False, 'error_code': 429, 'description': 'Too Many Requests: retry after 2', 'parameters': {'retry_after': 2}})]
+        asked = len(tg.asked)
+        started = time.time()
+        api('POST', '/api/webhook/test', 'x=1')
+        again = wait_until(lambda: len(tg.asked) >= asked + 2, timeout=15)
+        check('a message Telegram asked to wait for is sent once the wait is over, and not before', again
+              and time.time() - started >= 2 and poll(tele, lambda t: t['last'] == 'sent')['waiting'] == 0, (len(tg.asked) - asked, time.time() - started))
+        tg.answers = [(401, {'ok': False, 'error_code': 401, 'description': 'Unauthorized'})]
+        api('POST', '/api/webhook/test', 'x=1')
+        refused = poll(tele, lambda t: t['last'] == "Telegram refused the bot's token")
+        check('a refused token is said on the page, and the message is not held', refused['last'] == "Telegram refused the bot's token"
+              and refused['waiting'] == 0, refused)
+
+        # While Telegram hangs, an alert still reaches the NVR at once.
+        tg.hang.clear()
+        api('POST', '/api/webhook/test', 'x=1')
+        wait_until(lambda: get_json('/api/webhook')['telegram']['waiting'] >= 1, timeout=2)
+        before = len(s.nvr.states())
+        get(f'/sensor?{sid(1)}')
+        wait_until(lambda: len(s.nvr.states()) > before, timeout=1)
+        check('an alert reaches the NVR while Telegram does not answer', s.nvr.states()[before:before + 1] == ['true'], s.nvr.states()[before:])
+        tg.hang.set()
+        clear(1)
+        check('and the messages waiting for Telegram then go', poll(tele, lambda t: t['waiting'] == 0, timeout=15)['waiting'] == 0)
+
+        control('telegram-port 0')  # Telegram out of reach: the message waits, and the page says why
+        api('POST', '/api/webhook/test', 'x=1')
+        down = poll(tele, lambda t: t['last'] == 'could not reach Telegram')
+        check('Telegram out of reach is said, and the message waits to go again', down['last'] == 'could not reach Telegram' and down['waiting'] == 1, down)
+    finally:
+        control('telegram-port 0')
+        api('POST', '/api/webhook', 'url=&alerts=1&problems=1&tgforget=1&tgchat=')
+        tg.close()
+
+
 @case(pc=True)
 def a_notification_refused_for_what_it_is_is_not_held(s):
     """A message its server refuses for what it is, with an HTTP 400, would be refused again: it is dropped at once, so
