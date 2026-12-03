@@ -8,9 +8,6 @@
 
 static const char LOG[] = "events.log";
 static const char LOG_OLD[] = "events-old.log";
-static const char LEGACY_CSV[] = "events.csv";  // the history of firmware before this log; read, never written
-static const char LEGACY_CSV_OLD[] = "events-old.csv";
-static const char LEGACY_BIN[] = "events.bin";  // that firmware's newest events, converted once
 static const char CSV_HEADER[] = "received_utc,happened_utc,sensor,name,event,battery_percent,distance_m,direction\n";
 static const uint8_t RECORD_VERSION = 1;
 static const size_t PENDING_MAX = 128 * CAM_EVENT_RECORD;  // while storage refuses, the oldest waiting ones go first
@@ -374,50 +371,7 @@ void CamEventLog::remember(const CamEvent& e) {
   added_++;
 }
 
-// Older firmware kept its newest 64 events in CamLegacyEvent's layout (the oldest without offS, so read into its start).
-static void convertLegacy(const CamStorage& storage) {
-  static const size_t OLD_SIZE = (offsetof(CamLegacyEvent, offS) + alignof(CamLegacyEvent) - 1) / alignof(CamLegacyEvent) * alignof(CamLegacyEvent);
-  static_assert(OLD_SIZE != sizeof(CamLegacyEvent), "the saved size must tell the two layouts apart");
-  std::string blob;
-  uint32_t header[4];
-  if (storage.readFile(LEGACY_BIN, blob, sizeof(header) + CamEventLog::RECENT * sizeof(CamLegacyEvent)) && blob.size() >= sizeof(header)) {
-    memcpy(header, blob.data(), sizeof(header));
-    size_t size = header[1];
-    bool ok = header[0] == 0x31564543 && (size == sizeof(CamLegacyEvent) || size == OLD_SIZE) &&
-              blob.size() == sizeof(header) + size * CamEventLog::RECENT && header[2] <= (uint32_t)CamEventLog::RECENT &&
-              header[3] < (uint32_t)CamEventLog::RECENT;
-    std::string records;
-    for (uint32_t i = 0; ok && i < header[2]; i++) {  // oldest first
-      size_t at = (header[3] + CamEventLog::RECENT - header[2] + i) % CamEventLog::RECENT;
-      CamLegacyEvent old{};
-      memcpy((void*)&old, blob.data() + sizeof(header) + at * size, size == sizeof(CamLegacyEvent) ? size : offsetof(CamLegacyEvent, offS));
-      CamEvent e;
-      e.received = old.received;
-      e.age = old.age;
-      memcpy(e.sensor, old.sensor, sizeof(e.sensor));
-      e.sensor[sizeof(e.sensor) - 1] = 0;
-      memcpy(e.text, old.text, sizeof(old.text));  // the longer detail now: the old one, ended
-      e.text[sizeof(old.text) - 1] = 0;
-      e.kind = old.kind;
-      e.active = old.active;
-      e.delayed = old.delayed;
-      e.battery = old.battery;
-      e.targetCount = old.targetCount <= S2O_MAX_TARGETS ? old.targetCount : 0;
-      memcpy(e.targets, old.targets, sizeof(e.targets));
-      e.offS = size == sizeof(CamLegacyEvent) ? old.offS : S2O_AGE_UNKNOWN;
-      uint8_t r[CAM_EVENT_RECORD];
-      camEventEncode(e, r);
-      records.append((const char*)r, sizeof(r));
-    }
-    // Appended: beside a log, it comes from an undone update, so it is newer. Removed only once converted; an unreadable
-    // one is left for the next start.
-    size_t logSize = storage.fileSize(LOG);
-    if (ok && storage.writeAt(LOG, logSize - logSize % CAM_EVENT_RECORD, records.data(), records.size())) storage.removeTree(LEGACY_BIN);
-  }
-}
-
 void CamEventLog::load() {
-  if (storage_.exists(LEGACY_BIN)) convertLegacy(storage_);
   size_t oldSize = storage_.fileSize(LOG_OLD), curSize = storage_.fileSize(LOG);
   oldBytes_ = oldSize - oldSize % CAM_EVENT_RECORD;  // a record cut short at the end is written over by the next one
   curBytes_ = curSize - curSize % CAM_EVENT_RECORD;
@@ -546,9 +500,6 @@ bool CamEventLog::scanStep(CamHistoryScan& s, size_t records, const std::functio
 }
 
 void CamEventLog::csvBegin(const std::string& sensor, time_t since) {
-  bool chosen = !sensor.empty() || since;
-  legacyOld_ = chosen ? 0 : storage_.fileSize(LEGACY_CSV_OLD);
-  legacyCur_ = chosen ? 0 : storage_.fileSize(LEGACY_CSV);
   oldRecords_ = oldBytes_ / CAM_EVENT_RECORD;
   allRecords_ = oldRecords_ + curBytes_ / CAM_EVENT_RECORD;
   csvSensor_ = sensor;
@@ -589,7 +540,7 @@ bool CamEventLog::recordAt(size_t index, CamEvent& e) {
 }
 
 size_t CamEventLog::csvRead(size_t offset, char* out, size_t len) {
-  const size_t head = sizeof(CSV_HEADER) - 1, generated = head + legacyOld_ + legacyCur_;
+  const size_t head = sizeof(CSV_HEADER) - 1;
   bool marked = false;
   size_t done = 0;
   while (done < len) {
@@ -597,14 +548,8 @@ size_t CamEventLog::csvRead(size_t offset, char* out, size_t len) {
     if (at < head) {
       n = len - done < head - at ? len - done : head - at;
       memcpy(out + done, CSV_HEADER + at, n);
-    } else if (at < head + legacyOld_) {
-      n = len - done < head + legacyOld_ - at ? len - done : head + legacyOld_ - at;
-      if (!storage_.readAt(LEGACY_CSV_OLD, at - head, out + done, n)) return done;
-    } else if (at < generated) {
-      n = len - done < generated - at ? len - done : generated - at;
-      if (!storage_.readAt(LEGACY_CSV, at - head - legacyOld_, out + done, n)) return done;
     } else {
-      size_t g = at - generated;
+      size_t g = at - head;
       // A send cut short asks again from part way through the last piece, so each piece notes where it began.
       if (g < lineStart_) {
         if (hasMark_ && g >= markStart_) {

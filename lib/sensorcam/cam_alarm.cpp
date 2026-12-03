@@ -496,13 +496,13 @@ void CamAlarm::forgetWaiting() {
 }
 #endif
 
-void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi, uint8_t sealed) {
-  if (!sealed && len >= 1 && (data[0] == S2O_SEALED_AEAD || data[0] == S2O_SEALED)) {
+void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi, bool sealed) {
+  if (!sealed && len >= 1 && data[0] == S2O_SEALED_AEAD) {
     sealedPacket(mac, data, len, rssi);
     return;
   }
   if (len >= 1 && data[0] == S2O_INFO) {
-    nodeInfoPacket(mac, data, len, sealed != 0);
+    nodeInfoPacket(mac, data, len, sealed);
     return;
   }
   S2oReport r;
@@ -511,7 +511,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
   int id = table_.findSlot(mac, r.input);
   Node* node = id ? &table_.nodeOf(id) : nullptr;
   const std::string& key = table_.keyFor(node);
-  CamPacketCheck check = camCheckPacket(mac, data, len, key, r, sealed != 0);
+  CamPacketCheck check = camCheckPacket(mac, data, len, key, r, sealed);
   if (check == CAM_PACKET_INVALID) return;
   if (id == 0) {  // listed only when correctly signed, so made-up senders cannot push a real new node off the page
     if (check == CAM_PACKET_SIGNED) table_.noteUnknown(mac, r.input, rssi, millis_());
@@ -521,7 +521,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
   // Never refused for its report number: a sensor that restarts its count must not lose an alert.
   if (check == CAM_PACKET_BAD_SIGNATURE) return refuseSignature(id);
   noteSignal(id, rssi);
-  node->sealed = sealed != 0;
+  node->sealed = sealed;
   // A paired node echoes the number from the hub's last confirmation, so a report played back cannot keep a stolen node
   // looking alive; one that does not is asked to prove it is there. Nodes on the shared key have no such number.
   bool present = !node->paired || (r.fresh && (r.fresh == node->fresh || r.fresh == node->freshBefore));
@@ -561,7 +561,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     }
   }
   // Confirmed once saved (tick() saves the batch, then sends), so a power cut cannot lose an alert the node stopped
-  // resending; a resend is confirmed again. A sealed report is confirmed sealed, in the form it came in.
+  // resending; a resend is confirmed again. A sealed report is confirmed sealed.
   if (confirmCount_ < MAX_CONFIRMATIONS) {
     Confirmation& slot = confirmations_[confirmCount_++];
     memcpy(slot.mac, mac, 6);
@@ -592,7 +592,7 @@ void CamAlarm::espNowReport(const uint8_t mac[6], const uint8_t* data, int len, 
     if (sealed && takeSeal(number)) {
       uint8_t body[S2O_CONFIRMATION_BODY_MAX];
       int bodyLen = s2oConfirmationBody(r, extra, body);
-      slot.len = (uint8_t)camSeal(mac, number, body, bodyLen, key, true, slot.message, sealed == S2O_SEALED);
+      slot.len = (uint8_t)camSeal(mac, number, body, bodyLen, key, true, slot.message);
     } else {
       slot.len = (uint8_t)camConfirmationInto(mac, r, extra, key, slot.message);
     }
@@ -607,11 +607,10 @@ void CamAlarm::sealedPacket(const uint8_t mac[6], const uint8_t* data, int len, 
   int id = table_.findNode(mac);
   if (!id) return;
   uint8_t inner[S2O_SEALED_MAX_INNER];
-  bool old = false;
-  int n = camOpenSealed(mac, data, len, table_.keyFor(&table_.nodeOf(id)), false, inner, sizeof(inner), &old);
+  int n = camOpenSealed(mac, data, len, table_.keyFor(&table_.nodeOf(id)), false, inner, sizeof(inner));
   if (n < 0) return refuseSignature(id);
   if (n == 0 || (inner[0] != S2O_REPORT && inner[0] != S2O_INFO)) return;
-  espNowReport(mac, inner, n, rssi, old ? S2O_SEALED : S2O_SEALED_AEAD);
+  espNowReport(mac, inner, n, rssi, true);
 }
 
 // A node's own event, logged on its first sensor with the battery it last said, and sent if send.

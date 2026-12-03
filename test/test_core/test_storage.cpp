@@ -24,8 +24,10 @@ static void classifies_storage_paths() {
   TEST_ASSERT_EQUAL(CAM_PATH_FILE, camClassifyPath(std::string(mac) + "/1/rtl-delayed.h264"));
   TEST_ASSERT_EQUAL(CAM_PATH_TEXT, camClassifyPath("text.json"));
   TEST_ASSERT_EQUAL(CAM_PATH_TEXT, camClassifyPath(std::string(mac) + "/1/text.json"));
-  TEST_ASSERT_EQUAL(CAM_PATH_TEXT, camClassifyPath(std::string(mac) + "/settings.txt"));  // the node's own settings
-  TEST_ASSERT_EQUAL(CAM_PATH_TEXT, camClassifyPath(std::string(mac) + "/checked.txt"));   // when its first hour was checked
+  TEST_ASSERT_EQUAL(CAM_PATH_TEXT, camClassifyPath(std::string(mac) + "/node.txt"));         // the node's own settings
+  TEST_ASSERT_EQUAL(CAM_PATH_INVALID, camClassifyPath(std::string(mac) + "/settings.txt"));  // the files node.txt replaced
+  TEST_ASSERT_EQUAL(CAM_PATH_INVALID, camClassifyPath(std::string(mac) + "/1/name.txt"));
+  TEST_ASSERT_EQUAL(CAM_PATH_TEXT, camClassifyPath(std::string(mac) + "/checked.txt"));  // when its first hour was checked
   TEST_ASSERT_EQUAL(CAM_PATH_INVALID, camClassifyPath(std::string(mac) + "/1/checked.txt"));
   TEST_ASSERT_EQUAL(CAM_PATH_INVALID, camClassifyPath(std::string(mac) + "/name.txt"));
   TEST_ASSERT_EQUAL(CAM_PATH_INVALID, camClassifyPath(std::string(mac) + "/text.json"));
@@ -263,32 +265,13 @@ static void a_node_and_a_sensor_keep_one_file_each() {
   TEST_ASSERT_FALSE(camValidName("two\nlines"));
 }
 
-static void the_files_from_before_are_taken_in_once() {
+// A sensor with nothing set keeps no file, and a damaged node.txt reads as the defaults.
+static void a_sensor_with_nothing_set_has_no_file() {
   std::string folder = tempFolder("cam_node_files_test");
   CamStorage storage(folder);
   storage.makeDirs("node/1");
-  storage.writeFile("node/settings.txt", "late=120\n", 9);
-  storage.writeFile("node/about.txt", "every=600\n", 10);
-  CamNodeFile node = camReadNodeFile(storage, "node");
-  TEST_ASSERT_EQUAL(120, node.settings.lateS);
-  TEST_ASSERT_EQUAL(600, node.info.everyS);
-  TEST_ASSERT_FALSE(storage.exists("node/settings.txt"));
-  TEST_ASSERT_FALSE(storage.exists("node/about.txt"));
-  std::string text;
-  TEST_ASSERT_TRUE(storage.readFile("node/node.txt", text, 1024));
-  TEST_ASSERT_TRUE(text.compare(0, 23, "late=120\nsaid.every=600") == 0);
-  TEST_ASSERT_EQUAL(120, camReadNodeFile(storage, "node").settings.lateS);  // read again, from node.txt alone
-
-  storage.writeFile("node/1/name.txt", "Gate\r\n", 6);
-  storage.writeFile("node/1/settings.txt", "hold=3\n", 7);
-  CamSensorFile sensor = camReadSensorFile(storage, "node/1");
-  TEST_ASSERT_EQUAL_STRING("Gate", sensor.name.c_str());
-  TEST_ASSERT_EQUAL(3, sensor.settings.holdS);
-  TEST_ASSERT_FALSE(storage.exists("node/1/name.txt"));
-  TEST_ASSERT_TRUE(storage.readFile("node/1/sensor.txt", text, 512));
-  TEST_ASSERT_EQUAL_STRING("name=Gate\nhold=3\n", text.c_str());
-
-  sensor = CamSensorFile();
+  CamSensorFile sensor;
+  storage.writeFile("node/1/sensor.txt", "name=Gate\n", 10);
   TEST_ASSERT_TRUE(camWriteSensorFile(storage, "node/1", sensor));  // nothing set: no file
   TEST_ASSERT_FALSE(storage.exists("node/1/sensor.txt"));
   storage.writeFile("node/node.txt", "late=0\n", 7);  // damaged: the defaults
@@ -521,62 +504,6 @@ static void a_small_storage_keeps_a_smaller_history_that_always_saves() {
   TEST_ASSERT_EQUAL_STRING(sampleEvent(99).text, log.recent(0).text);
 }
 
-// An event in the older firmware's memory layout, as its copy of memory held it.
-static CamLegacyEvent legacy(const CamEvent& e) {
-  CamLegacyEvent o{};
-  o.received = e.received;
-  o.age = e.age;
-  memcpy(o.sensor, e.sensor, sizeof(o.sensor));
-  snprintf(o.text, sizeof(o.text), "%s", e.text);
-  o.kind = e.kind;
-  o.active = e.active;
-  o.delayed = e.delayed;
-  o.battery = e.battery;
-  o.targetCount = e.targetCount;
-  memcpy(o.targets, e.targets, sizeof(o.targets));
-  o.offS = e.offS;
-  return o;
-}
-
-static void the_older_firmwares_history_is_kept() {
-  std::string folder = tempFolder("cam_event_log_legacy");
-  CamStorage storage(folder);
-  // Its newest events as a copy of memory, with the count and next position: three events, the newest at index 2.
-  std::string blob(16 + 64 * sizeof(CamLegacyEvent), '\0');
-  uint32_t header[4] = {0x31564543, (uint32_t)sizeof(CamLegacyEvent), 3, 3};
-  memcpy(&blob[0], header, sizeof(header));
-  for (int i = 0; i < 3; i++) {
-    CamLegacyEvent e = legacy(sampleEvent(i));
-    memcpy(&blob[16 + i * sizeof(CamLegacyEvent)], &e, sizeof(e));
-  }
-  storage.writeFile("events.bin", blob.data(), blob.size());
-  storage.writeFile("events.csv", "old line\n", 9);
-  CamEventLog log(storage);
-  log.load();
-  TEST_ASSERT_EQUAL(3, log.count());
-  TEST_ASSERT_EQUAL_STRING(sampleEvent(2).text, log.recent(0).text);
-  TEST_ASSERT_FALSE(storage.exists("events.bin"));
-  std::string expect = "received_utc,happened_utc,sensor,name,event,battery_percent,distance_m,direction\nold line\n";
-  for (int i = 0; i < 3; i++) expect += camEventCsvLine(sampleEvent(i));
-  TEST_ASSERT_TRUE(download(log) == expect);  // the old CSV file first, unchanged
-
-  // A failed update is undone, and the older firmware starts a new file: its events go after the log's.
-  header[2] = header[3] = 2;
-  for (int i = 0; i < 2; i++) {
-    CamLegacyEvent e = legacy(sampleEvent(10 + i));
-    memcpy(&blob[16 + i * sizeof(CamLegacyEvent)], &e, sizeof(e));
-  }
-  memcpy(&blob[0], header, sizeof(header));
-  storage.writeFile("events.bin", blob.data(), blob.size());
-  CamEventLog later(storage);
-  later.load();
-  TEST_ASSERT_EQUAL(5, later.count());
-  TEST_ASSERT_EQUAL_STRING(sampleEvent(11).text, later.recent(0).text);
-  TEST_ASSERT_FALSE(storage.exists("events.bin"));
-  for (int i = 0; i < 2; i++) expect += camEventCsvLine(sampleEvent(10 + i));
-  TEST_ASSERT_TRUE(download(later) == expect);
-}
-
 // A week of the hub's health, an hour at a time: each hour's least memory, weakest signal and NVR minutes, kept across a
 // restart, a week long, and nothing before the clock is set.
 static void the_health_history_keeps_a_week_by_the_hour() {
@@ -628,7 +555,6 @@ void runStorageTests() {
   RUN_TEST(the_history_can_be_one_sensors_last_days);
   RUN_TEST(the_history_is_read_back_newest_first_to_a_time);
   RUN_TEST(a_history_read_in_steps_follows_a_new_log);
-  RUN_TEST(the_older_firmwares_history_is_kept);
   RUN_TEST(a_node_image_is_told_from_other_files);
   RUN_TEST(classifies_storage_paths);
   RUN_TEST(parses_and_prints_macs);
@@ -639,5 +565,5 @@ void runStorageTests() {
   RUN_TEST(builtin_pictures_are_valid);
   RUN_TEST(backup_values_follow_the_page_rules);
   RUN_TEST(a_node_and_a_sensor_keep_one_file_each);
-  RUN_TEST(the_files_from_before_are_taken_in_once);
+  RUN_TEST(a_sensor_with_nothing_set_has_no_file);
 }

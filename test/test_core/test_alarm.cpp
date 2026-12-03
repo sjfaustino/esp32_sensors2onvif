@@ -94,7 +94,7 @@ struct Rig {
 
   void sensor(const char* path, const char* settings = nullptr) {
     storage.makeDirs(path);
-    if (settings) storage.writeFile(std::string(path) + "/settings.txt", settings, strlen(settings));
+    if (settings) storage.writeFile(std::string(path) + "/sensor.txt", settings, strlen(settings));
   }
   void start() { alarm.begin(); }
   int report(const uint8_t mac[6], uint8_t input, bool active, uint32_t ageS = 0, uint8_t battery = S2O_BATTERY_UNKNOWN) {
@@ -788,9 +788,9 @@ static void the_table_reads_sensors_nodes_and_their_settings() {
   CamStorage storage(emptyFolder("cam_table_read"));
   storage.makeDirs("AA-BB-CC-DD-EE-01/1");
   storage.makeDirs("AA-BB-CC-DD-EE-01/2");
-  storage.writeFile("AA-BB-CC-DD-EE-01/1/name.txt", "Door", 4);
-  storage.writeFile("AA-BB-CC-DD-EE-01/2/settings.txt", "zone=interior\n", 14);
-  storage.writeFile("AA-BB-CC-DD-EE-01/settings.txt", "silent=600\n", 11);
+  storage.writeFile("AA-BB-CC-DD-EE-01/1/sensor.txt", "name=Door\n", 10);
+  storage.writeFile("AA-BB-CC-DD-EE-01/2/sensor.txt", "zone=interior\n", 14);
+  storage.writeFile("AA-BB-CC-DD-EE-01/node.txt", "silent=600\n", 11);
   CamSensorTable table(cfg, storage);
   CamSensorTable::Changes c = table.rescan(1000);
   TEST_ASSERT_TRUE(c.readable);
@@ -851,9 +851,9 @@ static void the_table_refuses_a_sensor_beyond_the_limit() {
   CamSensorTable table(cfg, storage);
   table.rescan(1000);
   TEST_ASSERT_EQUAL(CAM_MAX_SENSORS, table.sensorCount());
-  TEST_ASSERT_FALSE(table.sensorFits("02-00-00-00-00-99/1"));          // a new one
-  TEST_ASSERT_TRUE(table.sensorFits("AA-BB-CC-DD-EE-01/1/name.txt"));  // within one already there
-  TEST_ASSERT_TRUE(table.sensorFits("plan.json"));                     // not a sensor's at all
+  TEST_ASSERT_FALSE(table.sensorFits("02-00-00-00-00-99/1"));            // a new one
+  TEST_ASSERT_TRUE(table.sensorFits("AA-BB-CC-DD-EE-01/1/sensor.txt"));  // within one already there
+  TEST_ASSERT_TRUE(table.sensorFits("plan.json"));                       // not a sensor's at all
 }
 
 // Each number seals one message for good, so they go on from where the last start left off: the start reserved a block

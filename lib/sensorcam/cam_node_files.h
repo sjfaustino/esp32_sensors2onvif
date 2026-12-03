@@ -3,9 +3,6 @@
 //     what the node last said about itself, each key after "said." (CamNodeInfo)
 //   sensor.txt in the sensor's folder: "name=" its name, and its settings (hold, quiet, zone, camera; CamSensorSettings)
 // Kept apart: pairing.txt (the key, never shown), battery.txt (a growing log), and text.json (written whole by the page).
-//
-// The older settings.txt and about.txt (node) and name.txt and settings.txt (sensor), as from an old backup, are merged
-// into the one file when read, then removed.
 #pragma once
 #include <string>
 #include "cam_sensors.h"

@@ -4,15 +4,14 @@ firmware's Monocypher, so a test that passes shows both follow the description.
 The present form: 12, the number (u32), the message XChaCha20-Poly1305-encrypted (as libsodium's
 crypto_aead_xchacha20poly1305_ietf and Monocypher's crypto_aead_lock), then the 16-byte tag. The key is BLAKE2b, keyed
 with the signing key, of "sensors2onvif aead v1"; the nonce the direction and the number, then zeros; the associated
-data the node's MAC address and the 5 bytes of type and number. The form from before, 7, is HMAC-SHA1 throughout.
+data the node's MAC address and the 5 bytes of type and number.
 """
 import hashlib
-import hmac
 import struct
 
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
-SEALED, SEALED_OLD = 12, 7
+SEALED = 12
 
 
 def _hchacha20(key, nonce16):
@@ -51,31 +50,16 @@ def seal(inner, key, mac_hex, number, from_hub=False):
     return head + cipher.encrypt(n12, inner, ad)  # the encrypted message, then its tag
 
 
-def seal_old(inner, key, mac_hex, number, from_hub=False):
-    seal_key = hmac.new(key, b'sensors2onvif seal', hashlib.sha1).digest()
-    stream = b''
-    for block in range((len(inner) + 19) // 20):
-        stream += hmac.new(seal_key, bytes([1 if from_hub else 0]) + number.to_bytes(4, 'little') + bytes([block]), hashlib.sha1).digest()
-    body = bytes([SEALED_OLD]) + number.to_bytes(4, 'little') + bytes(a ^ b for a, b in zip(inner, stream))
-    return body + hmac.new(key, bytes.fromhex(mac_hex) + body, hashlib.sha1).digest()[:8]
-
-
 def open_sealed(data, key, mac_hex, from_hub):
-    """The message inside either form, or None for one that is not genuine."""
-    if data[:1] == bytes([SEALED]):
-        aead_key, nonce, ad = _inputs(key, mac_hex, data[:5], from_hub)
-        cipher, n12 = _xchacha(aead_key, nonce)
-        try:
-            return cipher.decrypt(n12, data[5:], ad)
-        except Exception:
-            return None
-    if data[:1] != bytes([SEALED_OLD]) or hmac.new(key, bytes.fromhex(mac_hex) + data[:-8], hashlib.sha1).digest()[:8] != data[-8:]:
+    """The message inside, or None for one that is not sealed or not genuine."""
+    if data[:1] != bytes([SEALED]):
         return None
-    seal_key = hmac.new(key, b'sensors2onvif seal', hashlib.sha1).digest()
-    inner, stream = data[5:-8], b''
-    for block in range((len(inner) + 19) // 20):
-        stream += hmac.new(seal_key, bytes([1 if from_hub else 0]) + data[1:5] + bytes([block]), hashlib.sha1).digest()
-    return bytes(a ^ b for a, b in zip(inner, stream))
+    aead_key, nonce, ad = _inputs(key, mac_hex, data[:5], from_hub)
+    cipher, n12 = _xchacha(aead_key, nonce)
+    try:
+        return cipher.decrypt(n12, data[5:], ad)
+    except Exception:
+        return None
 
 
 if __name__ == '__main__':  # the unit test's vector: a report sealed with a key of twenty 0x22 bytes, number 0x11223344

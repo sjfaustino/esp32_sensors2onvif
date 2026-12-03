@@ -492,7 +492,8 @@
     if (!r.ok) throw new Error(hubSaid(await r.json().catch(() => ({}))) || tr("The hub could not send its settings."));
     return new Uint8Array(await r.arrayBuffer());
   }
-  // A sealed backup names its rounds and salt on its first line; the key from them goes with it, a plain one alone.
+  // A backup names its rounds and salt on its first line; the key from them goes with it. One that is not sealed goes
+  // alone, for the hub to refuse with its reason.
   async function restoreSettings(body, m) {
     const text = typeof body == "string" ? body : new TextDecoder().decode(body.slice(0, 200)),
       head = text.match(/^sensorcam-backup sealed 2 pbkdf2-sha256 (\d+) ([0-9a-f]{32})\n/),
@@ -595,7 +596,7 @@
         else list.push([n, d]);
       }
       if (!settings) throw new Error(tr("This is not a full backup from the hub."));
-      if (isSealed(new TextDecoder().decode(settings.slice(0, 40))) && !passphrase(m, false)) return;
+      if (!passphrase(m, false)) return;
       // Folders first. A new picture removes its thumbnail, so thumbnails go after pictures.
       const rank = (p) => (/\/\.(node|sensor)$/.test(p) ? 0 : p.endsWith(".h264") ? 1 : p.endsWith(".jpg") ? 2 : 3);
       list.sort((a, b) => rank(a[0]) - rank(b[0]));
@@ -764,7 +765,7 @@
     )
       return;
     const text = await f.text();
-    if (isSealed(text) && !passphrase(m, false)) return;
+    if (!passphrase(m, false)) return;
     try {
       const r = await restoreSettings(text, m),
         j = await r.json().catch(() => ({}));

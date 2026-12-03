@@ -27,11 +27,9 @@ int camConfirmationInto(const uint8_t sensorMac[6], const S2oReport& r, const S2
 
 // Sealed messages (s2o_messages.h). The message inside, unsigned: its length, 0 for one that is not sealed, -1 for one
 // that is not genuine. mac is always the node's. No heap.
-int camOpenSealed(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax,
-                  bool* old = nullptr);  // old: in the older form
-// The sealed form of inner: its length, at most S2O_SEALED_EXTRA + innerLen + S2O_SIG_LEN. old: in the older form.
-int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int innerLen, const std::string& key, bool fromHub, uint8_t* out,
-            bool old = false);
+int camOpenSealed(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax);
+// The sealed form of inner: its length, at most S2O_SEALED_EXTRA + innerLen + S2O_SIG_LEN.
+int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int innerLen, const std::string& key, bool fromHub, uint8_t* out);
 
 // A node fetches a firmware update from the hub in parts; see s2o_messages.h.
 struct CamFirmwareAsk {

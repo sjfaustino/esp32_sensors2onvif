@@ -189,9 +189,8 @@ void CamWeb::getArm(const ApiRequest& r) {
 
 void CamWeb::postArm(const ApiRequest& r) {
   HttpConn& c = r.c;
-  std::string on = r.field("armed"), mode = r.field("mode"), forText = r.field("for");
+  std::string mode = r.field("mode"), forText = r.field("for");
   long long minutes = alarm_.rearmMinutes();
-  if (mode.empty()) mode = on == "1" ? "away" : on == "0" ? "disarmed" : "";  // armed=1 and 0, as earlier firmware took
   if (mode != "away" && mode != "home" && mode != "disarmed") {
     c.out = jsonFail(400, "mode must be away, home or disarmed");
   } else if (!forText.empty() && (!wholeNumber(forText, minutes) || minutes < 0 || minutes > CAM_MAX_DISARM_MINUTES)) {

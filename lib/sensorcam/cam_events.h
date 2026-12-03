@@ -95,7 +95,7 @@ struct CamEvent {
   time_t received = 0;
   uint32_t age = 0;      // how long ago it happened, as the sensor said
   char sensor[22] = "";  // AA-BB-CC-DD-EE-FF/255, or "hub" for the hub's own events
-  // A sensor event's name, or a hub event's detail. Older firmware read only the first 26 bytes.
+  // A sensor event's name, or a hub event's detail.
   char text[40] = "";
   uint8_t kind = CAM_EVENT_REPORT;  // a CamEventKind
   bool active = false;
@@ -104,21 +104,6 @@ struct CamEvent {
   uint8_t targetCount = 0;
   S2oTarget targets[S2O_MAX_TARGETS];
   uint32_t offS = S2O_AGE_UNKNOWN;  // how long the hub was off or off the network, at most, for those events
-};
-
-// CamEvent's old in-memory layout, which older firmware saved as is: kept to read such a history.
-struct CamLegacyEvent {
-  time_t received;
-  uint32_t age;
-  char sensor[22];
-  char text[26];
-  uint8_t kind;
-  bool active;
-  bool delayed;
-  uint8_t battery;
-  uint8_t targetCount;
-  S2oTarget targets[S2O_MAX_TARGETS];
-  uint32_t offS;
 };
 
 // One event on storage: 96 bytes, little-endian, with a checksum so a record torn by a power cut is skipped.
@@ -148,7 +133,7 @@ class CamEventLog {
   explicit CamEventLog(const CamStorage& storage) : storage_(storage) {}
   void setFileMax(size_t bytes) { fileMax_ = bytes; }  // see camLogFileMax
   size_t fileMax() const { return fileMax_; }
-  // Reads the newest events. Converts the history of firmware from before this log, once.
+  // Reads the newest events.
   void load();
   void add(const CamEvent& e);  // kept in memory until save()
   // Adds what is waiting to the log; no roll-over while downloading. When storage refuses, the older log is dropped and
@@ -162,7 +147,7 @@ class CamEventLog {
   size_t bytesOnStorage() const { return oldBytes_ + curBytes_; }
 
   // The history as CSV: after csvBegin, csvRead gives it piece by piece (repeating a piece is fine), short only at the
-  // end. Optionally one sensor's, or since a time (by halving, without older firmware's history). One at a time.
+  // end. Optionally one sensor's, or since a time (by halving). One at a time.
   void csvBegin(const std::string& sensor = std::string(), time_t since = 0);
   // Each event since then, newest first, at most most of them, skipping undated ones. True when it reached an older event,
   // so none was missed; false when the history ended, most was reached or storage failed.
@@ -186,7 +171,7 @@ class CamEventLog {
   uint32_t rotations_ = 0;              // how often the current log became the older one, for a scan under way
   size_t oldBytes_ = 0, curBytes_ = 0;  // whole records in each log; a cut-off record after them is written over
   // The download in progress: a snapshot of the sizes, and where it has got to.
-  size_t legacyOld_ = 0, legacyCur_ = 0, oldRecords_ = 0, allRecords_ = 0;
+  size_t oldRecords_ = 0, allRecords_ = 0;
   size_t lineStart_ = 0, lineIndex_ = 0;  // the line being handed out, and the record after it
   std::string line_;
   bool hasMark_ = false;  // where the last piece began, for a piece asked for again

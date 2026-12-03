@@ -9,8 +9,9 @@
 #include "s2o_sha1.h"
 #include "s2o_x25519.h"
 
-const uint8_t S2O_REPORT = 2, S2O_CONFIRMATION = 3, S2O_HELLO = 4, S2O_ANSWER = 5, S2O_INFO = 6, S2O_SEALED = 7, S2O_FIRMWARE_ASK = 8,
-              S2O_FIRMWARE_PART = 9, S2O_HARDWARE_ASK = 10, S2O_HARDWARE = 11, S2O_SEALED_AEAD = 12;
+// 7 was an older sealed form, no longer taken: not to be used again.
+const uint8_t S2O_REPORT = 2, S2O_CONFIRMATION = 3, S2O_HELLO = 4, S2O_ANSWER = 5, S2O_INFO = 6, S2O_FIRMWARE_ASK = 8, S2O_FIRMWARE_PART = 9,
+              S2O_HARDWARE_ASK = 10, S2O_HARDWARE = 11, S2O_SEALED_AEAD = 12;
 const int S2O_SIG_LEN = 8;
 const int S2O_NODE_KEY_LEN = 20;
 const uint32_t S2O_AGE_UNKNOWN = 0xFFFFFFFFu;
@@ -227,8 +228,6 @@ void s2oFingerprintLong(const uint8_t publicKey[S2O_X25519_LEN], char out[20]);
 // encrypted with XChaCha20, then its Poly1305 tag (crypto_aead_lock). The key is BLAKE2b of "sensors2onvif aead v1",
 // keyed with the signing key; the nonce is the direction (0 to the hub, 1 from it) and the number, then zeros; the tag
 // also covers the node's MAC and the 5-byte head, so a message cannot pass for another node's.
-//
-// The older form, 7 (the number, the message XORed with HMAC-SHA1 blocks, an 8-byte signature), is still read and answered.
 const int S2O_SEALED_HEAD = 5;  // the type and the number
 const int S2O_SEALED_TAG = 16;
 // What sealing adds to a message and its signature, at most: the head, and a tag 8 bytes longer than a signature.
@@ -236,10 +235,8 @@ const int S2O_SEALED_EXTRA = S2O_SEALED_HEAD + S2O_SEALED_TAG - S2O_SIG_LEN;
 const int S2O_SEALED_MAX_INNER = 120;
 // The sealed form of inner, which has no signature: its length, S2O_SEALED_HEAD + innerLen + S2O_SEALED_TAG.
 int s2oSeal(S2oKey key, const uint8_t nodeMac[6], uint32_t number, const uint8_t* inner, int innerLen, bool fromHub, uint8_t* out);
-// The older form, 7: S2O_SEALED_HEAD + innerLen + S2O_SIG_LEN.
-int s2oSealOld(S2oKey key, const uint8_t nodeMac[6], uint32_t number, const uint8_t* inner, int innerLen, bool fromHub, uint8_t* out);
-// The unsigned message inside, from either form: its length, 0 for one not sealed or too big, -1 for one not genuine.
-int s2oOpen(S2oKey key, const uint8_t nodeMac[6], const uint8_t* data, int len, bool fromHub, uint8_t* out, int outMax, bool* old = nullptr);
+// The unsigned message inside: its length, 0 for one not sealed or too big, -1 for one not genuine.
+int s2oOpen(S2oKey key, const uint8_t nodeMac[6], const uint8_t* data, int len, bool fromHub, uint8_t* out, int outMax);
 
 // ---- firmware updates ----
 

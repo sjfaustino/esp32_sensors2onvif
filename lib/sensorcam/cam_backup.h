@@ -14,8 +14,8 @@ const uint32_t CAM_BACKUP_ROUNDS = 600000;  // what the page uses, as OWASP advi
 const uint32_t CAM_BACKUP_MIN_ROUNDS = 100000, CAM_BACKUP_MAX_ROUNDS = 10000000;
 const size_t CAM_BACKUP_KEY = 32, CAM_BACKUP_SALT = 16;
 
-// A plain backup's value: letters, digits and .-_ as they are, other bytes as %XX. Unescaping also takes all-%XX (older
-// backups); false for a broken %XX or a byte that should have been one.
+// A backup's value: letters, digits and .-_ as they are, other bytes as %XX. Unescaping takes %XX for any byte; false for
+// a broken %XX or a byte that should have been one.
 std::string camBackupEscape(const std::string& value);
 bool camBackupUnescape(const std::string& text, std::string& value);
 

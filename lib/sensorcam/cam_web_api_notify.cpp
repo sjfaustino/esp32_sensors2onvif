@@ -24,11 +24,8 @@ void CamWeb::postWebhook(const ApiRequest& r) {
   HttpConn& c = r.c;
   CamWebhook w;
   w.url = r.field("url");
-  std::string format = r.field("format");  // or text=1 from an older page
-  w.format = format == "text" || (format.empty() && r.field("text") == "1") ? CAM_HOOK_TEXT
-             : format == "ntfy"                                             ? CAM_HOOK_NTFY
-             : format == "gotify"                                           ? CAM_HOOK_GOTIFY
-                                                                            : CAM_HOOK_JSON;
+  std::string format = r.field("format");
+  w.format = format == "text" ? CAM_HOOK_TEXT : format == "ntfy" ? CAM_HOOK_NTFY : format == "gotify" ? CAM_HOOK_GOTIFY : CAM_HOOK_JSON;
   w.token = r.field("token");  // left blank keeps the saved one, as the page never shows it
   if (w.token.empty() && r.field("forget") != "1") w.token = webhook_.settings().token;
   w.alerts = r.field("alerts") == "1";

@@ -565,8 +565,7 @@ settings with a **passphrase** you type at the top of **Backup and restore**, tw
 would leave a backup nobody can open. The file then holds nothing anyone can read without it. Restoring asks for the
 passphrase it was sealed with. Keep the passphrase apart from the file, for example in a password manager: without it,
 nobody can open the backup, you included. A few words are easier to keep than a jumble of symbols. The passphrase is
-stretched with 600,000 rounds of PBKDF2 in your browser, so each guess costs time; the hub only seals. A backup from before passphrases, which is not sealed, still
-restores. If it has no hub password in it, the hub keeps the one it has.
+stretched with 600,000 rounds of PBKDF2 in your browser, so each guess costs time; the hub only seals. If a backup has no hub password in it, the hub keeps the one it has.
 
 A **full backup** is one `.tar` file with the settings, sealed as above, every picture and thumbnail, each sensor's name
 and alert settings, each node's settings, and the floor plan. The nodes' keys are only in the sealed settings.
@@ -759,9 +758,6 @@ AA-BB-CC-DD-EE-01/1/               one subfolder per sensor on that node
 AA-BB-CC-DD-EE-01/1/active.h264    one file per state
 AA-BB-CC-DD-EE-01/1/sensor.txt     optional name, alert time, quiet hours, zone and camera, set on the Sensors page
 ```
-
-Older hubs kept these in `settings.txt`, `about.txt` and `name.txt`. Restoring a backup that has them still works: the
-hub takes them into `node.txt` and `sensor.txt` and removes them.
 
 The state files are `active`, `approaching`, `away`, `ltr` and `rtl`, each with a `-delayed` version such as
 `approaching-delayed.h264` for past events. `nodes/` holds the node firmware files. A missing picture falls back to `active.h264` or `active-delayed.h264`, and

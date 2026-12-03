@@ -732,6 +732,9 @@ msgstr "não foi possível abrir essa cópia: a frase-passe está errada, ou o f
 msgid "could not restore that file: it is damaged"
 msgstr "não foi possível restaurar esse ficheiro: está danificado"
 
+msgid "that is not a sealed backup from this hub, so nothing was changed"
+msgstr "isso não é uma cópia de segurança selada desta central, por isso nada foi alterado"
+
 msgid "could not restore that file: it is damaged, or the hub's settings storage is full"
 msgstr "não foi possível restaurar esse ficheiro: está danificado, ou o espaço de definições da central está cheio"
 
@@ -4614,5 +4617,5 @@ msgstr "o firmware deste nó trabalha com um só sensor: atualize-o para a v0.6.
 msgid "a node's key is never sent; it leaves the hub only sealed, in a full backup"
 msgstr "a chave de um nó nunca é enviada; só sai da central selada, numa cópia de segurança completa"
 
-msgid "this node is paired already: unpair it before putting another key in its place"
-msgstr "este nó já está emparelhado: desemparelhe-o antes de pôr outra chave no seu lugar"
+msgid "a node's key comes only from pairing it, or from a sealed backup"
+msgstr "a chave de um nó só vem do seu emparelhamento, ou de uma cópia de segurança selada"

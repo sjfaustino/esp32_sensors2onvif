@@ -183,9 +183,9 @@ def home_assistant(s):
 @case()
 def disarmed(s):
     """Disarmed, alerts are logged but not sent to the NVR; one that happened before the disarm still is."""
-    check('arming needs the web password', api('POST', '/api/arm', 'armed=0', auth=False)[0] == 401)
-    check('a bad arm value is refused', api('POST', '/api/arm', 'armed=maybe')[0] == 400)
-    check('the hub can be disarmed', api('POST', '/api/arm', 'armed=0')[0] == 200 and get_json('/api/arm')['armed'] is False)
+    check('arming needs the web password', api('POST', '/api/arm', 'mode=disarmed', auth=False)[0] == 401)
+    check('a bad arm value is refused', api('POST', '/api/arm', 'mode=maybe')[0] == 400)
+    check('the hub can be disarmed', api('POST', '/api/arm', 'mode=disarmed')[0] == 200 and get_json('/api/arm')['armed'] is False)
     newest = event_list()[0]
     check('disarming from the page is logged', newest['event'] == 'disarmed' and newest['detail'] == 'the web page', newest)
     check('/status says the hub is disarmed', status()['armed'] is False)
@@ -200,7 +200,7 @@ def disarmed(s):
     get(f'/sensor?{sid(3)}&age=unknown')
     check('so does one whose time is not known', wait_until(lambda: name(3) in status()['active'], timeout=20), status())
     clear(3)
-    check('the hub can be armed again', api('POST', '/api/arm', 'armed=1')[0] == 200 and status()['armed'] is True)
+    check('the hub can be armed again', api('POST', '/api/arm', 'mode=away')[0] == 200 and status()['armed'] is True)
     get(f'/sensor?{sid(1)}')
     check('armed, an alert reaches the NVR again', name(1) in status()['active'], status())
     clear(1)
@@ -285,13 +285,13 @@ def a_storage_error_keeps_the_sensors(s):
 @case()
 def a_disarm_that_ends_by_itself(s):
     """A disarm that ends by itself, so forgetting to arm again cannot leave the house unwatched."""
-    check('a disarm longer than a week is refused', api('POST', '/api/arm', 'armed=0&for=10081')[0] == 400)
+    check('a disarm longer than a week is refused', api('POST', '/api/arm', 'mode=disarmed&for=10081')[0] == 400)
     check('a bad re-arm time is refused', api('POST', '/api/arm/rearm', 'minutes=soon')[0] == 400)
     check('the re-arm time for Home Assistant can be saved', api('POST', '/api/arm/rearm', 'minutes=480')[0] == 200 and get_json('/api/arm')['rearm'] == 480)
     api('POST', '/api/arm/rearm', 'minutes=0')
     if not DEVICE:
         control('minutes-fast')  # a minute lasts a second
-        api('POST', '/api/arm', 'armed=0&for=2')
+        api('POST', '/api/arm', 'mode=disarmed&for=2')
         timed = get_json('/api/arm')
         check('a disarm can be for a time', timed['armed'] is False and timed['timed'] and 0 < timed['left_s'] <= 120, timed)
         check('disarming for a time is logged with it', event_list()[0]['detail'] == 'the web page, for 2 min', event_list()[0])
@@ -301,8 +301,8 @@ def a_disarm_that_ends_by_itself(s):
         get(f'/sensor?{sid(1)}')
         check('and alerts reach the NVR again', name(1) in status()['active'], status())
         clear(1)
-        api('POST', '/api/arm', 'armed=0&for=1')
-        api('POST', '/api/arm', 'armed=0&for=0')  # changed to until armed again
+        api('POST', '/api/arm', 'mode=disarmed&for=1')
+        api('POST', '/api/arm', 'mode=disarmed&for=0')  # changed to until armed again
         time.sleep(2)  # longer than the first time given
         check('a disarm changed to last until armed again does not end by itself', get_json('/api/arm')['armed'] is False)
-        api('POST', '/api/arm', 'armed=1')
+        api('POST', '/api/arm', 'mode=away')

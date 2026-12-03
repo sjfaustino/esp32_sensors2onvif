@@ -85,8 +85,7 @@ void loadSettings() {
       p.putString("snapkey", s.snapshotKey);
     }
     s.webhook.url = p.getString("hook", "").c_str();
-    // A format saved by firmware from before ntfy and Gotify is plain text or JSON.
-    s.webhook.format = p.isKey("hookfm") ? p.getInt("hookfm", CAM_HOOK_JSON) : p.getBool("hooktx", false) ? CAM_HOOK_TEXT : CAM_HOOK_JSON;
+    s.webhook.format = p.getInt("hookfm", CAM_HOOK_JSON);
     if (s.webhook.format < CAM_HOOK_JSON || s.webhook.format > CAM_HOOK_GOTIFY) s.webhook.format = CAM_HOOK_JSON;
     s.webhook.token = p.getString("hooktk", "").c_str();
     s.webhook.weeklyDay = p.getInt("hookwd", -1);
@@ -99,9 +98,7 @@ void loadSettings() {
     s.mqtt.port = p.getUShort("mqport", 1883);
     s.mqtt.user = p.getString("mquser", "").c_str();
     s.mqtt.password = p.getString("mqpw", "").c_str();
-    // armmode; firmware before it kept "armed" and "armhome", which say the same
-    bool armed = p.getBool("armed", true);
-    uint8_t mode = p.getUChar("armmode", !armed ? CAM_DISARMED : p.getBool("armhome", false) ? CAM_ARMED_HOME : CAM_ARMED_AWAY);
+    uint8_t mode = p.getUChar("armmode", CAM_ARMED_AWAY);  // a new hub starts armed
     s.armMode = mode <= CAM_ARMED_HOME ? (CamArmMode)mode : CAM_ARMED_AWAY;
     s.disarmedUntil = s.armMode == CAM_DISARMED ? p.getLong64("armuntil", 0) : 0;
     s.rearmMinutes = p.getUShort("rearm", 0);
@@ -255,10 +252,9 @@ bool HubStore::healthSave(bool on) {
 
 bool HubStore::webhookSave(const CamWebhook& w) {
   return withPrefs("net", [&w](Preferences& p) {
-    return putText(p, "hook", w.url.c_str()) && p.putBool("hooktx", w.format == CAM_HOOK_TEXT) == 1 && p.putInt("hookfm", w.format) == 4 &&
-           putText(p, "hooktk", w.token.c_str()) && p.putInt("hookwd", w.weeklyDay) == 4 && p.putInt("hookwm", w.weeklyMinute) == 4 &&
-           p.putBool("hookal", w.alerts) == 1 && p.putBool("hookpr", w.problems) == 1 && p.putInt("hookdy", w.dailyMinute) == 4 &&
-           putText(p, "hooklg", w.language.c_str());
+    return putText(p, "hook", w.url.c_str()) && p.putInt("hookfm", w.format) == 4 && putText(p, "hooktk", w.token.c_str()) &&
+           p.putInt("hookwd", w.weeklyDay) == 4 && p.putInt("hookwm", w.weeklyMinute) == 4 && p.putBool("hookal", w.alerts) == 1 &&
+           p.putBool("hookpr", w.problems) == 1 && p.putInt("hookdy", w.dailyMinute) == 4 && putText(p, "hooklg", w.language.c_str());
   });
 }
 
@@ -269,13 +265,8 @@ bool HubStore::mqttSave(const CamMqtt& m) {
   });
 }
 
-// armmode is what this firmware reads. "armed" and "armhome" are written too, so an update that is undone leaves the
-// earlier firmware in the same mode.
 bool HubStore::armedSave(CamArmMode mode, int64_t until) {
-  return withPrefs("net", [mode, until](Preferences& p) {
-    return p.putLong64("armuntil", until) == 8 && p.putUChar("armmode", mode) == 1 && p.putBool("armhome", mode == CAM_ARMED_HOME) == 1 &&
-           p.putBool("armed", mode != CAM_DISARMED) == 1;
-  });
+  return withPrefs("net", [mode, until](Preferences& p) { return p.putLong64("armuntil", until) == 8 && p.putUChar("armmode", mode) == 1; });
 }
 
 bool HubStore::videoLossSave(bool set) {
@@ -354,7 +345,7 @@ static bool parseBackup(const std::string& text, std::vector<BackupLine>& lines)
       size_t spaceLen = strlen(k.space);
       if (dot == spaceLen && dot < eq && line.compare(0, dot, k.space) == 0 && line.compare(dot + 1, eq - dot - 1, k.key) == 0) found = &k;
     }
-    if (!found) return false;
+    if (!found) continue;  // a setting since removed: the seal already showed the file is whole
     std::string value;
     if (!camBackupUnescape(line.substr(eq + 1), value)) return false;
     std::string name = std::string(found->space) + "." + found->key;

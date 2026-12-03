@@ -265,7 +265,7 @@ void CamWeb::postLeds(const ApiRequest& r) {
     out = (int)v;
     return true;
   };
-  // The RGB LED may be left out of the request, as by a page from before it, and is then none.
+  // An RGB LED left out of the request is none.
   bool rgbOk = r.field("rgb").empty() || pin("rgb", p.rgb, camRgbPinAllowed);
   if (!pin("green", p.green, camLedPinAllowed) || !pin("red", p.red, camLedPinAllowed) || !rgbOk) {
     c.out = jsonFail(400, "choose each LED's pin from the list");
@@ -417,45 +417,45 @@ int CamWeb::pairedNodes() const {
   return n;
 }
 
-// A sealed backup, with the key from its passphrase in the X-Backup-Key header (hex); or an older plain one.
+// A sealed backup, with the key from its passphrase in the X-Backup-Key header (hex).
 void CamWeb::postRestore(const ApiRequest& r) {
   HttpConn& c = r.c;
   std::string text(r.body, r.bodyLen), settings;
   std::vector<std::pair<std::string, std::string>> pairings;  // each node's folder, and its pairing.txt
   if (!camBackupIsSealed(text)) {
-    settings.swap(text);
-  } else {
-    std::string plain;
-    uint8_t key[CAM_BACKUP_KEY];
-    bool opened = camBackupKeyFrom(headerValue(r.headers, "x-backup-key"), key) && camOpenBackup(text, key, plain);
-    crypto_wipe(key, sizeof(key));
-    if (!opened) {
-      c.out = jsonFail(400, "could not open that backup: the passphrase is wrong, or the file is damaged");
-      return;
+    c.out = jsonFail(400, "that is not a sealed backup from this hub, so nothing was changed");
+    return;
+  }
+  std::string plain;
+  uint8_t key[CAM_BACKUP_KEY];
+  bool opened = camBackupKeyFrom(headerValue(r.headers, "x-backup-key"), key) && camOpenBackup(text, key, plain);
+  crypto_wipe(key, sizeof(key));
+  if (!opened) {
+    c.out = jsonFail(400, "could not open that backup: the passphrase is wrong, or the file is damaged");
+    return;
+  }
+  std::string line;
+  for (size_t at = 0; camNextLine(plain, at, line);) {
+    if (line.compare(0, 8, "pairing.") != 0) {
+      settings += line + "\n";
+      continue;
     }
-    std::string line;
-    for (size_t at = 0; camNextLine(plain, at, line);) {
-      if (line.compare(0, 8, "pairing.") != 0) {
-        settings += line + "\n";
-        continue;
-      }
-      size_t eq = line.find('='), comma = line.find(',');
-      uint8_t mac[6], pub[S2O_X25519_LEN], nodeKey[S2O_NODE_KEY_LEN];
-      std::string folder = eq == std::string::npos ? "" : line.substr(8, eq - 8);
-      if (comma == std::string::npos || comma < eq || !camParseMac(folder, mac) ||
-          !camParseHex(line.substr(eq + 1, comma - eq - 1), pub, sizeof(pub)) || !camParseHex(line.substr(comma + 1), nodeKey, sizeof(nodeKey))) {
-        crypto_wipe(nodeKey, sizeof(nodeKey));
-        wipe(line);
-        wipe(plain);
-        c.out = jsonFail(400, "could not restore that file: it is damaged");
-        return;
-      }
-      pairings.push_back({folder, camPairingText(pub, nodeKey)});
+    size_t eq = line.find('='), comma = line.find(',');
+    uint8_t mac[6], pub[S2O_X25519_LEN], nodeKey[S2O_NODE_KEY_LEN];
+    std::string folder = eq == std::string::npos ? "" : line.substr(8, eq - 8);
+    if (comma == std::string::npos || comma < eq || !camParseMac(folder, mac) ||
+        !camParseHex(line.substr(eq + 1, comma - eq - 1), pub, sizeof(pub)) || !camParseHex(line.substr(comma + 1), nodeKey, sizeof(nodeKey))) {
       crypto_wipe(nodeKey, sizeof(nodeKey));
       wipe(line);
+      wipe(plain);
+      c.out = jsonFail(400, "could not restore that file: it is damaged");
+      return;
     }
-    wipe(plain);
+    pairings.push_back({folder, camPairingText(pub, nodeKey)});
+    crypto_wipe(nodeKey, sizeof(nodeKey));
+    wipe(line);
   }
+  wipe(plain);
   // The settings first: a backup they are refused from changes nothing.
   bool ok = store_->restoreText(settings);
   wipe(settings);

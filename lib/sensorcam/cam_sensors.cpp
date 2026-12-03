@@ -215,12 +215,12 @@ int camConfirmationInto(const uint8_t sensorMac[6], const S2oReport& r, const S2
   return s2oAddSignature(camKey(key), sensorMac, out, s2oConfirmationBody(r, extra, out));
 }
 
-int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int innerLen, const std::string& key, bool fromHub, uint8_t* out, bool old) {
-  return old ? s2oSealOld(camKey(key), mac, number, inner, innerLen, fromHub, out) : s2oSeal(camKey(key), mac, number, inner, innerLen, fromHub, out);
+int camSeal(const uint8_t mac[6], uint32_t number, const uint8_t* inner, int innerLen, const std::string& key, bool fromHub, uint8_t* out) {
+  return s2oSeal(camKey(key), mac, number, inner, innerLen, fromHub, out);
 }
 
-int camOpenSealed(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax, bool* old) {
-  return s2oOpen(camKey(key), mac, d, len, fromHub, out, outMax, old);
+int camOpenSealed(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, bool fromHub, uint8_t* out, int outMax) {
+  return s2oOpen(camKey(key), mac, d, len, fromHub, out, outMax);
 }
 
 CamPacketCheck camCheckFirmwareAsk(const uint8_t mac[6], const uint8_t* d, int len, const std::string& key, CamFirmwareAsk& out) {

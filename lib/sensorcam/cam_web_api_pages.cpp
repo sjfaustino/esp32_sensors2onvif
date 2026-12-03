@@ -246,15 +246,15 @@ void CamWeb::apiFiles(const ApiRequest& r) {
     c.out = jsonFail(400, "invalid path");
     return;
   }
-  // A node's key leaves the hub only sealed, in a full backup, or anyone with the login could forge its reports. Written
-  // only where there is none (an older backup), as overwriting one would silence the node.
+  // A node's key leaves the hub only sealed, in a full backup, or anyone with the login could forge its reports; and
+  // comes only from pairing or that backup, as one put in its place would silence the node. Deleting it unpairs the node.
   if (fileRoute && camEndsWith(path, "/pairing.txt")) {
     if (method == "GET") {
       c.out = jsonFail(403, "a node's key is never sent; it leaves the hub only sealed, in a full backup");
       return;
     }
-    if (method == "PUT" && storage_.exists(path)) {
-      c.out = jsonFail(409, "this node is paired already: unpair it before putting another key in its place");
+    if (method == "PUT") {
+      c.out = jsonFail(403, "a node's key comes only from pairing it, or from a sealed backup");
       return;
     }
   }

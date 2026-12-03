@@ -124,7 +124,7 @@ const CamSetting CAM_SETTINGS[] = {
     {"net", "web", CAM_KIND_PORT, 1, 65535, nullptr},
     {"net", "rtsp", CAM_KIND_PORT, 1, 65535, nullptr},
     {"net", "name", CAM_KIND_TEXT, 0, 0, [](const std::string& v) { return !v.empty() && validHubName(v); }},
-    // As the page requires; empty in a backup from before a password was required, which camBackupValueKept leaves out.
+    // As the page requires. An empty one in a backup is never restored (camBackupValueKept): the hub keeps its own.
     {"net", "webpw", CAM_KIND_TEXT, 0, 0, [](const std::string& v) { return v.empty() || (v.size() >= 8 && v.size() <= 63); }},
     {"net", "token", CAM_KIND_TEXT, 0, 0, validToken},
     {"net", "ipfor", CAM_KIND_TEXT, 0, 0, ssid},  // the network a fixed address is for
@@ -147,7 +147,6 @@ const CamSetting CAM_SETTINGS[] = {
     {"net", "hlth", CAM_KIND_FLAG, 0, 1, nullptr},
     {"net", "enkey", CAM_KIND_TEXT, 0, 0, [](const std::string& v) { return v.size() >= 16 && validToken(v); }},
     {"net", "hook", CAM_KIND_TEXT, 0, 0, validHookUrl},
-    {"net", "hooktx", CAM_KIND_FLAG, 0, 1, nullptr},  // plain text, from before the format; still saved beside it
     {"net", "hookal", CAM_KIND_FLAG, 0, 1, nullptr},
     {"net", "hookpr", CAM_KIND_FLAG, 0, 1, nullptr},
     {"net", "hookdy", CAM_KIND_INT, -1, 1439, nullptr},  // the daily check's minute; -1 for none

@@ -175,11 +175,6 @@ def per_sensor_settings(s):
     check("the settings are kept in the sensor's file, after its name", code == 200 and text.startswith(b'name=Front "gate"\nquiet='), text)
     check('clearing the settings keeps its name', api('POST', f'/api/sensor-settings?path={path}', '')[0] == 200
           and api('GET', f'/api/file?path={path}/sensor.txt') == (200, b'name=Front "gate"\n'))
-    api('PUT', f'/api/file?path={path}/settings.txt', b'hold=3\n')
-    check('settings.txt from an older backup is read too', tree_entry()['hold'] == 3, tree_entry())
-    check('and taken into sensor.txt, the old file removed', api('GET', f'/api/file?path={path}/sensor.txt') == (200, b'name=Front "gate"\nhold=3\n')
-          and api('GET', f'/api/file?path={path}/settings.txt')[0] == 404)
-    api('POST', f'/api/sensor-settings?path={path}', '')
     get(f'/sensor?{sid(1)}')
     wait_until(lambda: path in status()['active'])
     check('without quiet hours alerts reach the NVR again', path in status()['active'])
@@ -227,7 +222,7 @@ def webhook(s):
         clear(1)
         hook_state = poll(lambda: get_json('/api/webhook'), lambda h: h['waiting'] == 0 and h['last'])
         check('the page shows how the last message went', hook_state['last'] == 'HTTP 200' and hook_state['waiting'] == 0, hook_state)
-        api('POST', '/api/webhook', f'url={hook.url}&text=1&alerts=1&problems=0')
+        api('POST', '/api/webhook', f'url={hook.url}&format=text&alerts=1&problems=0')
         get(f'/sensor?{sid(1)}')
         check('plain text is sent when chosen', hook.wait_for(3) and hook.received[2][0].startswith('text/plain') and hook.received[2][1].decode().endswith(': alert'), hook.received[2:])
         clear(1)
@@ -705,7 +700,7 @@ def a_firmware_upload_pauses_the_hub(s):
 @case(pc=True)
 def a_sealed_backup(s):
     """The settings backup is sealed with a key the page works out from a passphrase, so the file holds no readable
-    secret, and opens only with that key. A plain backup from before still restores."""
+    secret, and opens only with that key."""
     check('a backup needs a key from the page', api('POST', '/api/backup', 'passphrase=correct%20horse%20battery')[0] == 400)
     check('with enough rounds behind it', sealed_backup(rounds=99999)[0] == 400)
     check('and the web password', sealed_backup(auth=False)[0] == 401)
@@ -726,6 +721,6 @@ def a_sealed_backup(s):
     fewer = sealed.replace(b' 100000 ', b' 100001 ', 1)
     check('as is one whose rounds were changed', api('POST', '/api/restore', fewer, headers=backup_key(fewer))[0] == 400)
     check('with its key, it restores', api('POST', '/api/restore', sealed, headers=backup_key(sealed))[0] == 200)
-    check('a plain backup from before still restores', api('POST', '/api/restore', b'sensorcam-backup 1\nnet.name=%68%75%62\n')[0] == 200)
+    check('a backup that is not sealed is refused', api('POST', '/api/restore', b'sensorcam-backup 1\nnet.name=hub\n')[0] == 400)
     check('other files are refused as a backup', api('POST', '/api/restore', b'hello')[0] == 400)
     check('restore needs the web password', api('POST', '/api/restore', sealed, auth=False, headers=backup_key(sealed))[0] == 401)

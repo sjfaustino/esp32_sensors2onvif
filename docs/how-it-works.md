@@ -43,10 +43,6 @@ being replaced drops the rest of that frame, and the next one plays. During a fi
 connections until the upload ends: on a board without PSRAM, an upload beside a running stream could use up the memory
 and stop the hub.
 
-Firmware before this log kept its newest events in `events.bin`, which is converted and removed, and possibly
-`events.csv` files, which are served first in the download and never written again. If an update is undone, the older
-firmware starts a new `events.bin`; the next update adds its events after the log's.
-
 ## Checking delivery, and replaying what the NVR missed
 
 `CamDeliveryWatch` (`lib/sensorcam/cam_delivery.h`) counts an alert that starts a new NVR record as delivered only once
@@ -132,18 +128,16 @@ It arrives with every regular report but is written only when it differs, so fla
 Each node keeps one `node.txt`, its settings from the pages and what it last said, and each sensor one `sensor.txt`, its
 name and settings (`lib/sensorcam/cam_node_files.*`). Every such file, and `pairing.txt` and a picture set's description,
 is read line by line by one function, `camKeyLines`, and each part by its own parser, so a damaged line refuses the
-file rather than being half read. They used to be four files: `settings.txt` and `about.txt` in the node's folder, and
-`name.txt` and `settings.txt` in each sensor's. A folder that still has them, as after restoring an older backup, has
-them taken in when the hub next reads it, and removed. The silent check asks `silentMsFor`: the
+file rather than being half read. The silent check asks `silentMsFor`: the
 node's own setting, else a quarter over its report time, else the hub's 3 hours.
 
 A paired node's fresh number lives in its `Node` entry: the newest and the one before, so a confirmation lost on the
 air costs nothing. It changes with every report that is not a resend, and is only in memory, so after a restart of the
 hub every node proves itself once.
 
-A sealed message (12, or 7 from a node on older firmware) is opened with the key of the node it comes from, found by its MAC address alone, and the message
+A sealed message (12) is opened with the key of the node it comes from, found by its MAC address alone, and the message
 inside gets a signature made with that key appended, so `espNowReport` checks it as if it had come plain; `sealed` then
-makes it seal the confirmation, in the same form. All of it is on the stack, so a sealed alert is still confirmed with no memory left.
+makes it seal the confirmation. All of it is on the stack, so a sealed alert is still confirmed with no memory left.
 What a confirmation carries for the node comes from `forNode`, which reads only the sensor table and the clock.
 
 ## The hub's firmware signature

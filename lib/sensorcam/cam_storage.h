@@ -17,9 +17,8 @@ const size_t CAM_MAX_FRAME = 32 * 1024;  // one frame of a picture; on a board w
 const int CAM_MAX_FRAMES = 20;
 const size_t CAM_MAX_PICTURE = CAM_MAX_FRAMES * CAM_MAX_FRAME + 1024;
 
-// CAM_PATH_TEXT: text.json (a picture set's words), sensor.txt, node.txt, the older name.txt and settings.txt
-// (cam_node_files.h), and a node's checked.txt (the page's note). plan.jpg and plan.json, the floor plan, count as a
-// preview and a text. CAM_PATH_PREVIEW: the browser-made JPEG beside a picture, for ONVIF snapshots.
+// CAM_PATH_TEXT: text.json (a picture set's words), sensor.txt and node.txt (cam_node_files.h), and a node's checked.txt (the page's note). plan.jpg
+// and plan.json, the floor plan, count as a preview and a text. CAM_PATH_PREVIEW: the browser-made JPEG beside a picture, for ONVIF snapshots.
 enum CamPathKind { CAM_PATH_INVALID, CAM_PATH_CLEAR, CAM_PATH_NODE, CAM_PATH_SENSOR, CAM_PATH_FILE, CAM_PATH_TEXT, CAM_PATH_PREVIEW };
 std::string camPreviewPath(const std::string& picturePath);
 

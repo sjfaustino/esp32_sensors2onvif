@@ -443,11 +443,6 @@ def a_node_past_event_time(s):
         check('a silent time under a minute is refused', api('POST', f'/api/node-settings?path={node3}', 'silent=30')[0] == 400)
         check('settings for a node that does not exist are refused', api('POST', '/api/node-settings?path=02-00-00-00-00-77', 'late=60')[0] == 404)
         check('clearing the node settings removes the file', api('POST', f'/api/node-settings?path={node3}', '')[0] == 200 and api('GET', f'/api/file?path={node3}/node.txt')[0] == 404)
-        api('PUT', f'/api/file?path={node3}/settings.txt', b'late=120\n')  # as an older backup restores it
-        check("a node's settings.txt from an older backup is read", node_row()['late'] == 120)
-        check('and taken into node.txt, the old file removed', api('GET', f'/api/file?path={node3}/node.txt') == (200, b'late=120\n')
-              and api('GET', f'/api/file?path={node3}/settings.txt')[0] == 404)
-        api('POST', f'/api/node-settings?path={node3}', '')
         get(f'/sensor?{sid(3)}&age=100')
         wait_until(lambda: event_list()[0]['active'])
         check('without the setting, 100 seconds is a past event again', json.loads(get('/events')[1])[0]['delayed'] is True)

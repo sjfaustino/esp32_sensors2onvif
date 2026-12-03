@@ -2,7 +2,7 @@
 there, restart and battery reports, firmware updates and its hardware. Each test pairs a node of its own."""
 from e2e_common import *  # noqa: F401,F403  (the helpers every part shares)
 import e2e_common as common
-from s2o_seal import open_sealed, seal, seal_old  # made here independently of the firmware
+from s2o_seal import open_sealed, seal  # made here independently of the firmware
 
 HUB_PAIRING_KEY = 'a8abababababababababababababababababababababababababababababab6b'  # the PC build's, in host_main.cpp
 SHARED_KEY = b'test-espnow-key-0123456789'  # the PC build's key for nodes that are not paired
@@ -306,14 +306,10 @@ def sealed_messages(s, node):
     check('only a report or node info is taken sealed', node.say(seal(bytes([4, 1]) + bytes(32), node.key, node.mac, 4)) is None)
     node.say(seal(node.info(response=240)[:-8], node.key, node.mac, 5))
     check('sealed node info is read too, with how long the last alert took', node.row().get('responseMs') == 240, node.row())
-    # A node on firmware from before the present form seals the old way: still heard, and answered the same way, so it
-    # can read the answer.
+    # The older sealed form, 7, from node firmware before v0.2.0, is no longer taken.
     control('end-alerts')
-    plain = node.report()[:-8]
-    answer = node.say(seal_old(plain, node.key, node.mac, 0xABCD0010))
-    body = (open_sealed(answer[1], node.key, node.mac, True) or b'') if answer else b''
-    check('a node sealing the old way is still heard, and answered the old way', answer and answer[1][:1] == bytes([7])
-          and body[:7] == bytes([3, 1, 1]) + plain[4:8], (answer, body))
+    old = bytes([7]) + (0xABCD0010).to_bytes(4, 'little') + node.report()[:-8] + bytes(8)
+    check('a message in the older sealed form is ignored', node.say(old) is None)
 
 
 @case(pc=True)
@@ -724,7 +720,7 @@ def a_backup_keeps_node_keys_sealed(s, node):
     key = node.key.hex().encode()
     check("a node's key is not sent through the file API", api('GET', f'/api/file?path={node.folder}/pairing.txt')[0] == 403)
     other = b'public=' + b'00' * 32 + b'\nkey=' + b'00' * 20 + b'\n'
-    check('nor written over the one it has', api('PUT', f'/api/file?path={node.folder}/pairing.txt', other)[0] == 409)
+    check('nor written through it', api('PUT', f'/api/file?path={node.folder}/pairing.txt', other)[0] == 403)
     check('which is left as it was', node.confirmed()[:1] == bytes([3]))
     code, sealed = sealed_backup()
     check("the node's key is not readable in the backup",

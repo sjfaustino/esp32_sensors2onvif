@@ -51,9 +51,9 @@ class CamAlarm {
   // Drops and logs the alerts waiting for an NVR record: how many, or -1 while an alert is on.
   int clearWaiting();
   void saveNow();  // writes any events not yet saved; before a restart
-  // A report or node info from ESP-NOW, plain or sealed; from the task that calls tick(). sealed: the form it was opened
-  // from (S2O_SEALED_AEAD, S2O_SEALED), or 0.
-  void espNowReport(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi, uint8_t sealed = 0);
+  // A report or node info from ESP-NOW, plain or sealed; from the task that calls tick(). sealed: it was opened from a
+  // sealed message, and is answered sealed.
+  void espNowReport(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi, bool sealed = false);
   // A report over HTTP: 200 once saved, 404 for no such sensor, 507 when it could not be saved.
   int webReport(const uint8_t mac[6], uint8_t input, const S2oReport& r);
 

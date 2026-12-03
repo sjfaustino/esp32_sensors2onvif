@@ -158,9 +158,7 @@ static void sealed_messages_hide_what_they_say() {
   for (int i = 0; i < len; i++) snprintf(hex + 2 * i, 3, "%02x", sealed[i]);
   // XChaCha20-Poly1305 as tools/s2o_seal.py makes it independently, with Python's cryptography package.
   TEST_ASSERT_EQUAL_STRING("0c44332211be6ba9b4e4764adf46f216b69ab9d168074cf109632c16f5b856258f12b8b7ea56", hex);
-  bool old = true;
-  int n = camOpenSealed(mac, sealed, len, key, false, opened, sizeof(opened), &old);
-  TEST_ASSERT_FALSE(old);
+  int n = camOpenSealed(mac, sealed, len, key, false, opened, sizeof(opened));
   TEST_ASSERT_EQUAL(17, n);  // the report alone: the seal proved it, so it carries no signature
   S2oReport r;
   TEST_ASSERT_EQUAL(CAM_PACKET_SIGNED, camCheckPacket(mac, opened, n, key, r, true));
@@ -176,15 +174,8 @@ static void sealed_messages_hide_what_they_say() {
   const uint8_t otherMac[6] = {2, 0, 0, 0, 0, 0x56};
   len = camSeal(mac, 0x11223344, report, sizeof(report), key, false, sealed);
   TEST_ASSERT_EQUAL(-1, camOpenSealed(otherMac, sealed, len, key, false, opened, sizeof(opened)));  // another node's
-  // The form from before, which a node on older firmware sends: read, and answered in kind.
-  len = camSeal(mac, 0x11223344, report, sizeof(report), key, false, sealed, true);
-  TEST_ASSERT_EQUAL(S2O_SEALED_HEAD + 17 + S2O_SIG_LEN, len);
-  hex[0] = 0;
-  for (int i = 0; i < len; i++) snprintf(hex + 2 * i, 3, "%02x", sealed[i]);
-  TEST_ASSERT_EQUAL_STRING("0744332211bd9133a3e584d49750a42c9ee767185a68f21fe3b7906fbb0b", hex);
-  n = camOpenSealed(mac, sealed, len, key, false, opened, sizeof(opened), &old);
-  TEST_ASSERT_TRUE(old);
-  TEST_ASSERT_EQUAL(17, n);
+  sealed[0] = 7;  // the older sealed form, from node firmware before v0.2.0: no longer taken
+  TEST_ASSERT_EQUAL(0, camOpenSealed(mac, sealed, len, key, false, opened, sizeof(opened)));
 }
 
 static void firmware_goes_in_signed_parts() {
