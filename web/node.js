@@ -95,7 +95,9 @@
               ev.target.disabled = true;
               try {
                 for (const s of node.sensors) await call("POST", "/api/test-alert?path=" + mac + "/" + s.input, "x=1");
-              } catch (e) {}
+              } catch (e) {
+                notice(e.message, { err: true }); // the check would otherwise wait for an alert that never went
+              }
               slowAt = 0;
               load(mac, false);
             },
@@ -156,7 +158,9 @@
             await call("PUT", "/api/file?path=" + mac + "/checked.txt", "again=" + mark + "\n");
             checked = "";
             again = mark;
-          } catch (e) {}
+          } catch (e) {
+            notice(e.message, { err: true });
+          }
           load(mac, false);
         },
       }),
