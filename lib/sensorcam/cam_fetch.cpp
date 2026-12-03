@@ -132,8 +132,8 @@ std::string camHttpAuthorization(const std::string& challenge, const std::string
   bool withQop = qop.find("auth") != std::string::npos;
   std::string ha1 = camMd5Hex(user + ":" + realm + ":" + password), ha2 = camMd5Hex(method + ":" + uri);
   std::string response = withQop ? camMd5Hex(ha1 + ":" + nonce + ":00000001:" + cnonce + ":auth:" + ha2) : camMd5Hex(ha1 + ":" + nonce + ":" + ha2);
-  std::string out = "Digest username=\"" + user + "\", realm=\"" + realm + "\", nonce=\"" + nonce + "\", uri=\"" + uri + "\", response=\"" + response +
-                    "\", algorithm=MD5";
+  std::string out = "Digest username=\"" + user + "\", realm=\"" + realm + "\", nonce=\"" + nonce + "\", uri=\"" + uri + "\", response=\"" +
+                    response + "\", algorithm=MD5";
   if (withQop) out += ", qop=auth, nc=00000001, cnonce=\"" + cnonce + "\"";
   if (!opaque.empty()) out += ", opaque=\"" + opaque + "\"";
   return out;
@@ -157,8 +157,8 @@ std::string camWsseHeader(const std::string& user, const std::string& password, 
 // ---- an HTTP request to a camera ----
 
 std::string CamFetch::request(const std::string& authorization) const {
-  std::string r = std::string(sendBody_.empty() ? "GET " : "POST ") + url_.path + " HTTP/1.0\r\nHost: " + url_.host + ":" + std::to_string(url_.port) +
-                  "\r\nConnection: close\r\n";
+  std::string r = std::string(sendBody_.empty() ? "GET " : "POST ") + url_.path + " HTTP/1.0\r\nHost: " + url_.host + ":" +
+                  std::to_string(url_.port) + "\r\nConnection: close\r\n";
   if (!authorization.empty()) r += "Authorization: " + authorization + "\r\n";
   if (!sendBody_.empty()) r += "Content-Type: " + sendType_ + "\r\nContent-Length: " + std::to_string(sendBody_.size()) + "\r\n";
   return r + "\r\n" + sendBody_;
