@@ -255,10 +255,22 @@
         [
           tr("Last alert"),
           o.last
-            ? who(o.last) +
-              ", " +
-              hubText(o.last.event) +
-              (o.last.received ? ", " + new Date(o.last.received).toLocaleString() : "")
+            ? el(
+                "span",
+                null,
+                who(o.last) +
+                  ", " +
+                  hubText(o.last.event) +
+                  (o.last.received ? ", " + new Date(o.last.received).toLocaleString() : ""),
+                o.last.received ? ", " : "",
+                o.last.received
+                  ? el("a", {
+                      className: "inText",
+                      href: "#timeline:" + Math.floor(Date.parse(o.last.received) / 1000),
+                      textContent: tr("Show the path"),
+                    })
+                  : "",
+              )
             : tr("None in the history"),
         ],
       ]);

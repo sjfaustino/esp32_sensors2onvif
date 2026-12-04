@@ -231,6 +231,22 @@
         ? tr("{h} h {m} min", { h: Math.floor(m / 60), m: m % 60 })
         : tr("{d} days {h} h", { d: Math.floor(m / 1440), h: Math.floor(m / 60) % 24 });
   }
+  // A sensor's activation, dated: a link to its incident on the Timeline, which shows the path taken around it.
+  function pathLink(e, before) {
+    const when = e.happened || e.received;
+    if (!when || e.sensor == "hub" || !e.active || ![0, 3, 10, 13].includes(e.kind)) return "";
+    return el(
+      "span",
+      null,
+      before ? ", " : "",
+      el("a", {
+        className: "inText",
+        href: "#timeline:" + Math.floor(Date.parse(when) / 1000),
+        textContent: tr("Show the path"),
+        onclick: (ev) => ev.stopPropagation(), // not the row's explanation too
+      }),
+    );
+  }
   // Filtered here, from the list the hub sends, so the hub builds nothing more for it.
   const ALERT_KINDS = [0, 3, 5, 10, 13, 15],
     PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28];
@@ -340,7 +356,8 @@
             }),
             el("td", null, e.sensor == "hub" ? tr("Hub") : sensorLink(e.sensor, e.name || e.sensor)),
             el("td", null, kindChip(e, what)),
-            ...[details, e.battery == null ? "" : e.battery + "%"].map((v) => el("td", { textContent: v })),
+            el("td", null, details, pathLink(e, details)),
+            el("td", { textContent: e.battery == null ? "" : e.battery + "%" }),
           );
           // Its explanation stays open through the refresh every few seconds, until tapped again.
           const key = eventKey(e),

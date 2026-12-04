@@ -4799,3 +4799,106 @@ msgstr "esse período é demasiado longo: no máximo 6 horas"
 
 msgid "channels: up to 16 of the NVR's channel numbers, 1 to 64, separated by commas"
 msgstr "canais: até 16 números de canal do NVR, de 1 a 64, separados por vírgulas"
+
+msgid "Timeline"
+msgstr "Cronologia"
+
+msgid "The sensors that fired, in order, on the floor plan: the path someone took. Activations less than 5 minutes apart make one incident; Play goes through it a step at a time. Where a sensor has a camera, the NVR is asked what it recorded then."
+msgstr "Os sensores que dispararam, por ordem, na planta: o caminho que alguém fez. Ativações com menos de 5 minutos entre si formam um incidente; Reproduzir percorre-o passo a passo. Quando um sensor tem uma câmara, pergunta-se ao NVR o que gravou nesse momento."
+
+msgid "An older incident"
+msgstr "Um incidente mais antigo"
+
+msgid "A newer incident"
+msgstr "Um incidente mais recente"
+
+msgid "Which incident"
+msgstr "Que incidente"
+
+msgid "How far back"
+msgstr "Até quando"
+
+msgid "Over the last day"
+msgstr "No último dia"
+
+msgid "Over the last week"
+msgstr "Na última semana"
+
+msgid "Only while armed"
+msgstr "Só com o alarme ligado"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Play"
+msgstr "Reproduzir"
+
+msgid "Pause"
+msgstr "Pausa"
+
+msgid "Step"
+msgstr "Passo"
+
+msgid "Reading the history…"
+msgstr "A ler o histórico…"
+
+msgid "The hub took too long to read its history. Try again."
+msgstr "A central demorou demasiado a ler o histórico. Tente de novo."
+
+msgid "More than 500 activations in that time: the oldest are left out."
+msgstr "Mais de 500 ativações nesse período: as mais antigas ficam de fora."
+
+msgid "No activations in that time"
+msgstr "Nenhuma ativação nesse período"
+
+msgid "None while armed. Untick Only while armed to see them all."
+msgstr "Nenhuma com o alarme ligado. Desmarque Só com o alarme ligado para as ver todas."
+
+msgid "When a sensor fires, its place in the path shows here. A walk test makes one to try it with."
+msgstr "Quando um sensor dispara, o seu lugar no caminho aparece aqui. Um teste de percurso cria um para experimentar."
+
+msgid "Not on the floor plan: {sensors}"
+msgstr "Fora da planta: {sensors}"
+
+msgid "about {time}"
+msgstr "cerca das {time}"
+
+msgid "{n} h"
+msgstr "{n} h"
+
+msgid "{n} activation"
+msgid_plural "{n} activations"
+msgstr[0] "{n} ativação"
+msgstr[1] "{n} ativações"
+
+msgid "{n} sensor"
+msgid_plural "{n} sensors"
+msgstr[0] "{n} sensor"
+msgstr[1] "{n} sensores"
+
+msgid "Show the path"
+msgstr "Ver o caminho"
+
+msgid "Longer than 6 hours: the NVR is not asked"
+msgstr "Mais de 6 horas: não se pergunta ao NVR"
+
+msgid "The NVR could not be asked: {why}"
+msgstr "Não foi possível perguntar ao NVR: {why}"
+
+msgid "The NVR's clock is {n} s off the hub's: its times are matched to the hub's here."
+msgstr "O relógio do NVR está {n} s desacertado do da central: aqui as suas horas são acertadas pelas da central."
+
+msgid "{camera} recorded it, {from} to {to}"
+msgstr "{camera} gravou, das {from} às {to}"
+
+msgid "{camera} has no recording then"
+msgstr "{camera} não tem gravação nesse momento"
+
+msgid "its camera saw motion too"
+msgstr "a sua câmara também viu movimento"
+
+msgid "the NVR had the alert"
+msgstr "o NVR recebeu o alerta"
+
+msgid "no alert in the NVR's log then"
+msgstr "nenhum alerta no registo do NVR nesse momento"

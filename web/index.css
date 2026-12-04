@@ -628,6 +628,35 @@ h2.sub {
 .spot.weak {
   background: #b3261e;
 }
+/* The Timeline's path: arrows from each sensor to the next, over the plan's picture and under its spots. */
+.planPath {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.planPath line {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+.planPath marker path {
+  fill: var(--accent);
+}
+.tlPlayer input[type="range"] {
+  flex: 1;
+  min-width: 120px;
+}
+.tlList tr {
+  cursor: pointer;
+}
+.tlList tr.now td {
+  font-weight: 600;
+  background: var(--line-soft);
+}
+.tlList tr.later td {
+  color: var(--muted-text);
+}
 /* The key under the floor plan: a small spot before each colour's meaning. */
 .planKey {
   display: flex;
@@ -1115,8 +1144,9 @@ button.danger {
 }
 .nodeName a:hover,
 td a:hover,
-a.status:hover {
-  text-decoration: underline;
+a.status:hover,
+a.inText {
+  text-decoration: underline; /* a link within words is told apart by more than its colour */
 }
 .mac {
   font-family: ui-monospace, monospace;

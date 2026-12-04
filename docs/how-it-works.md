@@ -203,7 +203,7 @@ notice at the foot of the page), `pictures.js` (making
 pictures), `sha256.js` (checking the downloaded encoder), `encoder-worker.js` (the encoder's worker, carried in the page as
 text), `plan.js`, `sensor.js` and `assist.js` (the floor plan, a sensor's own page and adding a sensor), `index.js` (the
 menu, which page shows, the status line and the helpers the rest share as `window.hub`), and a script for each area of
-the menu: `overview.js`, `events.js` (with the walk test), `nodes.js`, `notify.js`, `network.js` and `system.js`. Each
+the menu: `overview.js`, `events.js` (with the walk test), `timeline.js` (the path on the floor plan), `nodes.js`, `notify.js`, `network.js` and `system.js`. Each
 adds what its pages show through `window.viewHooks`, which `index.js` calls with the page that opens, and refreshes a page
 with `hub.repeat`, whose one timer stops when another page opens, and asks nothing while the tab is hidden; shown again, the page refreshes at once. A page asks often only for what changes often, such as the Overview's summary every 3 s, and the rest when that shows a change, or every 30 s: the hub has few sockets, and the NVR must always get one. Opening `web/index.html` in a browser shows the layout, though nothing loads
 without a hub. Every build runs `tools/embed_web.py`, which puts each stylesheet and script a page links inside it, gzips

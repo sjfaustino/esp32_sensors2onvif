@@ -63,17 +63,20 @@ const plan = (() => {
     for (const n of sensors) {
       const p = spots[keyOf(n)];
       if (!p) continue;
+      const more = textOf ? textOf(n) : "";
       wrap.append(
         el("a", {
           className: "spot " + stateOf(n),
           href: "#sensor:" + keyOf(n),
           style: "left:" + p[0] / 10 + "%;top:" + p[1] / 10 + "%",
-          title: textOf ? labelOf(n) + ": " + textOf(n) : labelOf(n),
-          textContent: textOf ? labelOf(n) + " " + textOf(n) : labelOf(n),
+          title: more ? labelOf(n) + ": " + more : labelOf(n),
+          textContent: more ? labelOf(n) + " " + more : labelOf(n),
         }),
       );
     }
   }
+  // Where a sensor is on the plan, [x, y] in thousandths, once draw has read the places; undefined if it is not on it.
+  const placeOf = (key) => spots[key];
 
   // The state of a sensor as the plan page shows it.
   function stateOf(n) {
@@ -261,5 +264,5 @@ const plan = (() => {
     refresh();
     timer = setInterval(() => document.hidden || refresh(), 2000);
   });
-  return { draw, stateOf };
+  return { draw, stateOf, placeOf };
 })();

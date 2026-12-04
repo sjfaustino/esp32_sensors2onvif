@@ -289,6 +289,21 @@ the pages and the node's light use: strong, good, fair, or weak (below -80 dBm, 
 dBm and any refused messages. It shows where the radio struggles, and, with a node held where one might go, whether
 the hub would hear it there.
 
+**Alarm > Timeline** shows the path someone took: the sensors that fired, in order, on the floor plan. Activations less
+than 5 minutes apart make one incident; the newest is shown first, and ◀ ▶ or the list go to the others, over the last
+day or week. Each sensor's spot carries the numbers of its steps, an arrow leads from each sensor to the next, the
+latest strongest, and **Play** goes through the incident a step at a time; tapping a row shows the path up to it. Each
+step is placed when it happened, as the sensor said, so an alert a node kept and sent later still falls where it
+belongs; one whose age the sensor did not give is marked "about". **Only while armed** leaves out what fired while
+disarmed or armed home. A sensor not on the plan is named under it. **Show the path**, by each sensor's alert on the
+Events page and the last alert on the Overview, opens its incident. A walk test makes a path to try it with.
+
+Where a sensor has a camera brought in from the NVR, the hub asks the NVR, reading only, what it has around the
+incident: for each step, whether that camera was recording then, and whether the camera's own motion detection saw
+something too; for a live alert, whether the NVR's log has it. The NVR's clock is read and matched to the hub's, so the
+times agree even when the NVR's is off. The hub asks the NVR only about incidents of up to 6 hours, and reads up to 8
+pages of its log.
+
 Each sensor has a page of its own, opened by its name anywhere: on the Overview, the Events and Nodes and pairing pages,
 and the floor plan. It shows how the sensor is now, when it fired over the last 7 days by hour of the day, its battery
 readings over time, and its latest events, each explained, with a button for a test alert.

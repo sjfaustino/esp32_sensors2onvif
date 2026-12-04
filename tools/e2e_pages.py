@@ -531,6 +531,51 @@ def test_a_nodes_first_hour(page, nvr):
     api('DELETE', path)
 
 
+def test_the_timeline(page):
+    """The Timeline draws an incident's path on the floor plan: each sensor numbered in the order it fired, an arrow from
+    each to the next, Play going through it a step at a time, a sensor not on the plan named under it, and an alert on
+    the Events page leading there."""
+    second, third, fourth = f'{A}/2', f'{A}/3', f'{B}/1'
+    made = [p for p in (second, third, fourth) if api('POST', f'/api/mkdir?path={p}')[0] == 200]
+    page.goto(URL + '#overview')
+    page.wait_for_selector('#armPanel')
+    jpeg = base64.b64decode(page.evaluate("""() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+        const g = c.getContext('2d'); g.fillStyle = '#ddd'; g.fillRect(0, 0, 400, 300); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }"""))
+    check('a plan to test with', api('PUT', '/api/file?path=plan.jpg', jpeg)[0] == 200)
+    try:
+        api('PUT', '/api/file?path=plan.json', json.dumps({second: [200, 200], fourth: [800, 700]}))  # the third is not on it
+        for n in (2, 3, 4, 2):  # fired in this order, each in a second of its own
+            get(f'/sensor?{sid(n)}')
+            clear(n)
+            time.sleep(1.1)
+        page.goto(URL + '#timeline')
+        page.wait_for_selector('#tlList tr:nth-child(5)')
+        rows = page.eval_on_selector_all('#tlList tr', 'rows => rows.slice(1).map(r => r.cells[2].innerText)')
+        last = len(rows)  # the newest incident may begin with what earlier tests fired: these are its last four
+        check('the steps are listed in the order they fired', rows[-4:] == [second, third, fourth, second], rows)
+        spots = dict(page.eval_on_selector_all('#tlPlan .spot', 'ss => ss.map(s => [s.getAttribute("href").slice(8), s.innerText])'))
+        check("each sensor's spot has its steps' numbers", spots.get(second, '').endswith(f'{last - 3} {last}')
+              and spots.get(fourth, '').endswith(str(last - 1)), spots)
+        check('an arrow from each sensor on the plan to the next', page.locator('#tlPlan .planPath line').count() == 2,
+              page.locator('#tlPlan .planPath line').count())
+        check('a sensor not on the plan is named under it', third in page.text_content('#tlOff'), page.text_content('#tlOff'))
+        page.click('#tlPlay')
+        check('Play starts from the first step', page_wait(page, lambda: page.text_content('#tlAt').startswith('1 / ')), page.text_content('#tlAt'))
+        check('and goes through to the last', page_wait(page, lambda: page.text_content('#tlAt').startswith(f'{last} / {last}'), timeout=last * 2 + 5),
+              page.text_content('#tlAt'))
+        check('the step shown is marked in the list', page.locator('#tlList tr.now').count() == 1)
+        page.goto(URL + '#events')
+        page.wait_for_selector('#evTable a[href^="#timeline:"]')
+        page.click('#evTable a[href^="#timeline:"]')
+        check('an alert on the Events page leads to its path', page_wait(page, lambda: page.locator('#tlList tr.now').count() == 1)
+              and page.evaluate('location.hash').startswith('#timeline:'), page.evaluate('location.hash'))
+    finally:
+        api('DELETE', '/api/file?path=plan.jpg')
+        api('DELETE', '/api/file?path=plan.json')
+        for p in made:
+            api('DELETE', f'/api/file?path={p}')
+
+
 def test_the_floor_plan_by_signal(page):
     """The floor plan can colour each sensor by how well the hub hears its node, with a key to the colours."""
     check('a plan to test with', api('PUT', '/api/file?path=plan.jpg', b'\xff\xd8\xff\xe0' + bytes(200))[0] == 200)
@@ -898,7 +943,7 @@ def test_the_pages_in_portuguese(browser):
               page.evaluate('document.documentElement.lang'))
         node = SENSOR.split('/')[0]
         left = []
-        for view in ['overview', 'events', 'walk', 'plan', 'sensors', 'espnow', 'notify', 'ha', 'network', 'onvif', 'http',
+        for view in ['overview', 'events', 'timeline', 'walk', 'plan', 'sensors', 'espnow', 'notify', 'ha', 'network', 'onvif', 'http',
                      'rtsp', 'nvr', 'maintenance', 'time', 'device', 'node:' + node, 'sensor:' + SENSOR]:
             page.evaluate(f"location.hash = '{view}'")
             page.wait_for_timeout(1200)
@@ -1249,6 +1294,7 @@ def page_cases(nvr, storage):
         ('the_wifi_page_frames_the_setup_page', on_page(test_the_wifi_page_frames_the_setup_page)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
         ('the_floor_plan_by_signal', on_page(test_the_floor_plan_by_signal)),
+        ('the_timeline', on_page(test_the_timeline)),
         ('the_encoders_worker_may_do_what_it_does', on_page(test_the_encoders_worker_may_do_what_it_does)),
         ('status_lights', on_page(test_status_lights)),
         ('the_bar_says_why_the_nvr_cannot_hear_the_hub', on_page(test_the_bar_says_why_the_nvr_cannot_hear_the_hub)),

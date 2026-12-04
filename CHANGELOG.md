@@ -20,6 +20,11 @@ before that, a new minor version may change settings or the messages.
   after the alert's message, captioned with the alert. The message never waits for it; a camera sends at most one every
   10 seconds, and an alert from the past none. Cameras that answer ONVIF only with their login, and GoAhead cameras,
   which give their picture at `/snapshot.cgi` and end their answer's header with a bare line feed, are found too.
+- **Alarm > Timeline** shows the path someone took on the floor plan: an incident's activations (less than 5 minutes
+  apart), each sensor numbered in the order it fired, arrows from each to the next, and **Play** to go through it. Each
+  is placed when it happened, so one a node sent later falls where it belongs. For a sensor with a camera, the hub asks
+  the NVR, reading only, whether that camera was recording then and saw motion too, and whether the NVR had the alert,
+  its clock matched to the hub's. **Show the path** by an alert on the Events page and the Overview opens it.
 
 ### Removed
 
