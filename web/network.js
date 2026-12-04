@@ -121,6 +121,76 @@
       ]);
     } catch (e) {}
   }
+  // The NVR's cameras: brought in from the NVR, then each tested for its picture.
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function loadCams() {
+    try {
+      const k = await call("GET", "/api/cameras");
+      if (!$("camNvrUser").value) $("camNvrUser").value = k.nvrUser;
+      $("camNvrPw").placeholder = k.nvrPassword ? tr("saved; leave blank to keep it") : "";
+      const said = (r) =>
+        r == "found" ? tr("Picture found") : r == "testing" ? tr("Testing…") : r ? hubText(r) : tr("Not tested yet");
+      $("camList").replaceChildren(
+        ...k.cameras.map((c) =>
+          el(
+            "tr",
+            {},
+            el("td", { textContent: c.name + " (" + c.channel + ")" }),
+            el("td", { textContent: c.ip + ":" + c.port + " " + c.protocol }),
+            el("td", {
+              textContent: said(c.result),
+              className: c.result == "found" ? "" : c.result && c.result != "testing" ? "err" : "",
+            }),
+            el(
+              "td",
+              {},
+              el("button", { textContent: tr("Test"), disabled: k.busy, onclick: () => testCam(c.channel) }),
+            ),
+          ),
+        ),
+      );
+      if (k.pictureChannel) {
+        const p = $("camPic"),
+          src = "/api/cameras/picture?channel=" + k.pictureChannel + "&size=" + k.pictureSize;
+        if (p.getAttribute("src") != src) p.src = src;
+        p.hidden = false;
+      }
+      return k;
+    } catch (e) {
+      return null;
+    }
+  }
+  async function testCam(channel) {
+    const m = $("camMsg");
+    if (!(await send(m, "/api/cameras/test", "channel=" + channel, tr("Testing…")))) return;
+    for (let i = 0; i < 120; i++) {
+      await wait(1000);
+      const k = await loadCams();
+      const c = k && k.cameras.find((x) => x.channel == channel);
+      if (!c || c.result == "testing") continue;
+      showMsg(m, c.result == "found" ? tr("Picture found") : hubText(c.result), c.result != "found");
+      return;
+    }
+  }
+  $("camImport").onclick = async () => {
+    const m = $("camMsg");
+    const body =
+      "user=" +
+      encodeURIComponent($("camNvrUser").value.trim()) +
+      "&password=" +
+      encodeURIComponent($("camNvrPw").value);
+    if (!(await send(m, "/api/cameras/import", body, tr("Asking the NVR…")))) return;
+    $("camNvrPw").value = "";
+    for (let i = 0; i < 30; i++) {
+      await wait(1000);
+      const k = await loadCams();
+      if (!k || k.import == "looking") continue;
+      if (k.import == "found") showMsg(m, tr("Found {n} cameras", { n: k.found }), false);
+      else showMsg(m, hubText(k.import), true);
+      return;
+    }
+    showMsg(m, tr("The NVR did not answer; try again."), true);
+  };
   $("saveNvr").onclick = async () => {
     if (await send($("nvrMsg"), "/api/nvr", "ip=" + encodeURIComponent($("nvrIp").value), tr("Saved."))) loadNvr();
   };
@@ -250,7 +320,10 @@
       if (!n.getAttribute("src")) n.src = "/setup";
     }
     if (view == "network") loadNet();
-    if (view == "nvr") loadNvr();
+    if (view == "nvr") {
+      loadNvr();
+      loadCams();
+    }
     setLive(view == "live");
     if (view != "sensors") info(view);
   });

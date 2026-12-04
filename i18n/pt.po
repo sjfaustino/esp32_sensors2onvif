@@ -4697,3 +4697,84 @@ msgstr "À espera de envio para o Telegram"
 
 msgid "chat"
 msgstr "chat"
+
+msgid "Bring the cameras in from the NVR"
+msgstr "Trazer as câmaras do NVR"
+
+msgid "Cameras"
+msgstr "Câmaras"
+
+msgid "For a photo with each alert. The hub reads the NVR's cameras, with each one's login, from the NVR itself, changing nothing there. Then Test finds where each camera gives its picture."
+msgstr "Para uma fotografia com cada alerta. A central lê as câmaras do NVR, com o acesso de cada uma, a partir do próprio NVR, sem lá mudar nada. Depois, Testar encontra onde cada câmara dá a sua imagem."
+
+msgid "The NVR's password"
+msgstr "A palavra-passe do NVR"
+
+msgid "The NVR's user"
+msgstr "O utilizador do NVR"
+
+msgid "The last picture from a camera"
+msgstr "A última imagem de uma câmara"
+
+msgid "Asking the NVR…"
+msgstr "A perguntar ao NVR…"
+
+msgid "Found {n} cameras"
+msgstr "Encontradas {n} câmaras"
+
+msgid "Not tested yet"
+msgstr "Ainda não testada"
+
+msgid "Picture found"
+msgstr "Imagem encontrada"
+
+msgid "Test"
+msgstr "Testar"
+
+msgid "Testing…"
+msgstr "A testar…"
+
+msgid "The NVR did not answer; try again."
+msgstr "O NVR não respondeu; tente de novo."
+
+msgid "no picture from that camera yet"
+msgstr "ainda não há imagem dessa câmara"
+
+msgid "no such camera"
+msgstr "essa câmara não existe"
+
+msgid "save the NVR's address first"
+msgstr "guarde primeiro o endereço do NVR"
+
+msgid "the NVR's user name is needed, of up to 32 characters, and a password of up to 64"
+msgstr "é preciso o nome de utilizador do NVR, até 32 caracteres, e uma palavra-passe até 64"
+
+msgid "the hub is busy with the cameras; try again in a moment"
+msgstr "a central está ocupada com as câmaras; tente de novo daqui a pouco"
+
+msgid "could not reach the NVR"
+msgstr "não foi possível chegar ao NVR"
+
+msgid "found"
+msgstr "encontrada"
+
+msgid "found the cameras, but could not save them; storage may be full"
+msgstr "as câmaras foram encontradas, mas não foi possível guardá-las; o armazenamento pode estar cheio"
+
+msgid "found, but could not save its address; storage may be full"
+msgstr "encontrada, mas não foi possível guardar o seu endereço; o armazenamento pode estar cheio"
+
+msgid "no picture address answered: this camera may give none"
+msgstr "nenhum endereço de imagem respondeu: esta câmara pode não dar nenhuma"
+
+msgid "the NVR refused the login: check its user and password"
+msgstr "o NVR recusou o acesso: verifique o seu utilizador e palavra-passe"
+
+msgid "the NVR stopped answering"
+msgstr "o NVR deixou de responder"
+
+msgid "the NVR's answer could not be read"
+msgstr "não foi possível ler a resposta do NVR"
+
+msgid "the hub had no connection free; try again"
+msgstr "a central não tinha uma ligação livre; tente de novo"

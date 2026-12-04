@@ -743,3 +743,176 @@ def deleting_folders_and_restarts(s):
         check('three unplanned starts within an hour are logged as restarting often', loop and loop[0]['sensor'] == 'hub'
               and any(e['detail'] == '3 times in an hour' for e in loop), loop)
     api('DELETE', f'/api/file?path={B}')
+
+
+# ---- the NVR's cameras, for a photo with each alert ----
+
+JPEG = bytes([0xFF, 0xD8, 0xFF, 0xE0]) + b'a picture' + bytes([0xFF, 0xD9])
+
+
+class PretendNetIpNvr:
+    """The NVR's NetIP as the hub reads it: the login, then its cameras and their names. Each message id the hub sent is
+    kept (ids), so a test shows it never sends one that changes the NVR."""
+
+    def __init__(self, cameras, password='nvrpass'):
+        import socketserver
+        import struct
+        self.ids, self.cameras, self.password = [], cameras, password
+        me = self
+
+        def sofia(pw):
+            d = hashlib.md5(pw.encode()).digest()
+            return ''.join(chr(n + 48 if n < 10 else n + 55 if n < 36 else n + 61) for n in ((d[2 * i] + d[2 * i + 1]) % 62 for i in range(8)))
+
+        class Conn(socketserver.BaseRequestHandler):
+            def handle(self):
+                while True:
+                    head = self.request.recv(20, socket.MSG_WAITALL)
+                    if len(head) < 20:
+                        return
+                    msg, length = struct.unpack('<BBHIIBBHI', head)[7:9]
+                    body = json.loads(self.request.recv(length, socket.MSG_WAITALL).rstrip(b'\x00\n') or b'{}')
+                    me.ids.append(msg)
+                    if msg == 1000:
+                        ok = body.get('PassWord') == sofia(me.password)
+                        reply = {'Ret': 100 if ok else 203, 'SessionID': '0x0000002A', 'AliveInterval': 21}
+                    elif msg == 1042 and body.get('Name') == 'NetWork.RemoteDeviceV3':
+                        reply = {'Name': 'NetWork.RemoteDeviceV3', 'Ret': 100, 'NetWork.RemoteDeviceV3': me.cameras}
+                    elif msg == 1042 and body.get('Name') == 'ChannelTitle':
+                        reply = {'Name': 'ChannelTitle', 'Ret': 100, 'ChannelTitle': ['Gate', 'Garden', 'Shed', 'Hub', 'Off']}
+                    else:
+                        return  # anything else is a fault in the hub: the connection goes, and the test sees the id
+                    data = json.dumps(reply).encode() + b'\n\x00'
+                    self.request.sendall(struct.pack('<BBHIIBBHI', 0xFF, 1, 0, 0x2A, 0, 0, 0, msg + 1, len(data)) + data)
+
+        socketserver.ThreadingTCPServer.allow_reuse_address = True
+        self.server = socketserver.ThreadingTCPServer((LOCAL, 34567), Conn)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class PretendCamera:
+    """A camera on the network: its ONVIF answers GetProfiles only with its login (WS-Security), and gives snapshot_uri as
+    its picture address, empty as camera 12 gives; its picture is at path, behind a Digest or Basic login."""
+
+    def __init__(self, ip, snapshot_uri='', path='/cgi-bin/snapshot.cgi', login='digest', user='admin', password='campass'):
+        self.asked, self.wsse_ok = [], []
+        me = self
+
+        class Cam(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def answer(self, code, data=b'', ctype='application/soap+xml', headers=()):
+                self.send_response(code)
+                for h in headers:
+                    self.send_header(*h)
+                self.send_header('Content-Type', ctype)
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_POST(self):
+                soap = self.rfile.read(int(self.headers['Content-Length'])).decode()
+                me.asked.append(self.path)
+                if 'GetCapabilities' in soap:
+                    return self.answer(200, f'<s:Envelope><s:Body><tds:GetCapabilitiesResponse><tt:Media><tt:XAddr>http://{ip}:{me.port}/onvif/Media'
+                                       '</tt:XAddr></tt:Media></tds:GetCapabilitiesResponse></s:Body></s:Envelope>'.encode())
+                nonce, created, sent = (re.search(f'<{t}[^>]*>([^<]*)</{t}>', soap) for t in ('Nonce', 'Created', 'Password'))
+                good = all((nonce, created, sent)) and sent.group(1) == base64.b64encode(hashlib.sha1(
+                    base64.b64decode(nonce.group(1)) + created.group(1).encode() + password.encode()).digest()).decode()
+                me.wsse_ok.append(good)
+                if not good:
+                    return self.answer(400, b'<s:Envelope><s:Body><s:Fault><s:Code><s:Value>ter:NotAuthorized</s:Value></s:Code></s:Fault></s:Body></s:Envelope>')
+                if 'GetProfiles' in soap:
+                    return self.answer(200, b'<s:Envelope><s:Body><trt:GetProfilesResponse><trt:Profiles token="MainStreamToken" fixed="true">'
+                                       b'</trt:Profiles></trt:GetProfilesResponse></s:Body></s:Envelope>')
+                if 'GetSnapshotUri' in soap and 'MainStreamToken' in soap:
+                    uri = snapshot_uri.replace('{port}', str(me.port))
+                    return self.answer(200, f'<s:Envelope><s:Body><trt:GetSnapshotUriResponse><trt:MediaUri><tt:Uri>{uri}</tt:Uri>'
+                                       '</trt:MediaUri></trt:GetSnapshotUriResponse></s:Body></s:Envelope>'.encode())
+                return self.answer(400)
+
+            def do_GET(self):
+                me.asked.append(self.path)
+                if self.path != path:
+                    return self.answer(404, b'', 'text/plain')
+                auth = self.headers.get('Authorization', '')
+                if login == 'basic':
+                    good = auth == 'Basic ' + base64.b64encode(f'{user}:{password}'.encode()).decode()
+                    challenge = 'Basic realm="cam"'
+                else:
+                    p = dict(re.findall(r'(\w+)="?([^",]*)"?', auth))
+                    ha1 = hashlib.md5(f'{user}:cam:{password}'.encode()).hexdigest()
+                    ha2 = hashlib.md5(f'GET:{path}'.encode()).hexdigest()
+                    want = hashlib.md5(f'{ha1}:n0nce:{p.get("nc")}:{p.get("cnonce")}:auth:{ha2}'.encode()).hexdigest()
+                    good = auth.startswith('Digest ') and p.get('response') == want and p.get('uri') == path
+                    challenge = 'Digest realm="cam", nonce="n0nce", qop="auth"'
+                if not good:
+                    return self.answer(401, b'', 'text/plain', [('WWW-Authenticate', challenge)])
+                return self.answer(200, JPEG, 'image/jpeg')
+
+        self.server = http.server.ThreadingHTTPServer((ip, 0), Cam)
+        self.port = self.server.server_port
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@case(pc=True)
+def the_nvrs_cameras(s):
+    """The NVR's cameras are brought in from the NVR over NetIP, reading only, with their logins, which are never shown;
+    Test then finds each one's picture: ONVIF's address when it gives one, else each make's usual one."""
+    dahua = PretendCamera('127.0.0.2')  # as camera 12: ONVIF gives no picture address, Dahua's has it
+    onvif = PretendCamera('127.0.0.3', snapshot_uri='http://127.0.0.3:{port}/snap.jpg', path='/snap.jpg', login='basic')
+    channel = lambda ip, port, on=True: {'Enable': on, 'Decoder': [{'IPAddress': ip, 'Port': port, 'Protocol': 'ONVIF', 'UserName': 'admin', 'PassWord': 'campass'}]}
+    nvr = PretendNetIpNvr([channel('127.0.0.2', dahua.port), channel('127.0.0.3', onvif.port), channel('127.0.0.4', 9),
+                           channel(LOCAL, 18899), channel('127.0.0.5', 80, on=False)])
+    api('POST', '/api/nvr', f'ip={LOCAL}')
+    cams = lambda: get_json('/api/cameras')
+    try:
+        check('bringing the cameras in needs the NVR user', api('POST', '/api/cameras/import', 'user=&password=x')[0] == 400)
+        api('POST', '/api/cameras/import', 'user=admin&password=wrong')
+        refused = poll(cams, lambda k: k['import'] != 'looking')
+        check('a wrong NVR password is said', 'refused the login' in refused['import'], refused)
+        api('POST', '/api/cameras/import', 'user=admin&password=nvrpass')
+        k = poll(cams, lambda k: k['import'] != 'looking')
+        names = [(c['channel'], c['name']) for c in k['cameras']]
+        check('the cameras come in from the NVR, named as it names them, the hub and those turned off left out',
+              k['import'] == 'found' and names == [(1, 'Gate'), (2, 'Garden'), (3, 'Shed')], k)
+        check('the hub sent the NVR only its login and reads, nothing that changes it', set(nvr.ids) == {1000, 1042}, nvr.ids)
+        page = api('GET', '/api/cameras')[1]
+        check("the cameras' and the NVR's passwords are never shown", b'campass' not in page and b'nvrpass' not in page and k['nvrPassword'] is True)
+        check('nor sent through the file API', api('GET', '/api/file?path=cameras.txt')[0] == 400)
+
+        api('POST', '/api/cameras/test', 'channel=1')
+        k = poll(cams, lambda k: not k['busy'], timeout=30)
+        first = next(c for c in k['cameras'] if c['channel'] == 1)
+        check("a camera whose ONVIF gives no picture address is found at its make's usual one, behind Digest", first['result'] == 'found'
+              and first['picture'] and dahua.wsse_ok[:1] == [True] and '/cgi-bin/snapshot.cgi' in dahua.asked, (first, dahua.asked))
+        check('and its picture is shown', k['pictureChannel'] == 1 and api('GET', '/api/cameras/picture?channel=1')[1] == JPEG)
+        api('POST', '/api/cameras/test', 'channel=2')
+        second = next(c for c in poll(cams, lambda k: not k['busy'], timeout=30)['cameras'] if c['channel'] == 2)
+        check("a camera's own ONVIF picture address is used, behind Basic", second['result'] == 'found' and '/snap.jpg' in onvif.asked
+              and api('GET', '/api/cameras/picture?channel=2')[1] == JPEG, (second, onvif.asked))
+        api('POST', '/api/cameras/test', 'channel=3')
+        third = next(c for c in poll(cams, lambda k: not k['busy'], timeout=60)['cameras'] if c['channel'] == 3)
+        check('a camera that gives no picture says so', 'no picture address answered' in third['result'], third)
+        check('and the last picture found stays', get_json('/api/cameras')['pictureChannel'] == 2)
+
+        code, sealed = sealed_backup()
+        check("a settings backup carries the cameras' logins only sealed", code == 200 and b'campass' not in sealed and b'127.0.0.2' not in sealed)
+        api('POST', '/api/cameras/import', 'user=admin&password=')  # the saved password is kept
+        k = poll(cams, lambda k: k['import'] != 'looking')
+        check('bringing them in again keeps the saved NVR password, and each picture address found', k['import'] == 'found'
+              and next(c for c in k['cameras'] if c['channel'] == 1)['picture'], k)
+    finally:
+        api('POST', '/api/nvr', 'ip=')
+        nvr.close()
+        dahua.close()
+        onvif.close()

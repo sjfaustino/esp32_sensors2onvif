@@ -373,6 +373,31 @@ def test_telegram_on_the_page(page):
         tg.close()
 
 
+def test_cameras_on_the_page(page):
+    """The NVR page brings the cameras in from the NVR, then a camera's Test finds its picture and shows it."""
+    from e2e_nvr import PretendCamera, PretendNetIpNvr
+    cam = PretendCamera('127.0.0.2')
+    nvr = PretendNetIpNvr([{'Enable': True, 'Decoder': [{'IPAddress': '127.0.0.2', 'Port': cam.port, 'Protocol': 'ONVIF',
+                                                          'UserName': 'admin', 'PassWord': 'campass'}]}])
+    api('POST', '/api/nvr', f'ip={LOCAL}')
+    try:
+        page.goto(URL + '#nvr')
+        page.wait_for_selector('#camImport', state='visible')
+        page.fill('#camNvrUser', 'admin')
+        page.fill('#camNvrPw', 'nvrpass')
+        page.click('#camImport')
+        check('the cameras come in from the NVR, and the page says how many', wait_text(page, 'camMsg', 'Found 1 cameras', 15),
+              page.text_content('#camMsg'))
+        check('each listed by the name the NVR gives it', 'Gate (1)' in page.text_content('#camList'), page.text_content('#camList'))
+        page.click('#camList button:has-text("Test")')
+        check("Test finds the camera's picture", wait_text(page, 'camMsg', 'Picture found', 30), page.text_content('#camMsg'))
+        check('and shows it', page_wait(page, lambda: page.is_visible('#camPic')))
+    finally:
+        api('POST', '/api/nvr', 'ip=')
+        nvr.close()
+        cam.close()
+
+
 def test_settings_pages(page):
     """A settings page holds its changes until they are saved or discarded, and asks before they are left behind; a file
     is chosen in a drop zone; the events have coloured labels."""
@@ -1211,6 +1236,7 @@ def page_cases(nvr, storage):
         ('the_first_steps', on_page(test_the_first_steps)),
         ('notifications_page', on_page(test_notifications_page)),
         ('telegram_on_the_page', on_page(test_telegram_on_the_page)),
+        ('cameras_on_the_page', on_page(test_cameras_on_the_page)),
         ('settings_pages', on_page(test_settings_pages)),
         ('a_sealed_backup_from_the_page', on_page(test_a_sealed_backup_from_the_page)),
         ('a_sensor_camera', on_page(test_a_sensor_camera)),

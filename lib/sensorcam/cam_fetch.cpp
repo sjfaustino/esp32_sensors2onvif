@@ -23,7 +23,7 @@ bool CamExchange::start(const std::string& ip, uint16_t port, std::string reques
   sockaddr_in to{};
   to.sin_family = AF_INET;
   to.sin_port = htons(port);
-  to.sin_addr.s_addr = addr;
+  to.sin_addr.s_addr = htonl(addr);  // parseIpv4 gives it as a number, a.b.c.d as a << 24 | ...
   fd_ = fd;
   if (connect(fd, (sockaddr*)&to, sizeof(to)) != 0 && !netWouldBlock()) {
     fail("could not connect");

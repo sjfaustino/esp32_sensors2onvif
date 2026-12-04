@@ -16,6 +16,7 @@
 #include "cam_alarm.h"
 #include "cam_auth.h"
 #include "cam_config.h"
+#include "cam_cameras.h"
 #include "cam_mqtt_client.h"
 #include "cam_node_images.h"
 #include "cam_nodes.h"
@@ -102,5 +103,6 @@ class SensorCamServer : private CamAlarmOutside {
   CamMqttClient mqtt_;
   CamVideo video_;
   CamWebhookSender webhook_;
+  CamCameras cameras_{storage_, *chip_};  // the NVR's cameras, for a photo with each alert
   CamWeb web_;
 };

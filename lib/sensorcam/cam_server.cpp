@@ -25,8 +25,8 @@ SensorCamServer::SensorCamServer(const CamConfig& cfg, std::function<std::string
       mqtt_(cfg_, alarm_, table_, *chip_, events_, failures_, localIp),
       video_(cfg_, *chip_, storage_, alarm_, table_, logins_, events_, failures_, millisFn),
       webhook_(cfg_, alarm_, table_, *chip_, events_, failures_),
-      web_(CamWebParts{cfg_, *chip_, *radio_, *store_, storage_, logins_, nodes_, alarm_, table_, mqtt_, events_, video_, webhook_, failures_,
-                       localIp, millisFn}) {}
+      web_(CamWebParts{cfg_, *chip_, *radio_, *store_, storage_, logins_, nodes_, alarm_, table_, mqtt_, events_, video_, webhook_, cameras_,
+                       failures_, localIp, millisFn}) {}
 
 bool SensorCamServer::begin() {
   netInit();
@@ -37,6 +37,7 @@ bool SensorCamServer::begin() {
   nodes_.begin();
   alarm_.begin();
   mqtt_.begin();
+  cameras_.begin();
   return webOk && videoOk;
 }
 
@@ -101,6 +102,7 @@ void SensorCamServer::pollOnce(int maxWaitMs) {
   video_.watch(rd, wr, maxFd, !web_.updating());
   events_.watch(rd, wr, maxFd);
   webhook_.watch(rd, wr, maxFd);
+  cameras_.watch(rd, wr, maxFd);
   if (mqtt_.wantsRead()) netWatch(mqtt_.fd(), rd, maxFd);
   if (mqtt_.wantsWrite()) netWatch(mqtt_.fd(), wr, maxFd);
 
@@ -119,6 +121,7 @@ void SensorCamServer::pollOnce(int maxWaitMs) {
   video_.serve(rd, wr, now);
   events_.serve(rd, wr, now);
   webhook_.serve(rd, wr, now);
+  cameras_.service(rd, wr, now);
   if (mqtt_.fd() >= 0) mqtt_.service(FD_ISSET(mqtt_.fd(), &rd), FD_ISSET(mqtt_.fd(), &wr), now);
 }
 

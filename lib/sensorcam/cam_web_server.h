@@ -16,6 +16,7 @@
 #include "cam_status_leds.h"
 #include "cam_storage.h"
 #include "cam_video.h"
+#include "cam_cameras.h"
 #include "cam_webhook.h"
 
 // The parts the web side serves, all owned by SensorCamServer. cfg holds the start-up settings, which never change.
@@ -33,6 +34,7 @@ struct CamWebParts {
   CamOnvifEvents& events;
   CamVideo& video;
   CamWebhookSender& webhook;
+  CamCameras& cameras;
   CamMemoryFailures& failures;
   std::function<std::string()> localIp;
   std::function<uint32_t()> millis;
@@ -219,6 +221,10 @@ class CamWeb {
   void postWebhookTest(const ApiRequest& r);
   void postWebhookWeekly(const ApiRequest& r);
   void postTelegramFind(const ApiRequest& r);
+  void getCameras(const ApiRequest& r);
+  void postCamerasImport(const ApiRequest& r);
+  void postCamerasTest(const ApiRequest& r);
+  void getCameraPicture(const ApiRequest& r);
   void radioTest(const ApiRequest& r);
   std::string espNowJson();
   std::string treeJson();
@@ -255,6 +261,7 @@ class CamWeb {
   CamOnvifEvents& events_;
   CamVideo& video_;
   CamWebhookSender& webhook_;
+  CamCameras& cameras_;
   CamMemoryFailures& failures_;
   std::function<std::string()> localIp_;
   std::function<uint32_t()> millis_;

@@ -68,6 +68,46 @@ void CamWeb::postNvr(const ApiRequest& r) {
   }
 }
 
+// ---- the NVR's cameras, for a photo with each alert ----
+
+void CamWeb::getCameras(const ApiRequest& r) { reply(r.c, 200, JSON_TYPE, cameras_.pageJson()); }
+
+// Their list and logins, read from the NVR over NetIP: its login (user, password; a blank password keeps the saved one).
+void CamWeb::postCamerasImport(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  std::string user = r.field("user"), password = r.field("password");
+  if (events_.nvrIp().empty()) {
+    c.out = jsonFail(400, "save the NVR's address first");
+  } else if (user.empty() || user.size() > 32 || password.size() > 64) {
+    c.out = jsonFail(400, "the NVR's user name is needed, of up to 32 characters, and a password of up to 64");
+  } else if (!cameras_.startImport(events_.nvrIp(), localIp_(), user, password, password.empty() && r.field("forget") != "1", millis_())) {
+    c.out = jsonFail(409, "the hub is busy with the cameras; try again in a moment");
+  } else {
+    c.out = jsonOk(JSON_OK);
+  }
+}
+
+// Finds a camera's picture address and fetches its picture, shown by GET /api/cameras/picture.
+void CamWeb::postCamerasTest(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  int channel = 0;
+  if (!camNumber(r.field("channel"), channel) || !cameras_.find(channel))
+    c.out = jsonFail(404, "no such camera");
+  else if (!cameras_.startTest(channel, millis_()))
+    c.out = jsonFail(409, "the hub is busy with the cameras; try again in a moment");
+  else
+    c.out = jsonOk(JSON_OK);
+}
+
+void CamWeb::getCameraPicture(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  int channel = 0;
+  if (cameras_.picture().empty() || !camNumber(queryParam(r.target, "channel"), channel) || channel != cameras_.pictureChannel())
+    c.out = jsonFail(404, "no picture from that camera yet");
+  else
+    sendBody(c, "image/jpeg", cameras_.picture().data(), cameras_.picture().size(), "Cache-Control: no-store\r\n");
+}
+
 void CamWeb::getNetwork(const ApiRequest& r) {
   HttpConn& c = r.c;
   c.out = jsonOk(jsonObject([&](CamJson& j) { radio_->addressInfo(j); }));

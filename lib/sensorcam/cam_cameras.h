@@ -1,0 +1,81 @@
+// The NVR's cameras as the hub knows them, for a photo with each alert: the list and each camera's login, brought in from
+// the NVR over NetIP (reading only), each one's picture address once a test finds it, and the last picture fetched.
+// Kept in cameras.txt, which the file API never sends, as it holds the logins; a settings backup carries it sealed. One
+// thing at a time, moved on each pass, never waiting.
+#pragma once
+#include <stdint.h>
+#include <functional>
+#include <string>
+#include <vector>
+#include "cam_config.h"
+#include "cam_fetch.h"
+#include "cam_storage.h"
+
+struct CamCamera {
+  int channel = 0;  // the NVR's, from 1
+  std::string name, ip, protocol, user, password;
+  uint16_t port = 0;    // where the NVR reaches it: ONVIF's port, or NetIP's
+  std::string picture;  // the address its picture came from, once found; empty until then
+  std::string result;   // how the last test went, in English
+};
+
+class CamCameras {
+ public:
+  static const char FILE[];                // "cameras.txt"
+  static const uint16_t NVR_PORT = 34567;  // NetIP's
+  CamCameras(const CamStorage& storage, CamChip& chip) : storage_(storage), chip_(chip) {}
+  void begin();  // reads the file
+
+  // Reads the NVR's cameras, keeping each one's picture address where it is the same camera. user and password: the
+  // NVR's login; an empty password keeps the saved one. False while another job runs.
+  // hubIp: the hub's own address, as the NVR records it too: left out, as the hub takes no picture of itself.
+  bool startImport(const std::string& nvrIp, const std::string& hubIp, const std::string& user, const std::string& password, bool keepPassword,
+                   uint32_t now);
+  // Finds the camera's picture address, ONVIF's first, then the usual ones of each make, and fetches its picture.
+  bool startTest(int channel, uint32_t now);  // false while another job runs, or for no such camera
+
+  void watch(fd_set& rd, fd_set& wr, int& maxFd) const;
+  void service(fd_set& rd, fd_set& wr, uint32_t now);
+  bool busy() const { return job_ != NONE; }  // a socket in use, counted with the hub's
+  const std::vector<CamCamera>& list() const { return cameras_; }
+  const CamCamera* find(int channel) const;
+  // The last picture fetched, a JPEG, and its camera; empty when there is none.
+  const std::string& picture() const { return picture_; }
+  int pictureChannel() const { return pictureChannel_; }
+  std::string pageJson() const;  // never the passwords
+  // The file, as the sealed backup carries it, and back from one.
+  std::string fileText() const;
+  bool restore(const std::string& text);
+
+ private:
+  enum Job : uint8_t { NONE, IMPORT, TEST };
+  enum Step : uint8_t { LOGIN, DEVICES, TITLES, CAPABILITIES, PROFILES, SNAPSHOT_URI, PICTURE };
+  void importStep(fd_set& rd, fd_set& wr, uint32_t now);
+  void importDone(const std::string& titles);
+  void finishImport(const std::string& result);
+  void testStep(fd_set& rd, fd_set& wr, uint32_t now);
+  void nextCandidate(uint32_t now);
+  void finishTest(const std::string& result);
+  bool startSoap(const std::string& url, const std::string& body, bool login, uint32_t now);
+  std::string randomText(int bytes);
+  bool save();
+
+  const CamStorage& storage_;
+  CamChip& chip_;
+  std::vector<CamCamera> cameras_;
+  std::string nvrUser_ = "admin", nvrPassword_;
+  Job job_ = NONE;
+  Step step_ = LOGIN;
+  CamExchange x_;   // the NVR's
+  CamFetch fetch_;  // a camera's
+  uint32_t session_ = 0, seq_ = 0;
+  std::string sessionId_, devices_, hubIp_;
+  std::string importResult_;  // "" before any, "looking", "found", or why not, in English
+  int found_ = 0;
+  int testing_ = 0;  // the camera under test
+  std::string media_;
+  std::vector<std::string> candidates_;  // picture addresses still to try
+  std::vector<std::string> deadPorts_;   // "host:port" that would not connect: the rest of its addresses are not tried
+  std::string picture_;
+  int pictureChannel_ = 0;
+};

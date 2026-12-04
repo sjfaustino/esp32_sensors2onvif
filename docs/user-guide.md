@@ -740,8 +740,20 @@ hub's Wi-Fi is unaffected. It does not use LR for any node yet.
 
 ![The NVR page](images/nvr.png)
 
-**Recording > NVR** stores the NVR's IP address and shows whether that NVR has the video and motion events open. The address
-is used only for that status: the NVR connects to the hub, and the hub never contacts the NVR.
+**Recording > NVR** stores the NVR's IP address and shows whether that NVR has the video and motion events open. The NVR
+connects to the hub; the hub contacts the NVR only to bring its cameras in, below.
+
+**Cameras**, on the same page, is for a photo with each alert. **Bring the cameras in from the NVR** logs in to the NVR
+over its own NetIP protocol, with the NVR's user and password, and reads its list of cameras: each one's address, port,
+login, and the name the NVR gives its channel. It only reads: the hub builds no NetIP message but the login and the
+settings read, so it cannot change the NVR or restart it. Cameras the NVR has turned off, or whose address is not whole,
+are left out, and so is the hub itself. **Test** on a camera then finds where it gives its picture: the address its
+ONVIF gives, if any, else the usual one of each make (Dahua's `/cgi-bin/snapshot.cgi`, Hikvision's, Xiongmai's,
+Vstarcam's `snapshot.cgi`), on its ONVIF port and ports 80 and 81, with its Digest or Basic login. The first that gives a
+JPEG is kept, and the picture is shown. Many cameras give none over ONVIF, so this matters: a camera that gives none at any
+of these says so. The logins are kept on the hub in `cameras.txt`, never shown on the pages nor sent through the file
+API, and carried only in the sealed settings backup. Bringing the cameras in again keeps each picture address found,
+for the same camera.
 
 **Recording > Live video** shows the picture the hub is sending to the NVR and names the file it came from. The page asks
 once a second which picture is being sent, and your browser decodes a new one only when it changes, so no extra video stream

@@ -23,6 +23,7 @@ class CamExchange {
   std::string& answer() { return in_; }
   const char* why() const { return why_; }  // for FAILED, in English
   bool open() const { return fd_ >= 0; }
+  int fd() const { return fd_; }
   void close();
 
  private:
@@ -51,6 +52,7 @@ class CamFetch {
   void watch(fd_set& rd, fd_set& wr, int& maxFd) const { x_.watch(rd, wr, maxFd); }
   bool service(bool readable, bool writable, uint32_t now);  // true once it has ended
   bool busy() const { return busy_; }
+  int fd() const { return x_.fd(); }
   int status() const { return status_; }  // the answer's HTTP status; 0 when there was none
   std::string& body() { return body_; }
   const std::string& contentType() const { return type_; }

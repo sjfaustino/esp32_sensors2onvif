@@ -169,6 +169,8 @@ HUB_WORDS = [
     ('lib/sensorcam/cam_post.cpp', r'.*', r'(?:finish\(|result = )' + STRING),  # how the last notification went
     ('lib/sensorcam/cam_webhook.cpp', r'.*', r'noteResult\(' + STRING),
     ('lib/sensorcam/cam_telegram.cpp', r'.*', r'result = ' + STRING),  # how the last Telegram message went
+    # how bringing in or testing the cameras went: each finish call, whose strings may hold a ";"
+    ('lib/sensorcam/cam_cameras.cpp', r'finish(?:Import|Test)\((?:[^;"]|' + STRING + r')*\);', 'all'),
     ('lib/sensorcam/cam_webhook.cpp', r'.*', r'findResult_ = chats\.empty\(\) \? ' + STRING),  # why no chat was found
     ('lib/sensorcam/cam_sensors.cpp', r'const char\* camRestartName\(.*?\n}\n', 'all'),  # why a node restarted
     ('lib/sensorcam/cam_board_rules.cpp', r'RESTART_TEXT\[RESTART_CAUSES\] = \{.*?\};', 'all'),  # why the hub did

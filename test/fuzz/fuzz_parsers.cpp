@@ -1,5 +1,6 @@
 // Every parser of outside input under libFuzzer with ASan and UBSan: radio messages, stored files, HTTP headers and
-// logins, ONVIF XML, MQTT, backups and Telegram's answers. The first byte picks the parser. tools/fuzz.sh (Linux, CI) or tools/fuzz.ps1 runs it.
+// logins, ONVIF XML, MQTT, backups, Telegram's answers, and the NVR's and cameras'. The first byte picks the parser. tools/fuzz.sh (Linux, CI) or
+// tools/fuzz.ps1 runs it.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -10,6 +11,7 @@
 #include "cam_board_rules.h"
 #include "cam_events.h"
 #include "s2o_fw_sig.h"
+#include "cam_fetch.h"
 #include "cam_frames.h"
 #include "cam_json_read.h"
 #include "cam_mqtt.h"
@@ -35,7 +37,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   std::string text(in.begin(), in.end());
   S2oKey key{KEY, 32};
 
-  switch (pick % 34) {
+  switch (pick % 35) {
     // ---- the radio: messages from nodes, and on the node, from the hub ----
     case 0: {
       S2oReport r;
@@ -234,6 +236,20 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       if (r.retryAfterS >= 3600) __builtin_trap();
       std::vector<CamTelegramChat> chats;
       camTelegramChats(text, chats);
+      break;
+    }
+    case 34: {  // the NVR's NetIP and the cameras' answers: a message and its camera list, ONVIF's, and a login challenge
+      uint16_t id = 0;
+      std::string json;
+      camNetIpRead(text, id, json);
+      std::vector<CamNvrCamera> cams;
+      camNvrCameras(json.empty() ? text : json, text, cams);
+      for (const CamNvrCamera& c : cams)
+        if (c.channel < 1 || c.port == 0) __builtin_trap();
+      camOnvifMediaAddress(text);
+      camOnvifFirstProfile(text);
+      camOnvifSnapshotUri(text);
+      camHttpAuthorization(text, "GET", "/", "admin", "pw", "c1");
       break;
     }
   }

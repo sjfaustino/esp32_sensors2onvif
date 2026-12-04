@@ -28,6 +28,7 @@ CamWeb::CamWeb(const CamWebParts& p)
       events_(p.events),
       video_(p.video),
       webhook_(p.webhook),
+      cameras_(p.cameras),
       failures_(p.failures),
       localIp_(p.localIp),
       millis_(p.millis),
@@ -152,7 +153,7 @@ int CamWeb::sharedSockets() const {
   int open = 0;
   for (const HttpConn& c : http_) open += c.fd >= 0;
   open += events_.pushCount();
-  return open + (webhook_.fd() >= 0) + webhook_.telegramBusy() + (mqtt_.fd() >= 0);
+  return open + (webhook_.fd() >= 0) + webhook_.telegramBusy() + cameras_.busy() + (mqtt_.fd() >= 0);
 }
 
 void CamWeb::acceptHttp(int listenFd, uint32_t now) {

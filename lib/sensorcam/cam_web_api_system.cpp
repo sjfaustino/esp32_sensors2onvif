@@ -399,6 +399,11 @@ void CamWeb::postBackup(const ApiRequest& r) {
     memcpy(random + i, &x, 4);
   }
   std::string plain = store_->backupText() + pairingLines();
+  // The cameras and their logins, from cameras.txt, which only this sealed backup carries.
+  std::string cameras = cameras_.fileText(), line;
+  for (size_t at = 0; camNextLine(cameras, at, line);) plain += "cameras." + line + "\n";
+  wipe(cameras);
+  wipe(line);
   std::string sealed = camSealBackup(plain, key, salt, rounds, random);
   wipe(plain);
   crypto_wipe(key, sizeof(key));
@@ -420,7 +425,7 @@ int CamWeb::pairedNodes() const {
 // A sealed backup, with the key from its passphrase in the X-Backup-Key header (hex).
 void CamWeb::postRestore(const ApiRequest& r) {
   HttpConn& c = r.c;
-  std::string text(r.body, r.bodyLen), settings;
+  std::string text(r.body, r.bodyLen), settings, cameras;
   std::vector<std::pair<std::string, std::string>> pairings;  // each node's folder, and its pairing.txt
   if (!camBackupIsSealed(text)) {
     c.out = jsonFail(400, "that is not a sealed backup from this hub, so nothing was changed");
@@ -436,6 +441,11 @@ void CamWeb::postRestore(const ApiRequest& r) {
   }
   std::string line;
   for (size_t at = 0; camNextLine(plain, at, line);) {
+    if (line.compare(0, 8, "cameras.") == 0) {
+      cameras += line.substr(8) + "\n";
+      wipe(line);
+      continue;
+    }
     if (line.compare(0, 8, "pairing.") != 0) {
       settings += line + "\n";
       continue;
@@ -463,6 +473,8 @@ void CamWeb::postRestore(const ApiRequest& r) {
     ok = storage_.writeFile(pairings[i].first + "/pairing.txt", pairings[i].second.data(), pairings[i].second.size());
     wipe(pairings[i].second);
   }
+  if (ok && !cameras.empty()) ok = cameras_.restore(cameras);
+  wipe(cameras);
   if (!pairings.empty()) alarm_.rescan();
   c.out = ok ? jsonOk(JSON_OK) : jsonFail(400, "could not restore that file: it is damaged, or the hub's settings storage is full");
 }

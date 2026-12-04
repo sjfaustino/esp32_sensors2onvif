@@ -47,6 +47,9 @@ seeds = {
         b'Authorization: Digest username="admin", realm="SensorCam", nonce="ab", uri="rtsp://h/stream", response="01"\r\n\r\n',
     # Telegram's answer, its first byte the status (odd: 200): a tab, then getUpdates' chats, which JSON reads past.
     33: b'\t{"ok":true,"result":[{"update_id":1,"message":{"chat":{"id":111,"first_name":"Ana \\u00e9"},"text":"hi"}}]}',
+    # The NVR's camera list, as its NetIP answer's body.
+    34: b'{"Name":"NetWork.RemoteDeviceV3","NetWork.RemoteDeviceV3":[{"Enable":true,"Decoder":[{"IPAddress":"192.168.8.232",'
+        b'"Port":80,"Protocol":"ONVIF","UserName":"admin","PassWord":"x"}]}],"ChannelTitle":["D12"],"Ret":100}',
 }
 # Also the present sealed form for parser 5: 12, the number, the report encrypted, and a 16-byte tag.
 extra = {'05b': (5, bytes([12]) + struct.pack('<I', 9) + report + bytes(16)),

@@ -13,6 +13,11 @@ before that, a new minor version may change settings or the messages.
   missing Telegram never holds up an alert, and checks Telegram's certificate against the root certificates in its
   firmware. The hub's minimum is now an ESP32-S3 N16R8, whose memory this needs.
 
+- The NVR page brings the NVR's cameras in from the NVR, over NetIP, reading only: each camera's address, login and
+  name. **Test** finds where a camera gives its picture, ONVIF's address or each make's usual one, and shows it. The
+  logins are kept on the hub, never shown, and carried only in the sealed backup. The photo with each alert, which this
+  is for, comes next.
+
 ### Removed
 
 - The builds for the plain ESP32 boards, `esp32_16mb` and `esp32dev`: the hub's least is now an ESP32-S3 with 16 MB
