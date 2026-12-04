@@ -916,3 +916,63 @@ def the_nvrs_cameras(s):
         nvr.close()
         dahua.close()
         onvif.close()
+
+
+@case(pc=True)
+def a_photo_follows_each_alert(s):
+    """A sensor whose camera was brought in from the NVR, and found, sends its picture to Telegram after each alert's
+    message: one a camera every 10 seconds, none for an alert from the past, and an alert never waits for it."""
+    from e2e_sensors import PretendTelegram, TOKEN
+    cam = PretendCamera('127.0.0.2')
+    nvr = PretendNetIpNvr([{'Enable': True, 'Decoder': [{'IPAddress': '127.0.0.2', 'Port': cam.port, 'Protocol': 'ONVIF',
+                                                          'UserName': 'admin', 'PassWord': 'campass'}]}])
+    tg = PretendTelegram()
+    control(f'telegram-port {tg.port}')
+    path = name(1)
+    api('POST', '/api/nvr', f'ip={LOCAL}')
+    cams = lambda: get_json('/api/cameras')
+    try:
+        api('POST', '/api/webhook', f'alerts=1&problems=1&tgtoken={urllib.parse.quote(TOKEN)}&tgchat=111')
+        api('POST', '/api/cameras/import', 'user=admin&password=nvrpass')
+        poll(cams, lambda k: k['import'] != 'looking')
+        api('POST', '/api/cameras/test', 'channel=1')
+        poll(cams, lambda k: not k['busy'], timeout=30)
+        check('a sensor can take a camera brought in from the NVR', api('POST', f'/api/sensor-settings?path={path}', 'camera=Gate')[0] == 200)
+        before = len(tg.sent())
+        get(f'/sensor?{sid(1)}')
+        got = wait_until(lambda: tg.photos(), timeout=15)
+        photo = tg.photos()[0] if got else {}
+        check("the camera's picture follows the alert's message", tg.sent()[before:] and photo.get('photo') == JPEG and photo.get('chat_id') == '111'
+              and 'alert' in photo.get('caption', '') and 'Gate' in photo.get('caption', ''), {k: v for k, v in photo.items() if k != 'photo'})
+        first_photo = next(i for i, (p, _) in enumerate(tg.asked) if p.endswith('/sendPhoto'))
+        first_alert = next(i for i, (p, b) in enumerate(tg.asked) if p.endswith('/sendMessage') and 'alert' in b.get('text', ''))
+        check('after the message, which never waits for it', first_alert < first_photo, [p for p, _ in tg.asked])
+        clear(1)
+        control('end-alerts')
+        get(f'/sensor?{sid(1)}')
+        time.sleep(2)
+        check('a second alert within 10 seconds sends no second photo', len(tg.photos()) == 1, len(tg.photos()))
+        clear(1)
+        control('end-alerts')
+        time.sleep(9)
+        get(f'/sensor?{sid(1)}&age=600')  # an alert from the past, played back
+        time.sleep(3)
+        check('an alert from the past sends no photo, as one now would not show it', len(tg.photos()) == 1, len(tg.photos()))
+        control('end-alerts')
+        control('forget-waiting')
+        cam.close()  # the camera gone: the alert still goes, and the page says why there was no photo
+        before = len(tg.sent())
+        get(f'/sensor?{sid(1)}')
+        check('with the camera gone, the alert still goes at once', wait_until(lambda: len(tg.sent()) > before, timeout=10))
+        missing = poll(cams, lambda k: k['photo'] != 'sent', timeout=30)
+        check('and the page says the camera gave no photo', missing['photo'] == 'could not reach the camera', missing)
+        clear(1)
+    finally:
+        control('end-alerts')
+        control('telegram-port 0')
+        api('POST', f'/api/sensor-settings?path={path}', '')
+        api('POST', '/api/webhook', 'url=&alerts=1&problems=1&tgforget=1&tgchat=')
+        api('POST', '/api/nvr', 'ip=')
+        nvr.close()
+        tg.close()
+        cam.close()

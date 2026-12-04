@@ -111,7 +111,7 @@ std::string CamCameras::randomText(int bytes) {
 
 void CamCameras::watch(fd_set& rd, fd_set& wr, int& maxFd) const {
   if (job_ == IMPORT) x_.watch(rd, wr, maxFd);
-  if (job_ == TEST) fetch_.watch(rd, wr, maxFd);
+  if (job_ == TEST || job_ == PHOTO) fetch_.watch(rd, wr, maxFd);
 }
 
 // ---- bringing the cameras in from the NVR ----
@@ -362,18 +362,75 @@ void CamCameras::finishTest(const std::string& result) {
 
 // ---- each pass ----
 
+// ---- a photo with an alert ----
+
+bool CamCameras::photo(const std::string& camera, const std::string& caption, uint32_t now) {
+  const CamCamera* c = nullptr;
+  for (const CamCamera& k : cameras_)
+    if (k.name == camera && !k.picture.empty()) c = &k;
+  if (!c || photos_.size() >= PHOTOS_WAITING) return false;
+  for (Asked& a : asked_) {
+    if (a.channel != c->channel) continue;
+    if (now - a.at < PHOTO_GAP_MS) return false;  // one already shows what this alert would
+    a.at = now;
+    photos_.push_back({c->channel, caption});
+    return true;
+  }
+  asked_.push_back({c->channel, now});
+  photos_.push_back({c->channel, caption});
+  return true;
+}
+
+void CamCameras::nextPhoto(uint32_t now) {
+  while (job_ == NONE && !photos_.empty()) {
+    Photo p = photos_.front();
+    photos_.erase(photos_.begin());
+    const CamCamera* c = find(p.channel);
+    HttpUrl u;
+    uint32_t ip = 0;
+    if (!c || c->picture.empty() || !parseHttpUrl(c->picture, u) || !parseIpv4(u.host, ip)) continue;
+    if (!fetch_.start(u, c->user, c->password, "", "", camHex((const uint8_t*)randomText(8).data(), 8), now)) {
+      photos_.insert(photos_.begin(), p);  // no socket free: on a later pass
+      return;
+    }
+    job_ = PHOTO;
+    testing_ = p.channel;
+    photoCaption_ = p.caption;
+  }
+}
+
+void CamCameras::photoStep(fd_set& rd, fd_set& wr, uint32_t now) {
+  int fd = fetch_.fd();
+  if (!fetch_.service(fd >= 0 && FD_ISSET(fd, &rd), fd >= 0 && FD_ISSET(fd, &wr), now)) return;
+  std::string& body = fetch_.body();
+  bool jpeg = fetch_.status() == 200 && body.size() > 3 && (uint8_t)body[0] == 0xFF && (uint8_t)body[1] == 0xD8 && (uint8_t)body[2] == 0xFF;
+  job_ = NONE;
+  if (!jpeg) {
+    photoResult_ = fetch_.status() ? "the camera did not give a picture" : "could not reach the camera";
+    return;
+  }
+  photoResult_ = "sent";
+  if (onPhoto) onPhoto(photoCaption_, body);
+  picture_.swap(body);  // the page shows it too, as the last picture
+  pictureChannel_ = testing_;
+  std::string().swap(body);
+}
+
 void CamCameras::service(fd_set& rd, fd_set& wr, uint32_t now) {
+  if (job_ == NONE) nextPhoto(now);
   if (job_ == IMPORT)
     importStep(rd, wr, now);
   else if (job_ == TEST)
     testStep(rd, wr, now);
+  else if (job_ == PHOTO)
+    photoStep(rd, wr, now);
 }
 
 std::string CamCameras::pageJson() const {
   std::string out;
   CamJson j(out);
   j.object().str("nvrUser", nvrUser_).flag("nvrPassword", !nvrPassword_.empty()).flag("busy", job_ != NONE);
-  j.num("testing", job_ == TEST ? testing_ : 0).str("import", importResult_).num("found", found_);
+  j.num("testing", job_ == TEST ? testing_ : 0).str("import", importResult_).num("found", found_).str("photo", photoResult_);
   j.num("pictureChannel", picture_.empty() ? 0 : pictureChannel_).num("pictureSize", (long long)picture_.size()).array("cameras");
   for (const CamCamera& c : cameras_) {
     j.object().num("channel", c.channel).str("name", c.name).str("ip", c.ip).num("port", c.port).str("protocol", c.protocol);

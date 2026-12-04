@@ -71,14 +71,14 @@ static void radio(SensorCamServer* hub, uint8_t last, uint32_t counter, uint8_t 
 class TestTelegram : public CamTelegramLink {
  public:
   std::atomic<int> port{0};  // 0: nothing listens, so every request fails to connect
-  bool send(const std::string& path, const std::string& body) override {
+  bool send(const std::string& path, const std::string& body, const std::string& type) override {
     std::lock_guard<std::mutex> hold(lock_);
     if (state_ != IDLE) return false;
     state_ = BUSY;
-    std::thread([this, path, body] {
+    std::thread([this, path, body, type] {
       int status = 0;
       std::string answer;
-      post(path, body, status, answer);
+      post(path, body, type, status, answer);
       std::lock_guard<std::mutex> done(lock_);
       status_ = status;
       answer_.swap(answer);
@@ -100,7 +100,7 @@ class TestTelegram : public CamTelegramLink {
   }
 
  private:
-  void post(const std::string& path, const std::string& body, int& status, std::string& answer) const {
+  void post(const std::string& path, const std::string& body, const std::string& type, int& status, std::string& answer) const {
     int fd = (int)socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in a{};
     a.sin_family = AF_INET;
@@ -110,9 +110,8 @@ class TestTelegram : public CamTelegramLink {
       if (fd >= 0) netClose(fd);
       return;
     }
-    std::string request = "POST " + path +
-                          " HTTP/1.1\r\nHost: api.telegram.org\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) +
-                          "\r\nConnection: close\r\n\r\n" + body;
+    std::string request = "POST " + path + " HTTP/1.1\r\nHost: api.telegram.org\r\nContent-Type: " + type +
+                          "\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
     std::string reply;
     if (::send(fd, request.data(), (int)request.size(), 0) == (int)request.size()) {
       char buf[1024];

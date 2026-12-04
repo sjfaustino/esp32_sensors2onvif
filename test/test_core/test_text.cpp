@@ -296,6 +296,21 @@ static void telegram_messages_are_sendmessage_bodies() {
   TEST_ASSERT_TRUE(camJsonParse(camTelegramUpdatesAsk(), v) && v.get("limit").number == 20);
 }
 
+static void telegram_photos_are_sendphoto_bodies() {
+  const std::string jpeg("\xFF\xD8\xFF\xE0pic\xFF\xD9", 9);
+  std::string b = camTelegramPhoto("111", "hub.local: alert: Gate, D12", jpeg, "BOUNDARY");
+  TEST_ASSERT_EQUAL_STRING("multipart/form-data; boundary=BOUNDARY", camTelegramPhotoType("BOUNDARY").c_str());
+  TEST_ASSERT_TRUE(b.compare(0, 12, "--BOUNDARY\r\n") == 0);
+  TEST_ASSERT_TRUE(b.find("name=\"chat_id\"\r\n\r\n111\r\n") != std::string::npos);
+  TEST_ASSERT_TRUE(b.find("name=\"caption\"\r\n\r\nhub.local: alert: Gate, D12\r\n") != std::string::npos);
+  size_t at = b.find("Content-Type: image/jpeg\r\n\r\n");
+  TEST_ASSERT_TRUE(at != std::string::npos && b.compare(at + 28, jpeg.size(), jpeg) == 0);  // the picture as it came
+  TEST_ASSERT_TRUE(b.size() > 16 && b.compare(b.size() - 16, 16, "\r\n--BOUNDARY--\r\n") == 0);
+  std::string longCaption(1100, 'x');
+  b = camTelegramPhoto("1", longCaption, jpeg, "B");
+  TEST_ASSERT_TRUE(b.find(std::string(1000, 'x') + "\r\n") != std::string::npos && b.find(std::string(1001, 'x')) == std::string::npos);
+}
+
 static void telegram_answers_say_what_to_do() {
   CamTelegramReply r = camTelegramReply(200, "{\"ok\":true,\"result\":{\"message_id\":5}}");
   TEST_ASSERT_TRUE(r.outcome == CamTelegramReply::SENT);
@@ -433,6 +448,7 @@ void runTextTests() {
   RUN_TEST(json_reader_refuses_what_is_not_json);
   RUN_TEST(telegram_tokens_and_chats_are_checked);
   RUN_TEST(telegram_messages_are_sendmessage_bodies);
+  RUN_TEST(telegram_photos_are_sendphoto_bodies);
   RUN_TEST(telegram_answers_say_what_to_do);
   RUN_TEST(telegram_chats_are_found_from_the_bots_messages);
   RUN_TEST(netip_messages_are_built_and_read_and_only_reading_ones_sent);

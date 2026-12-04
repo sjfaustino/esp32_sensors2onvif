@@ -261,7 +261,17 @@ class PretendTelegram:
 
         class Api(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])) or b'{}')
+                raw = self.rfile.read(int(self.headers['Content-Length']))
+                kind = self.headers.get('Content-Type', '')
+                if kind.startswith('multipart/form-data; boundary='):  # sendPhoto: each part by its name
+                    sep = b'--' + kind.split('=', 1)[1].encode()
+                    body = {}
+                    for part in raw.split(sep)[1:-1]:
+                        head, _, value = part.partition(b'\r\n\r\n')
+                        name = re.search(rb'name="([^"]+)"', head).group(1).decode()
+                        body[name] = value[:-2] if name == 'photo' else value[:-2].decode()
+                else:
+                    body = json.loads(raw or b'{}')
                 me.hang.wait(30)
                 me.asked.append((self.path, body))
                 if me.answers:
@@ -288,6 +298,10 @@ class PretendTelegram:
     def sent(self):
         """The messages sent, as sendMessage's bodies."""
         return [b for p, b in self.asked if p.endswith('/sendMessage')]
+
+    def photos(self):
+        """The photos sent: sendPhoto's parts, chat_id, caption and photo (the JPEG's bytes)."""
+        return [b for p, b in self.asked if p.endswith('/sendPhoto')]
 
     def wait_for(self, count, timeout=10):
         return bool(wait_until(lambda: len(self.sent()) >= count, timeout=timeout, step=0.1))

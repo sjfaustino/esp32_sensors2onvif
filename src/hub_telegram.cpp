@@ -17,13 +17,14 @@ static const uint32_t STACK = 10 * 1024;      // TLS's handshake and certificate
 namespace {
 class HubTelegram : public CamTelegramLink {
  public:
-  bool send(const std::string& path, const std::string& body) override {
+  bool send(const std::string& path, const std::string& body, const std::string& type) override {
     if (!begin()) return false;
     xSemaphoreTake(lock_, portMAX_DELAY);
     bool idle = state_ == IDLE;
     if (idle) {
       path_ = path;
       body_ = body;
+      type_ = type;
       state_ = BUSY;
     }
     xSemaphoreGive(lock_);
@@ -70,13 +71,14 @@ class HubTelegram : public CamTelegramLink {
   }
   void work() {
     xSemaphoreTake(lock_, portMAX_DELAY);
-    std::string path, body;
+    std::string path, body, type;
     path.swap(path_);
     body.swap(body_);
+    type.swap(type_);
     xSemaphoreGive(lock_);
     int status = 0;
     std::string answer;
-    post(path, body, status, answer);
+    post(path, body, type, status, answer);
     wipe(path);
     xSemaphoreTake(lock_, portMAX_DELAY);
     status_ = status;
@@ -87,7 +89,7 @@ class HubTelegram : public CamTelegramLink {
   static void wipe(std::string& s) {  // the token, no longer needed, is not left in freed memory
     for (char& ch : s) ch = 0;
   }
-  static void post(const std::string& path, const std::string& body, int& status, std::string& answer) {
+  static void post(const std::string& path, const std::string& body, const std::string& type, int& status, std::string& answer) {
     std::string url = std::string(BASE) + path;
     esp_http_client_config_t cfg = {};
     cfg.url = url.c_str();
@@ -98,7 +100,7 @@ class HubTelegram : public CamTelegramLink {
     esp_http_client_handle_t h = esp_http_client_init(&cfg);
     wipe(url);
     if (!h) return;
-    esp_http_client_set_header(h, "Content-Type", "application/json");
+    esp_http_client_set_header(h, "Content-Type", type.c_str());
     if (esp_http_client_open(h, (int)body.size()) == ESP_OK && esp_http_client_write(h, body.data(), (int)body.size()) == (int)body.size() &&
         esp_http_client_fetch_headers(h) >= 0) {
       status = esp_http_client_get_status_code(h);
@@ -113,7 +115,7 @@ class HubTelegram : public CamTelegramLink {
   mutable SemaphoreHandle_t lock_ = nullptr;
   TaskHandle_t task_ = nullptr;
   State state_ = IDLE;
-  std::string path_, body_, answer_;
+  std::string path_, body_, type_, answer_;
   int status_ = 0;
 };
 

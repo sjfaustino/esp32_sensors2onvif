@@ -436,6 +436,7 @@ function settingsPanel(base, n) {
   );
   zone.value = n.interior ? "interior" : "perimeter";
   const camera = el("input", { maxLength: 32, value: n.camera || "", placeholder: tr("such as Camera 3, garden") });
+  camera.setAttribute("list", "camNames"); // the cameras brought in from the NVR: one of these also sends a photo with each alert
   return el(
     "details",
     null,
@@ -463,7 +464,7 @@ function settingsPanel(base, n) {
       "p",
       null,
       ...trParts(
-        "Camera to look at: {camera}. The NVR camera that covers this sensor, named in its notifications and on the Events page, so you know which recording to watch.",
+        "Camera to look at: {camera}. The NVR camera that covers this sensor, named in its notifications and on the Events page, so you know which recording to watch. One of the cameras brought in on the NVR page also sends its picture to Telegram with each alert.",
         { camera },
       ),
     ),
@@ -1014,7 +1015,15 @@ function render(t, esp) {
   }
 }
 $("showNames").onchange = () => $("view-sensors").classList.toggle("showNames", $("showNames").checked);
+// The names of the cameras brought in from the NVR, offered for a sensor's camera.
+async function loadCameraNames() {
+  try {
+    const k = await call("GET", "/api/cameras");
+    $("camNames").replaceChildren(...k.cameras.map((c) => el("option", { value: c.name })));
+  } catch (e) {}
+}
 async function load() {
+  loadCameraNames();
   try {
     const [tree, esp] = await Promise.all([call("GET", "/api/tree"), call("GET", "/api/espnow").catch(() => null)]);
     render(tree, esp);

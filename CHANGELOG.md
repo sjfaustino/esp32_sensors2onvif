@@ -15,8 +15,10 @@ before that, a new minor version may change settings or the messages.
 
 - The NVR page brings the NVR's cameras in from the NVR, over NetIP, reading only: each camera's address, login and
   name. **Test** finds where a camera gives its picture, ONVIF's address or each make's usual one, and shows it. The
-  logins are kept on the hub, never shown, and carried only in the sealed backup. The photo with each alert, which this
-  is for, comes next.
+  logins are kept on the hub, never shown, and carried only in the sealed backup.
+- A photo follows each alert in Telegram: a sensor whose **Camera to look at** is one of those cameras sends its picture
+  after the alert's message, captioned with the alert. The message never waits for it; a camera sends at most one every
+  10 seconds, and an alert from the past none.
 
 ### Removed
 

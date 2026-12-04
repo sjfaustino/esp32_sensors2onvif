@@ -14,6 +14,10 @@ bool camTelegramChatValid(const std::string& chat);
 std::string camTelegramPath(const std::string& token, const char* method);
 // sendMessage's body: text (cut to what Telegram takes, at a whole character) to the chat; silent for no sound.
 std::string camTelegramMessage(const std::string& chat, const std::string& text, bool silent);
+// sendPhoto's body, multipart: the JPEG with its caption, to the chat; boundary: what separates the parts, which
+// camTelegramPhotoType names. Telegram takes a caption of 1024 characters; a longer one is cut, at a whole character.
+std::string camTelegramPhoto(const std::string& chat, const std::string& caption, const std::string& jpeg, const std::string& boundary);
+std::string camTelegramPhotoType(const std::string& boundary);
 // getUpdates' body: the latest messages sent to the bot, to find the chat to send to.
 std::string camTelegramUpdatesAsk();
 
@@ -37,8 +41,8 @@ bool camTelegramChats(const std::string& body, std::vector<CamTelegramChat>& out
 class CamTelegramLink {
  public:
   virtual ~CamTelegramLink() = default;
-  // Starts a POST of a JSON body to path at Telegram. False while another is under way.
-  virtual bool send(const std::string& path, const std::string& body) = 0;
+  // Starts a POST of body, of that content type, to path at Telegram. False while another is under way.
+  virtual bool send(const std::string& path, const std::string& body, const std::string& type) = 0;
   // True once the request has ended, with its status (0 when it could not connect or had no answer) and answer.
   virtual bool result(int& status, std::string& answer) = 0;
   // A request is under way, so a network socket is in use.

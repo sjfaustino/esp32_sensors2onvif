@@ -28,13 +28,32 @@ bool camTelegramChatValid(const std::string& chat) {
 
 std::string camTelegramPath(const std::string& token, const char* method) { return "/bot" + token + "/" + method; }
 
+// A whole UTF-8 text no longer than most bytes.
+static std::string cut(const std::string& text, size_t most) {
+  size_t n = text.size() < most ? text.size() : most;
+  while (n < text.size() && n > 0 && ((unsigned char)text[n] & 0xC0) == 0x80) n--;
+  return text.substr(0, n);
+}
+
 std::string camTelegramMessage(const std::string& chat, const std::string& text, bool silent) {
-  size_t n = text.size() < TEXT_MOST ? text.size() : TEXT_MOST;
-  while (n < text.size() && n > 0 && ((unsigned char)text[n] & 0xC0) == 0x80) n--;  // not inside a character
   std::string out;
-  CamJson(out).object().str("chat_id", chat).str("text", text.substr(0, n)).flag("disable_notification", silent).end().finish();
+  CamJson(out).object().str("chat_id", chat).str("text", cut(text, TEXT_MOST)).flag("disable_notification", silent).end().finish();
   return out;
 }
+
+std::string camTelegramPhoto(const std::string& chat, const std::string& caption, const std::string& jpeg, const std::string& boundary) {
+  auto field = [&](const char* name, const std::string& value) {
+    return "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n";
+  };
+  std::string out = field("chat_id", chat) + field("caption", cut(caption, 1000));
+  out += "--" + boundary + "\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"alert.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n";
+  out.reserve(out.size() + jpeg.size() + boundary.size() + 8);
+  out += jpeg;
+  out += "\r\n--" + boundary + "--\r\n";
+  return out;
+}
+
+std::string camTelegramPhotoType(const std::string& boundary) { return "multipart/form-data; boundary=" + boundary; }
 
 std::string camTelegramUpdatesAsk() {
   std::string out;

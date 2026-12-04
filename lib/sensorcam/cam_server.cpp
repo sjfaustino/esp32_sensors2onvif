@@ -30,6 +30,7 @@ SensorCamServer::SensorCamServer(const CamConfig& cfg, std::function<std::string
 
 bool SensorCamServer::begin() {
   netInit();
+  cameras_.onPhoto = [this](const std::string& caption, const std::string& jpeg) { webhook_.queuePhoto(caption, jpeg); };
   bool webOk = web_.begin();
   bool videoOk = video_.begin(netListen(cfg_.rtspPort, cfg_.loopbackOnly));
   events_.begin();
@@ -177,7 +178,16 @@ void SensorCamServer::sensorsRescanned(bool listChanged) {
   if (listChanged) mqtt_.sensorsChanged();
 }
 
-void SensorCamServer::notifyHook(int id, CamEventKind kind, bool delayed) { webhook_.notify(id, kind, delayed); }
+// The message, then, for a live alert or a test alert sent to Telegram, a photo from the sensor's camera, if it has one
+// whose picture address is known: the photo follows, as fetching it must never hold up the alert.
+void SensorCamServer::notifyHook(int id, CamEventKind kind, bool delayed) {
+  webhook_.notify(id, kind, delayed);
+  bool alert = (kind == CAM_EVENT_REPORT && !delayed) || kind == CAM_EVENT_TEST_ALERT;
+  if (!alert || !webhook_.telegramOn() || !webhook_.settings().alerts) return;
+  const std::string& camera = table_.slotOf(id).settings.camera;
+  std::string name = table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name;
+  if (!camera.empty()) cameras_.photo(camera, cfg_.hostName + ": " + camEventName(kind, true, false) + ": " + name + ", " + camera, millis_());
+}
 
 void SensorCamServer::notifyHubHook(CamEventKind kind, const std::string& detail, const std::string& message) {
   webhook_.notifyHub(kind, detail, message);

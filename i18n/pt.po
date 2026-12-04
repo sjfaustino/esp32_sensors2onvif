@@ -1254,8 +1254,8 @@ msgstr "Incorporada"
 msgid "Built-in “ALL CLEAR”"
 msgstr "Incorporada “ALL CLEAR”"
 
-msgid "Camera to look at: {camera}. The NVR camera that covers this sensor, named in its notifications and on the Events page, so you know which recording to watch."
-msgstr "Câmara a ver: {camera}. A câmara do NVR que cobre este sensor, indicada nas suas notificações e na página de Eventos, para saber que gravação ver."
+msgid "Camera to look at: {camera}. The NVR camera that covers this sensor, named in its notifications and on the Events page, so you know which recording to watch. One of the cameras brought in on the NVR page also sends its picture to Telegram with each alert."
+msgstr "Câmara a ver: {camera}. A câmara do NVR que cobre este sensor, indicada nas suas notificações e na página de Eventos, para saber que gravação ver. Uma das câmaras trazidas na página do NVR também envia a sua imagem para o Telegram com cada alerta."
 
 msgid "Cancel"
 msgstr "Cancelar"

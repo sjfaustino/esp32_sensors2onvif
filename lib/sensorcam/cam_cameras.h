@@ -33,6 +33,13 @@ class CamCameras {
                    uint32_t now);
   // Finds the camera's picture address, ONVIF's first, then the usual ones of each make, and fetches its picture.
   bool startTest(int channel, uint32_t now);  // false while another job runs, or for no such camera
+  // A photo from the camera of that name, for an alert: fetched from its picture address once the hub is free, then
+  // given to onPhoto with its caption. False for no such camera, one with no picture address yet, one asked within
+  // PHOTO_GAP_MS, or when PHOTOS_WAITING already wait.
+  bool photo(const std::string& camera, const std::string& caption, uint32_t now);
+  std::function<void(const std::string& caption, const std::string& jpeg)> onPhoto;
+  static const uint32_t PHOTO_GAP_MS = 10000;
+  static const size_t PHOTOS_WAITING = 4;
 
   void watch(fd_set& rd, fd_set& wr, int& maxFd) const;
   void service(fd_set& rd, fd_set& wr, uint32_t now);
@@ -48,12 +55,14 @@ class CamCameras {
   bool restore(const std::string& text);
 
  private:
-  enum Job : uint8_t { NONE, IMPORT, TEST };
+  enum Job : uint8_t { NONE, IMPORT, TEST, PHOTO };
   enum Step : uint8_t { LOGIN, DEVICES, TITLES, CAPABILITIES, PROFILES, SNAPSHOT_URI, PICTURE };
   void importStep(fd_set& rd, fd_set& wr, uint32_t now);
   void importDone(const std::string& titles);
   void finishImport(const std::string& result);
   void testStep(fd_set& rd, fd_set& wr, uint32_t now);
+  void photoStep(fd_set& rd, fd_set& wr, uint32_t now);
+  void nextPhoto(uint32_t now);
   void nextCandidate(uint32_t now);
   void finishTest(const std::string& result);
   bool startSoap(const std::string& url, const std::string& body, bool login, uint32_t now);
@@ -78,4 +87,15 @@ class CamCameras {
   std::vector<std::string> deadPorts_;   // "host:port" that would not connect: the rest of its addresses are not tried
   std::string picture_;
   int pictureChannel_ = 0;
+  struct Photo {
+    int channel;
+    std::string caption;
+  };
+  std::vector<Photo> photos_;  // waiting their turn
+  std::string photoCaption_, photoResult_;
+  struct Asked {
+    int channel;
+    uint32_t at;
+  };
+  std::vector<Asked> asked_;  // when each camera's last photo was asked, for PHOTO_GAP_MS
 };

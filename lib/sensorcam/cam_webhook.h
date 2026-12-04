@@ -42,6 +42,8 @@ class CamWebhookSender {
   const std::string& telegramResult() const { return tg_.result(); }       // how its last message went
   // Asks Telegram which chats wrote to the bot; pageJson shows them. False without a saved token, or without a link.
   bool findChats();
+  // A camera's picture, after its alert's message, to the Telegram chat: queued as an alert is. False without Telegram.
+  bool queuePhoto(const std::string& caption, const std::string& jpeg);
   void watch(fd_set& rd, fd_set& wr, int& maxFd) const { post_.watch(rd, wr, maxFd); }
   void serve(fd_set& rd, fd_set& wr, uint32_t now);
   int fd() const { return post_.fd(); }
@@ -83,7 +85,7 @@ class CamWebhookSender {
   };
   std::unique_ptr<WeeklyWork> weekly_;
   CamTelegramLink* link_;
-  CamHookQueue tg_;  // Telegram's messages, each sendMessage's body
+  CamHookQueue tg_;  // Telegram's messages: sendMessage's JSON, or "p", the boundary and sendPhoto's body
   enum TelegramAsk : uint8_t { TG_NONE, TG_SEND, TG_FIND };
   TelegramAsk tgAsk_ = TG_NONE;  // what the link is doing for it
   bool findWanted_ = false;

@@ -110,6 +110,27 @@ void CamWebhookSender::tick(uint32_t now, bool mayConnect) {
   telegramTick(now, mayConnect && !started);  // one new socket a pass
 }
 
+static const size_t BOUNDARY = 32;  // hex digits
+
+bool CamWebhookSender::queuePhoto(const std::string& caption, const std::string& jpeg) {
+  if (!telegramOn()) return false;
+  try {
+    std::string boundary;
+    char hex[9];
+    for (size_t i = 0; i < BOUNDARY / 8; i++) {
+      uint32_t r = 0;
+      chip_->random32(r);
+      snprintf(hex, sizeof(hex), "%08lx", (unsigned long)r);
+      boundary += hex;
+    }
+    tg_.add('p' + boundary + camTelegramPhoto(settings_.telegramChat, caption, jpeg, boundary), 4);  // after alerts, before the rest
+    return true;
+  } catch (const std::bad_alloc&) {
+    droppedForMemory();
+    return false;
+  }
+}
+
 bool CamWebhookSender::findChats() {
   if (!link_ || settings_.telegramToken.empty()) return false;
   findWanted_ = true;
@@ -152,10 +173,16 @@ void CamWebhookSender::telegramTick(uint32_t now, bool mayConnect) {
     if (!online_ || !mayConnect || settings_.telegramToken.empty()) return;
     if (findWanted_) {
       findWanted_ = false;
-      if (link_->send(camTelegramPath(settings_.telegramToken, "getUpdates"), camTelegramUpdatesAsk())) tgAsk_ = TG_FIND;
+      if (link_->send(camTelegramPath(settings_.telegramToken, "getUpdates"), camTelegramUpdatesAsk(), "application/json")) tgAsk_ = TG_FIND;
       return;
     }
-    if (telegramOn() && tg_.ready(now) && link_->send(camTelegramPath(settings_.telegramToken, "sendMessage"), tg_.oldest())) tgAsk_ = TG_SEND;
+    if (!telegramOn() || !tg_.ready(now)) return;
+    const std::string& item = tg_.oldest();
+    bool photo = !item.empty() && item[0] == 'p' && item.size() > 1 + BOUNDARY;
+    bool sent = photo ? link_->send(camTelegramPath(settings_.telegramToken, "sendPhoto"), item.substr(1 + BOUNDARY),
+                                    camTelegramPhotoType(item.substr(1, BOUNDARY)))
+                      : link_->send(camTelegramPath(settings_.telegramToken, "sendMessage"), item, "application/json");
+    if (sent) tgAsk_ = TG_SEND;
   } catch (const std::bad_alloc&) {
     failures_.note();  // the answer is lost; the message waits, and goes again
   }
