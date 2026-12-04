@@ -259,7 +259,8 @@ bool CamCameras::startTest(int channel, uint32_t now) {
   if (c->protocol == "ONVIF") {
     step_ = CAPABILITIES;
     std::string url = "http://" + c->ip + ":" + std::to_string(c->port) + "/onvif/device_service";
-    if (startSoap(url, "<tds:GetCapabilities><tds:Category>Media</tds:Category></tds:GetCapabilities>", false, now)) return true;
+    // With the login: some answer even this only with it (measured: the NVR's channel 6, a GoAhead camera).
+    if (startSoap(url, "<tds:GetCapabilities><tds:Category>Media</tds:Category></tds:GetCapabilities>", true, now)) return true;
   }
   nextCandidate(now);
   return true;
@@ -281,6 +282,7 @@ static void knownAddresses(const CamCamera& c, std::vector<std::string>& out) {
     out.push_back(base + "/snapshot.cgi?user=" + u + "&pwd=" + pw);                                // Vstarcam, Foscam
     out.push_back(base + "/webcapture.jpg?command=snap&channel=1&user=" + u + "&password=" + pw);  // Xiongmai
     out.push_back(base + "/snapshot.jpg");
+    out.push_back(base + "/snapshot.cgi");  // GoAhead cameras (measured: the NVR's channel 6, on port 81)
   }
 }
 
@@ -318,6 +320,9 @@ void CamCameras::testStep(fd_set& rd, fd_set& wr, uint32_t now) {
   bool ok = fetch_.status() == 200;
   if (step_ == CAPABILITIES) {
     media_ = ok ? camOnvifMediaAddress(body) : std::string();
+    const CamCamera* c = find(testing_);
+    if (media_.empty() && c)  // many answer every service at the device's own address
+      media_ = "http://" + c->ip + ":" + std::to_string(c->port) + "/onvif/device_service";
     step_ = PROFILES;
     if (media_.empty() || !startSoap(media_, "<trt:GetProfiles/>", true, now)) nextCandidate(now);
     return;

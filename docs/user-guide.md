@@ -348,7 +348,8 @@ checks Telegram's certificate against the root certificates in its firmware, and
 or missing Telegram never holds up an alert reaching the NVR. Telegram needs the internet: cut off, its messages wait.
 
 A photo follows each alert in Telegram, from the camera that covers the sensor. On the NVR page, bring the cameras in
-from the NVR and **Test** the ones you want, so the hub knows where each gives its picture; then, in a sensor's **Alert
+from the NVR and **Test** the ones you want, so the hub knows where each gives its picture (some give none at all, such
+as TP-Link's Tapo cameras, which give only video; a sensor on one of them sends no photo); then, in a sensor's **Alert
 settings**, choose one of them as its **Camera to look at**. When that sensor's alert is sent, or a test alert, the hub
 fetches the camera's picture and sends it after the message, captioned with the alert and the camera. The message never
 waits for it: a slow or missing camera only means no photo, which the NVR page then says. A camera sends at most one photo
