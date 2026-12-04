@@ -377,6 +377,65 @@ static void netip_messages_are_built_and_read_and_only_reading_ones_sent() {
   TEST_ASSERT_TRUE(camNetIpMessage(1, 1, 1046, "{}").empty());             // writes the channel titles: never built
   TEST_ASSERT_FALSE(camNetIpMessage(0, 0, CAM_NETIP_LOGIN, "{}").empty());
   TEST_ASSERT_FALSE(camNetIpMessage(1, 1, CAM_NETIP_TITLES_GET, "{}").empty());
+  TEST_ASSERT_TRUE(camNetIpMessage(1, 1, 1450, "{}").empty());  // sets its clock: never built
+  for (uint16_t read : {CAM_NETIP_FILES_GET, CAM_NETIP_LOG_GET, CAM_NETIP_TIME_GET}) TEST_ASSERT_FALSE(camNetIpMessage(1, 1, read, "{}").empty());
+}
+
+// An answer's header ends at its first empty line, however its lines end: the GoAhead cameras end it with "\n\n".
+static void an_answers_header_ends_at_its_first_empty_line() {
+  size_t head = 0, body = 0;
+  std::string crlf = "HTTP/1.1 200 OK\r\nA: b\r\n\r\n\xff\xd8\n\n";
+  TEST_ASSERT_TRUE(camHttpHeadEnd(crlf, head, body));
+  TEST_ASSERT_EQUAL_STRING("HTTP/1.1 200 OK\r\nA: b", crlf.substr(0, head).c_str());
+  TEST_ASSERT_EQUAL_STRING("\xff\xd8\n\n", crlf.substr(body).c_str());
+  std::string bare = "HTTP/1.1 200 OK\r\nContent-Type:image/jpeg\r\nConnection: close\n\n\xff\xd8\xff";
+  TEST_ASSERT_TRUE(camHttpHeadEnd(bare, head, body));
+  TEST_ASSERT_EQUAL_STRING("HTTP/1.1 200 OK\r\nContent-Type:image/jpeg\r\nConnection: close", bare.substr(0, head).c_str());
+  TEST_ASSERT_EQUAL_STRING("\xff\xd8\xff", bare.substr(body).c_str());
+  TEST_ASSERT_FALSE(camHttpHeadEnd("HTTP/1.1 200 OK\r\nA: b\r\n", head, body));  // not whole yet
+}
+
+// The NVR's clock, recordings and log, as the real NVR answered them (measured 2026-12-04).
+static void the_nvrs_clock_recordings_and_log_are_read() {
+  time_t t = 0;
+  TEST_ASSERT_TRUE(camNvrTimeRead("2026-12-04 19:13:09", t));
+  TEST_ASSERT_EQUAL_STRING("2026-12-04T19:13:09Z", iso(t).c_str());
+  TEST_ASSERT_EQUAL_STRING("2026-12-04 19:13:09", camNvrTimeText(t).c_str());
+  TEST_ASSERT_TRUE(camNvrTimeRead("2024-02-29 00:00:00", t) && camNvrTimeText(t) == "2024-02-29 00:00:00");
+  for (const char* bad : {"", "2026-12-04T19:13:09", "2026-13-04 19:13:09", "2026-12-04 24:00:00", "2026-12-04 19:13:0x", "2026-12-04 19:13:09 "})
+    TEST_ASSERT_FALSE(camNvrTimeRead(bad, t));
+  std::vector<CamNvrRecording> recs;
+  TEST_ASSERT_TRUE(
+      camNvrRecordings("{\"Name\":\"OPFileQuery\",\"OPFileQuery\":["
+                       "{\"BeginTime\":\"2026-12-04 18:46:44\",\"DiskNo\":0,\"EndTime\":\"2026-12-04 18:47:03\",\"FileLength\":\"0x0000006F\","
+                       "\"FileName\":\"/idea0/2026-12-04/016/18.46.44-18.47.03[M][@2020e][0].h264\",\"SerialNo\":0},"
+                       "{\"BeginTime\":\"2026-12-04 18:47:03\",\"EndTime\":\"2026-12-04 18:47:21\",\"FileName\":\"/idea0/x[R][@1][0].h264\"},"
+                       "{\"BeginTime\":\"bad\",\"EndTime\":\"2026-12-04 18:47:21\",\"FileName\":\"x\"}],"
+                       "\"Ret\":100,\"SessionID\":\"0x205\"}",
+                       recs));
+  TEST_ASSERT_EQUAL(2, (int)recs.size());  // the one with a time it cannot read is left out
+  TEST_ASSERT_TRUE(recs[0].motion && !recs[1].motion);
+  TEST_ASSERT_EQUAL(19, (int)(recs[0].end - recs[0].begin));
+  TEST_ASSERT_TRUE(camNvrRecordings("{\"Name\":\"OPFileQuery\",\"Ret\":119,\"SessionID\":\"0x205\"}", recs) && recs.empty());  // none
+  TEST_ASSERT_FALSE(camNvrRecordings("{\"Name\":\"OPLogQuery\",\"Ret\":100}", recs));
+  std::vector<CamNvrMotion> motion;
+  size_t entries = 0;
+  long long last = -1;
+  TEST_ASSERT_TRUE(
+      camNvrLog("{\"Name\":\"OPLogQuery\",\"OPLogQuery\":["
+                "{\"Data\":\"MotionDetect,9\",\"Position\":2010,\"Time\":\"2026-12-04 16:33:37\",\"Type\":\"EventStart\",\"User\":\"System\"},"
+                "{\"Data\":\"MotionDetect,9\",\"Position\":2011,\"Time\":\"2026-12-04 16:33:39\",\"Type\":\"EventStop\",\"User\":\"System\"},"
+                "{\"Data\":\"LossDetect,5\",\"Position\":2012,\"Time\":\"2026-12-04 16:34:00\",\"Type\":\"EventStart\",\"User\":\"System\"},"
+                "{\"Data\":\"MotionDetect,99\",\"Position\":2013,\"Time\":\"2026-12-04 16:34:00\",\"Type\":\"EventStart\"},"
+                "{\"Data\":\"\",\"Position\":2014,\"Time\":\"2026-12-04 16:35:00\",\"Type\":\"LogIn\",\"User\":\"admin\"}],"
+                "\"Ret\":100}",
+                motion, entries, last));
+  TEST_ASSERT_EQUAL(5, (int)entries);
+  TEST_ASSERT_EQUAL(2014, (int)last);
+  TEST_ASSERT_EQUAL(2, (int)motion.size());  // video loss, a channel past 64 and a login are not motion
+  TEST_ASSERT_TRUE(motion[0].channel == 9 && motion[0].start && !motion[1].start);
+  TEST_ASSERT_EQUAL(2, (int)(motion[1].at - motion[0].at));
+  TEST_ASSERT_FALSE(camNvrLog("{\"Name\":\"OPFileQuery\"}", motion, entries, last));
 }
 
 static void the_nvrs_cameras_are_read_from_its_settings() {
@@ -454,6 +513,8 @@ void runTextTests() {
   RUN_TEST(telegram_answers_say_what_to_do);
   RUN_TEST(telegram_chats_are_found_from_the_bots_messages);
   RUN_TEST(netip_messages_are_built_and_read_and_only_reading_ones_sent);
+  RUN_TEST(the_nvrs_clock_recordings_and_log_are_read);
+  RUN_TEST(an_answers_header_ends_at_its_first_empty_line);
   RUN_TEST(the_nvrs_cameras_are_read_from_its_settings);
   RUN_TEST(a_cameras_login_is_answered);
   RUN_TEST(onvif_answers_give_the_picture_address);

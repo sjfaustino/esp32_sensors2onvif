@@ -754,10 +754,13 @@ class PretendNetIpNvr:
     """The NVR's NetIP as the hub reads it: the login, then its cameras and their names. Each message id the hub sent is
     kept (ids), so a test shows it never sends one that changes the NVR."""
 
-    def __init__(self, cameras, password='nvrpass'):
+    def __init__(self, cameras, password='nvrpass', clock_ahead=0):
         import socketserver
         import struct
         self.ids, self.cameras, self.password = [], cameras, password
+        # Its clock, as far ahead of the PC's as clock_ahead; each channel's recordings ({"BeginTime", "EndTime",
+        # "FileName"}, by that clock), its log (each {"Time", "Type", "Data"}, given positions here), and the bodies asked.
+        self.clock_ahead, self.recordings, self.log, self.bodies = clock_ahead, {}, [], []
         me = self
 
         def sofia(pw):
@@ -773,7 +776,18 @@ class PretendNetIpNvr:
                     msg, length = struct.unpack('<BBHIIBBHI', head)[7:9]
                     body = json.loads(self.request.recv(length, socket.MSG_WAITALL).rstrip(b'\x00\n') or b'{}')
                     me.ids.append(msg)
-                    if msg == 1000:
+                    me.bodies.append(body)
+                    if msg == 1452:
+                        reply = {'Name': 'OPTimeQuery', 'Ret': 100, 'OPTimeQuery': me.clock_text(time.time())}
+                    elif msg == 1440:
+                        files = me.recordings.get(body['OPFileQuery']['Channel'] + 1, [])
+                        reply = {'Name': 'OPFileQuery', 'Ret': 100, 'OPFileQuery': files} if files else {'Name': 'OPFileQuery', 'Ret': 119}
+                    elif msg == 1442:  # 128 at most an answer, from the position asked, as the real one
+                        q = body['OPLogQuery']
+                        page = [dict(e, Position=i, User='System') for i, e in enumerate(me.log)
+                                if i >= q['LogPosition'] and q['BeginTime'] <= e['Time'] <= q['EndTime']][:128]
+                        reply = {'Name': 'OPLogQuery', 'Ret': 100, 'OPLogQuery': page}
+                    elif msg == 1000:
                         ok = body.get('PassWord') == sofia(me.password)
                         reply = {'Ret': 100 if ok else 203, 'SessionID': '0x0000002A', 'AliveInterval': 21}
                     elif msg == 1042 and body.get('Name') == 'NetWork.RemoteDeviceV3':
@@ -791,6 +805,10 @@ class PretendNetIpNvr:
         self.server = socketserver.ThreadingTCPServer((LOCAL, 34567), Conn)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
+    def clock_text(self, t):
+        """A time on the PC's clock, as this NVR writes it on its own."""
+        return time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(t + self.clock_ahead))
+
     def close(self):
         self.server.shutdown()
         self.server.server_close()
@@ -799,10 +817,11 @@ class PretendNetIpNvr:
 class PretendCamera:
     """A camera on the network: its ONVIF answers GetProfiles only with its login (WS-Security), and gives snapshot_uri as
     its picture address, empty as camera 12 gives; its picture is at path, behind a Digest or Basic login. With
-    capabilities_login, GetCapabilities too needs the login, as the NVR's channel 6 (a GoAhead camera) does."""
+    capabilities_login, GetCapabilities too needs the login, as the NVR's channel 6 (a GoAhead camera) does; with goahead,
+    its picture comes as that camera sends it: "Content-Type:image/jpeg", and the header ended by a bare "\\n\\n"."""
 
     def __init__(self, ip, snapshot_uri='', path='/cgi-bin/snapshot.cgi', login='digest', user='admin', password='campass',
-                 capabilities_login=False):
+                 capabilities_login=False, goahead=False):
         self.asked, self.wsse_ok = [], []
         me = self
 
@@ -860,6 +879,11 @@ class PretendCamera:
                     challenge = 'Digest realm="cam", nonce="n0nce", qop="auth"'
                 if not good:
                     return self.answer(401, b'', 'text/plain', [('WWW-Authenticate', challenge)])
+                if goahead:  # as the real one, byte for byte but the date
+                    self.wfile.write(b'HTTP/1.1 200 OK\r\nServer: GoaHead\r\nContent-Type:image/jpeg\r\nContent-Length:'
+                                     + str(len(JPEG)).encode() + b'\r\nConnection: close\n\n' + JPEG)
+                    self.close_connection = True
+                    return
                 return self.answer(200, JPEG, 'image/jpeg')
 
         self.server = http.server.ThreadingHTTPServer((ip, 0), Cam)
@@ -877,7 +901,7 @@ def the_nvrs_cameras(s):
     Test then finds each one's picture: ONVIF's address when it gives one, else each make's usual one."""
     dahua = PretendCamera('127.0.0.2')  # as camera 12: ONVIF gives no picture address, Dahua's has it
     onvif = PretendCamera('127.0.0.3', snapshot_uri='http://127.0.0.3:{port}/snap.jpg', path='/snap.jpg', login='basic', capabilities_login=True)
-    goahead = PretendCamera('127.0.0.6', path='/snapshot.cgi')  # as channel 6's make, when its ONVIF gives no address
+    goahead = PretendCamera('127.0.0.6', path='/snapshot.cgi', goahead=True)  # as channel 6's make, when its ONVIF gives no address
     channel = lambda ip, port, on=True: {'Enable': on, 'Decoder': [{'IPAddress': ip, 'Port': port, 'Protocol': 'ONVIF', 'UserName': 'admin', 'PassWord': 'campass'}]}
     nvr = PretendNetIpNvr([channel('127.0.0.2', dahua.port), channel('127.0.0.3', onvif.port), channel('127.0.0.4', 9),
                            channel(LOCAL, 18899), channel('127.0.0.5', 80, on=False), channel('127.0.0.6', goahead.port)])
@@ -988,3 +1012,70 @@ def a_photo_follows_each_alert(s):
         nvr.close()
         tg.close()
         cam.close()
+
+
+@case(pc=True)
+def the_timeline(s):
+    """The Timeline: each sensor that fired over a span, oldest first by when it happened, a past one where it happened
+    though heard later; and what the NVR has then: each camera's recordings and the motion its log noted, read by its own
+    clock and matched to the hub's, a page of its log at a time, reading only."""
+    import calendar
+    secs = lambda iso: calendar.timegm(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ'))
+    start = int(time.time())
+    try:
+        get(f'/sensor?{sid(1)}')
+        clear(1)
+        get(f'/sensor?{sid(2)}&age=1000')  # a past one, heard now: it happened 1000 s ago
+        control('end-alerts')
+        end = int(time.time()) + 5
+        t = poll(lambda: get_json(f'/api/timeline?from={start - 1005}&to={end}'), lambda t: not t['reading'], timeout=30)
+        # Only these two: earlier tests fired the same sensors, at other times.
+        mine = [x for x in t['steps'] if x['sensor'] in (name(1), name(2)) and (secs(x['at']) >= start or abs(secs(x['at']) - (start - 1000)) <= 5)]
+        check('the activations come oldest first, by when each happened', [x['sensor'] for x in mine] == [name(2), name(1)], t)
+        check('a past one where it happened, though heard later', mine and abs(secs(mine[0]['at']) - (start - 1000)) <= 3, mine)
+        check('a clear is not an activation', len([x for x in mine if x['sensor'] == name(1)]) == 1, mine)
+        check('a span too long is refused', api('GET', f'/api/timeline?from={end - 8 * 86400}&to={end}')[0] == 400)
+        check('as is one without its times', api('GET', '/api/timeline?from=&to=')[0] == 400)
+    finally:
+        control('end-alerts')
+        control('forget-waiting')
+
+    channel = lambda ip: {'Enable': True, 'Decoder': [{'IPAddress': ip, 'Port': 80, 'Protocol': 'ONVIF', 'UserName': 'admin', 'PassWord': 'campass'}]}
+    nvr = PretendNetIpNvr([channel('127.0.0.2'), channel(LOCAL)], clock_ahead=30)  # channel 2 is the hub
+    now = int(time.time())
+    nvr.recordings = {1: [{'BeginTime': nvr.clock_text(now - 3600), 'EndTime': nvr.clock_text(now - 600), 'FileName': '/idea0/d/001/a[R][@1][0].h264'},
+                          {'BeginTime': nvr.clock_text(now - 600), 'EndTime': nvr.clock_text(now), 'FileName': '/idea0/d/001/b[M][@2][0].h264'}]}
+    nvr.log = ([{'Time': nvr.clock_text(now - 200), 'Type': 'LogIn', 'Data': ''}] * 125 +  # a first page of 128 that is not motion
+               [{'Time': nvr.clock_text(now - 50), 'Type': 'EventStart', 'Data': 'MotionDetect,1'},
+                {'Time': nvr.clock_text(now - 45), 'Type': 'EventStart', 'Data': 'LossDetect,1'},
+                {'Time': nvr.clock_text(now - 40), 'Type': 'EventStop', 'Data': 'MotionDetect,1'},
+                {'Time': nvr.clock_text(now - 30), 'Type': 'EventStart', 'Data': 'MotionDetect,2'},
+                {'Time': nvr.clock_text(now - 20), 'Type': 'EventStop', 'Data': 'MotionDetect,2'}])
+    api('POST', '/api/nvr', f'ip={LOCAL}')
+    look = lambda: get_json('/api/timeline/nvr')
+    try:
+        api('POST', '/api/cameras/import', 'user=admin&password=nvrpass')
+        poll(lambda: get_json('/api/cameras'), lambda k: k['import'] != 'looking')
+        check('the NVR can be asked for a span of at most 6 hours', api('POST', '/api/timeline/nvr', f'from={now - 7 * 3600}&to={now}&channels=1')[0] == 400)
+        check('of its channels by number', api('POST', '/api/timeline/nvr', f'from={now - 300}&to={now}&channels=1,x')[0] == 400)
+        del nvr.ids[:], nvr.bodies[:]
+        check('what the NVR has over a span is asked for', api('POST', '/api/timeline/nvr', f'from={now - 300}&to={now}&channels=1')[0] == 200)
+        k = poll(look, lambda k: k['state'] != 'looking', timeout=30)
+        check("it reads the NVR's clock, its recordings and its log, and nothing that changes it",
+              k['state'] == 'found' and set(nvr.ids) <= {1000, 1452, 1440, 1442} and 1440 in nvr.ids, (k['state'], nvr.ids))
+        check("the NVR's clock, 30 s ahead, is matched to the hub's", k['clockOffset'] in (-31, -30, -29) and k['hubChannel'] == 2, k)
+        asked = next(b for i, b in zip(nvr.ids, nvr.bodies) if i == 1440)['OPFileQuery']
+        check('it asks for the span by the NVR\'s clock, a minute either side', asked['Channel'] == 0 and abs(
+            secs(asked['BeginTime'].replace(' ', 'T') + 'Z') - (now - 360 + 30)) <= 2, asked)
+        recs = k['recordings']
+        check("each camera's recordings come by the hub's clock, those made for motion marked",
+              [(r['channel'], r['motion']) for r in recs] == [(1, False), (1, True)] and abs(secs(recs[1]['end']) - now) <= 2, recs)
+        pages = [b['OPLogQuery']['LogPosition'] for i, b in zip(nvr.ids, nvr.bodies) if i == 1442]
+        motion = [(m['channel'], m['start'], secs(m['at']) - now) for m in k['motion']]
+        check("its log is read a page at a time, and only motion kept", pages == [0, 128] and [m[:2] for m in motion] ==
+              [(1, True), (1, False), (2, True), (2, False)] and all(abs(m[2] - d) <= 2 for m, d in zip(motion, (-50, -40, -30, -20))), (pages, motion))
+        api('POST', '/api/nvr', 'ip=')
+        check('without the NVR address, it says so', api('POST', '/api/timeline/nvr', f'from={now - 300}&to={now}&channels=1')[0] == 400)
+    finally:
+        api('POST', '/api/nvr', 'ip=')
+        nvr.close()

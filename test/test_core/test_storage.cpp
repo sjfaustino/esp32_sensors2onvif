@@ -4,6 +4,9 @@
 #include "cam_text.h"
 #include "cam_node_files.h"
 #include "cam_health_history.h"
+#include "cam_json_read.h"
+#include "cam_soap.h"
+#include "cam_timeline.h"
 
 static int at_most_hour(const std::string& text, long long hour) {  // the lines, after checking none is later than hour
   int lines = 0;
@@ -451,6 +454,84 @@ static void the_history_is_read_back_newest_first_to_a_time() {
   TEST_ASSERT_FALSE(eachSince(log, 0, 100000, [](const CamEvent&) {}));  // the history ends before then
 }
 
+static void timelineRead(CamTimeline& t, const CamEventLog& log, time_t from, time_t to, CamJsonValue& out) {
+  t.ask(log, from, to);
+  for (int i = 0; i < 100000 && t.reading(); i++) t.step(log);
+  TEST_ASSERT_FALSE(t.reading());
+  TEST_ASSERT_TRUE(camJsonParse(t.json(), out));
+}
+
+// The Timeline's activations over a span, oldest first by when each happened: a past one where it happened though
+// heard later, one of unknown age at when it was heard, one still waiting to be saved; and none of the hub's, the
+// clears, the test alerts or the "not delivered" entries, which repeat an alert.
+static void the_timeline_reads_activations_in_the_order_they_happened() {
+  std::string folder = tempFolder("cam_timeline");
+  CamStorage storage(folder);
+  CamEventLog log(storage);
+  log.load();
+  const time_t t0 = 1800000000;
+  auto add = [&](time_t received, uint32_t age, const char* sensor, uint8_t kind, bool active) {
+    CamEvent e;
+    e.received = received;
+    e.age = age;
+    snprintf(e.sensor, sizeof(e.sensor), "%s", sensor);
+    snprintf(e.text, sizeof(e.text), "%s", strcmp(sensor, "hub") ? "Gate" : "");
+    e.kind = kind;
+    e.active = active;
+    log.add(e);
+  };
+  add(t0 - 500, 0, "AA-BB-CC-DD-EE-01/1", CAM_EVENT_REPORT, true);  // before the span
+  add(t0 + 10, 0, "AA-BB-CC-DD-EE-01/1", CAM_EVENT_REPORT, true);
+  add(t0 + 12, 0, "AA-BB-CC-DD-EE-01/1", CAM_EVENT_REPORT, false);  // a clear
+  add(t0 + 20, 0, "hub", CAM_EVENT_ARMED, true);
+  add(t0 + 30, 0, "AA-BB-CC-DD-EE-02/1", CAM_EVENT_TEST_ALERT, true);
+  add(t0 + 40, S2O_AGE_UNKNOWN, "AA-BB-CC-DD-EE-03/1", CAM_EVENT_DISARMED_ALERT, true);
+  add(t0 + 50, 0, "AA-BB-CC-DD-EE-03/1", CAM_EVENT_NOT_DELIVERED, true);
+  add(t0 + 90, 70, "AA-BB-CC-DD-EE-04/1", CAM_EVENT_REPORT, true);       // a past event: it happened at t0 + 20
+  add(t0 + 200, 0, "AA-BB-CC-DD-EE-05/1", CAM_EVENT_QUIET_ALERT, true);  // after the span
+  TEST_ASSERT_TRUE(log.save(false));
+  add(t0 + 210, 150, "AA-BB-CC-DD-EE-06/1", CAM_EVENT_HOME_ALERT, true);  // at t0 + 60, not saved yet
+  CamTimeline t;
+  CamJsonValue v;
+  timelineRead(t, log, t0, t0 + 100, v);
+  const std::vector<CamJsonValue>& steps = v.get("steps").items;
+  TEST_ASSERT_EQUAL(4, (int)steps.size());
+  const char* order[] = {"AA-BB-CC-DD-EE-01/1", "AA-BB-CC-DD-EE-04/1", "AA-BB-CC-DD-EE-03/1", "AA-BB-CC-DD-EE-06/1"};
+  for (int i = 0; i < 4; i++) TEST_ASSERT_EQUAL_STRING(order[i], steps[i].get("sensor").text.c_str());
+  TEST_ASSERT_EQUAL_STRING(iso(t0 + 20).c_str(), steps[1].get("at").text.c_str());
+  TEST_ASSERT_TRUE(steps[2].get("about").flag && !steps[0].get("about").flag);
+  TEST_ASSERT_EQUAL_STRING("alert while disarmed", steps[2].get("event").text.c_str());
+  TEST_ASSERT_EQUAL_STRING("Gate", steps[0].get("name").text.c_str());
+  TEST_ASSERT_TRUE(v.get("complete").flag && !v.get("cut").flag);
+  TEST_ASSERT_TRUE(t.holds(t0, t0 + 100));
+  t.ask(log, t0, t0 + 100);  // the same span again is not read again
+  TEST_ASSERT_FALSE(t.reading());
+}
+
+// Past CamTimeline::MOST activations in the span, the oldest are left out, and it says so.
+static void a_timeline_of_too_many_keeps_the_newest() {
+  std::string folder = tempFolder("cam_timeline_most");
+  CamStorage storage(folder);
+  CamEventLog log(storage);
+  log.load();
+  const time_t t0 = 1800000000;
+  for (int i = 0; i < (int)CamTimeline::MOST + 10; i++) {
+    CamEvent e;
+    e.received = t0 + i;
+    snprintf(e.sensor, sizeof(e.sensor), "AA-BB-CC-DD-EE-01/1");
+    e.kind = CAM_EVENT_REPORT;
+    e.active = true;
+    log.add(e);
+    if (i % 50 == 0) TEST_ASSERT_TRUE(log.save(false));
+  }
+  CamTimeline t;
+  CamJsonValue v;
+  timelineRead(t, log, t0, t0 + 10000, v);
+  TEST_ASSERT_EQUAL((int)CamTimeline::MOST, (int)v.get("steps").items.size());
+  TEST_ASSERT_TRUE(v.get("cut").flag && !v.get("complete").flag);
+  TEST_ASSERT_EQUAL_STRING(iso(t0 + 10).c_str(), v.get("steps").items[0].get("at").text.c_str());
+}
+
 // Read in steps, a new log begun in the middle moves the log being read to the older one: the scan follows it, hands
 // out each event once, newest first, and ends there, not complete, as the older log it would have read next is gone.
 static void a_history_read_in_steps_follows_a_new_log() {
@@ -563,6 +644,8 @@ void runStorageTests() {
   RUN_TEST(a_small_storage_keeps_a_smaller_history_that_always_saves);
   RUN_TEST(the_history_can_be_one_sensors_last_days);
   RUN_TEST(the_history_is_read_back_newest_first_to_a_time);
+  RUN_TEST(the_timeline_reads_activations_in_the_order_they_happened);
+  RUN_TEST(a_timeline_of_too_many_keeps_the_newest);
   RUN_TEST(a_history_read_in_steps_follows_a_new_log);
   RUN_TEST(a_node_image_is_told_from_other_files);
   RUN_TEST(classifies_storage_paths);

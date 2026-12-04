@@ -99,6 +99,7 @@ void CamWeb::serve(fd_set& rd, fd_set& wr, uint32_t now) {
   if (onvifListen_ >= 0 && FD_ISSET(onvifListen_, &rd)) acceptHttp(onvifListen_, now);
   if (webListen_ >= 0 && FD_ISSET(webListen_, &rd)) acceptHttp(webListen_, now);
   if (captiveListen_ >= 0 && FD_ISSET(captiveListen_, &rd)) acceptHttp(captiveListen_, now);
+  timeline_.step(alarm_.log());
   for (HttpConn& c : http_)
     if (c.fd >= 0) serviceHttp(c, FD_ISSET(c.fd, &rd), FD_ISSET(c.fd, &wr), now);
 }

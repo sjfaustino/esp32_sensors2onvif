@@ -9,6 +9,7 @@
 #include <vector>
 #include "cam_config.h"
 #include "cam_fetch.h"
+#include "cam_json_read.h"
 #include "cam_storage.h"
 
 struct CamCamera {
@@ -41,6 +42,15 @@ class CamCameras {
   static const uint32_t PHOTO_GAP_MS = 10000;
   static const size_t PHOTOS_WAITING = 4;
 
+  // What the NVR has over a span of the hub's clock, for the Timeline: each of those channels' recordings, and the
+  // motion its log noted on any channel, read over NetIP (reading only) with the saved login, its clock matched to the
+  // hub's. False while another job runs. nvrLookJson gives how it went, and what it found.
+  bool startNvrLook(const std::string& nvrIp, time_t from, time_t to, const std::vector<int>& channels, uint32_t now);
+  std::string nvrLookJson() const;
+  static const time_t LOOK_SPAN_MOST = 6 * 3600;
+  static const int LOOK_LOG_PAGES = 8;            // of 128 entries each; measured: the NVR gives at most 128 an answer
+  int hubChannel() const { return hubChannel_; }  // the NVR's channel for the hub, found by the import; 0 if none
+
   void watch(fd_set& rd, fd_set& wr, int& maxFd) const;
   void service(fd_set& rd, fd_set& wr, uint32_t now);
   bool busy() const { return job_ != NONE; }  // a socket in use, counted with the hub's
@@ -55,9 +65,14 @@ class CamCameras {
   bool restore(const std::string& text);
 
  private:
-  enum Job : uint8_t { NONE, IMPORT, TEST, PHOTO };
-  enum Step : uint8_t { LOGIN, DEVICES, TITLES, CAPABILITIES, PROFILES, SNAPSHOT_URI, PICTURE };
+  enum Job : uint8_t { NONE, IMPORT, TEST, PHOTO, LOOK };
+  enum Step : uint8_t { LOGIN, DEVICES, TITLES, CAPABILITIES, PROFILES, SNAPSHOT_URI, PICTURE, CLOCK, RECORDINGS, LOG };
+  bool startNvr(const std::string& nvrIp, uint32_t now);  // the login, on a new connection; false with no socket
+  bool loggedIn(const CamJsonValue& answer);              // the login's answer: its session, if it was let in
   void importStep(fd_set& rd, fd_set& wr, uint32_t now);
+  void lookStep(fd_set& rd, fd_set& wr, uint32_t now);
+  void finishLook(const std::string& result);
+  std::string lookAsk() const;  // the request for the look's step_
   void importDone(const std::string& titles);
   void finishImport(const std::string& result);
   void testStep(fd_set& rd, fd_set& wr, uint32_t now);
@@ -79,6 +94,20 @@ class CamCameras {
   CamFetch fetch_;  // a camera's
   uint32_t session_ = 0, seq_ = 0;
   std::string sessionId_, devices_, hubIp_;
+  int hubChannel_ = 0;
+  struct Look {
+    time_t from = 0, to = 0;  // the hub's clock
+    std::vector<int> channels;
+    size_t next = 0;                                          // the channel being asked for
+    long long offset = 0;                                     // the hub's clock less the NVR's
+    std::vector<std::pair<int, CamNvrRecording>> recordings;  // by channel, the NVR's clock
+    std::vector<CamNvrMotion> motion;
+    long long logLast = -1;  // the log's last position read
+    int logPages = 0;
+    bool logCut = false;  // more than LOOK_LOG_PAGES pages: the latest entries were left out
+    std::string result;   // "" before any, "looking", "found", or why not, in English
+  };
+  Look look_;
   std::string importResult_;  // "" before any, "looking", "found", or why not, in English
   int found_ = 0;
   int testing_ = 0;  // the camera under test

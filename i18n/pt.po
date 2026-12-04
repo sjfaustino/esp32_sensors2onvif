@@ -4778,3 +4778,24 @@ msgstr "não foi possível ler a resposta do NVR"
 
 msgid "the hub had no connection free; try again"
 msgstr "a central não tinha uma ligação livre; tente de novo"
+
+msgid "the NVR refused the login: bring the cameras in again with its user and password"
+msgstr "o NVR recusou o acesso: volte a trazer as câmaras com o seu utilizador e palavra-passe"
+
+msgid "the hub's clock is not set yet"
+msgstr "o relógio da central ainda não está acertado"
+
+msgid "the hub's clock is not set yet, so it cannot tell which times those are; try again"
+msgstr "o relógio da central ainda não está acertado, por isso não sabe que horas são essas; tente de novo"
+
+msgid "from and to are needed, in seconds since 1970, from no later than to"
+msgstr "são precisos from e to, em segundos desde 1970, sem que from seja depois de to"
+
+msgid "that span is too long: at most 7 days"
+msgstr "esse período é demasiado longo: no máximo 7 dias"
+
+msgid "that span is too long: at most 6 hours"
+msgstr "esse período é demasiado longo: no máximo 6 horas"
+
+msgid "channels: up to 16 of the NVR's channel numbers, 1 to 64, separated by commas"
+msgstr "canais: até 16 números de canal do NVR, de 1 a 64, separados por vírgulas"

@@ -4,6 +4,7 @@
 // NVR never holds up an alert.
 #pragma once
 #include <stdint.h>
+#include <time.h>
 #include <string>
 #include <vector>
 #include "cam_net.h"
@@ -43,6 +44,10 @@ std::string camHttpAuthorization(const std::string& challenge, const std::string
 // WS-Security's UsernameToken header for an ONVIF request: the password as a digest, with nonce (16 bytes) and created.
 std::string camWsseHeader(const std::string& user, const std::string& password, const std::string& nonce, const std::string& created);
 
+// Where an answer's header ends (head, before its last line break) and its body begins: at the first empty line, ended
+// by CRLF or, as some cameras write it, a bare LF (measured: the NVR's GoAhead cameras end with "close\n\n").
+bool camHttpHeadEnd(const std::string& in, size_t& head, size_t& body);
+
 // An HTTP/1.0 request to a camera, GET, or POST with a body: a 401 is answered once with the login it asks for.
 class CamFetch {
  public:
@@ -71,10 +76,11 @@ class CamFetch {
 
 // ---- the NVR's NetIP, reading only ----
 //
-// A 20-byte header, then a JSON body ending in "\n\0". The hub builds only the login (1000), a configuration read
-// (1042) and the channel titles' read (1048): any other message, such as 1506, which restarts the NVR, is refused here,
-// so it can never be sent.
-const uint16_t CAM_NETIP_LOGIN = 1000, CAM_NETIP_CONFIG_GET = 1042, CAM_NETIP_TITLES_GET = 1048;
+// A 20-byte header, then a JSON body ending in "\n\0". The hub builds only the login (1000) and reads: a configuration
+// (1042), the channel titles (1048), the recordings (1440), the log (1442) and the clock (1452). Any other message, such
+// as 1506, which restarts the NVR, or 1450, which sets its clock, is refused here, so it can never be sent.
+const uint16_t CAM_NETIP_LOGIN = 1000, CAM_NETIP_CONFIG_GET = 1042, CAM_NETIP_TITLES_GET = 1048, CAM_NETIP_FILES_GET = 1440, CAM_NETIP_LOG_GET = 1442,
+               CAM_NETIP_TIME_GET = 1452;
 std::string camNetIpHash(const std::string& password);  // the password as the login sends it
 // The message, or empty for one the hub may not send.
 std::string camNetIpMessage(uint32_t session, uint32_t seq, uint16_t id, const std::string& json);
@@ -91,6 +97,28 @@ struct CamNvrCamera {
 // The NVR's cameras from its NetWork.RemoteDeviceV3 and ChannelTitle answers: each enabled channel with a whole IPv4
 // address. titles may be empty, and then each is named for its channel. False when devices is not that answer.
 bool camNvrCameras(const std::string& devices, const std::string& titles, std::vector<CamNvrCamera>& out);
+
+// The NVR's clock, as it writes it ("2026-12-04 19:13:09", its own local time), counted in seconds as though it were UTC;
+// false for anything else. The hub learns how far that is from its own clock by asking the time (1452).
+bool camNvrTimeRead(const std::string& text, time_t& t);
+std::string camNvrTimeText(time_t t);  // and back
+// A recording the NVR keeps, by its clock; motion: one it made for motion ([M]) rather than all the time ([R]).
+struct CamNvrRecording {
+  time_t begin = 0, end = 0;
+  bool motion = false;
+};
+// The recordings in an OPFileQuery answer (1441). A channel with none answers with no list: an empty one, still true.
+// False when it is not that answer.
+bool camNvrRecordings(const std::string& answer, std::vector<CamNvrRecording>& out);
+// A motion entry of the NVR's log, as "MotionDetect,9": its channel, from 1, starting or stopping, by the NVR's clock.
+struct CamNvrMotion {
+  time_t at = 0;
+  int channel = 0;
+  bool start = false;
+};
+// The motion entries of an OPLogQuery answer (1443), added to out; entries: how many it held, motion or not, and last
+// the position of the last, for the next page. False when it is not that answer.
+bool camNvrLog(const std::string& answer, std::vector<CamNvrMotion>& out, size_t& entries, long long& last);
 
 // The picture address an ONVIF camera gives in its GetSnapshotUri answer, or empty, as many give none.
 std::string camOnvifSnapshotUri(const std::string& answer);

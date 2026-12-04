@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <algorithm>
 #include "cam_auth.h"
 #include "cam_frames.h"
 #include "cam_net.h"
@@ -14,6 +15,65 @@
 #include "cam_web.h"
 #include "cam_server_internal.h"
 #include "cam_web_checks.h"
+
+// ---- the Timeline: the path someone took, on the floor plan ----
+
+bool CamWeb::timelineSpan(HttpConn& c, const std::string& fromText, const std::string& toText, time_t most, time_t& from, time_t& to) {
+  long long f = 0, t = 0;
+  if (chip_->wallTime() < CAM_CLOCK_VALID_AFTER) {
+    c.out = jsonFail(503, "the hub's clock is not set yet, so it cannot tell which times those are; try again");
+  } else if (!camNumberIn(fromText, (long long)CAM_CLOCK_VALID_AFTER, 4102444800LL, f) ||
+             !camNumberIn(toText, (long long)CAM_CLOCK_VALID_AFTER, 4102444800LL, t) || t < f) {
+    c.out = jsonFail(400, "from and to are needed, in seconds since 1970, from no later than to");
+  } else if (t - f > (long long)most) {
+    c.out = most > 86400 ? jsonFail(400, "that span is too long: at most 7 days") : jsonFail(400, "that span is too long: at most 6 hours");
+  } else {
+    from = (time_t)f;
+    to = (time_t)t;
+    return true;
+  }
+  return false;
+}
+
+// The activations that happened from ?from= to ?to=: read a few records a pass, so the page asks again until it is
+// no longer "reading". Another span asked for meanwhile starts over.
+void CamWeb::getTimeline(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  time_t from = 0, to = 0;
+  if (!timelineSpan(c, queryParam(r.target, "from"), queryParam(r.target, "to"), CamTimeline::SPAN_MOST, from, to)) return;
+  timeline_.ask(alarm_.log(), from, to);
+  reply(c, 200, JSON_TYPE, timeline_.json());
+}
+
+// What the NVR has over a span: the recordings of channels (as "6,12") and its log's motion, read once the hub's other
+// work with the NVR and the cameras allows; GET /api/timeline/nvr says how it went.
+void CamWeb::postTimelineNvr(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  time_t from = 0, to = 0;
+  if (!timelineSpan(c, r.field("from"), r.field("to"), CamCameras::LOOK_SPAN_MOST, from, to)) return;
+  std::vector<int> channels;
+  std::string list = r.field("channels");
+  size_t at = 0;
+  while (at < list.size()) {
+    size_t comma = list.find(',', at);
+    if (comma == std::string::npos) comma = list.size();
+    int channel = 0;
+    if (!camNumberIn(list.substr(at, comma - at), 1, 64, channel) || channels.size() >= 16) {
+      c.out = jsonFail(400, "channels: up to 16 of the NVR's channel numbers, 1 to 64, separated by commas");
+      return;
+    }
+    if (std::find(channels.begin(), channels.end(), channel) == channels.end()) channels.push_back(channel);
+    at = comma + 1;
+  }
+  if (events_.nvrIp().empty())
+    c.out = jsonFail(400, "save the NVR's address first");
+  else if (!cameras_.startNvrLook(events_.nvrIp(), from, to, channels, millis_()))
+    c.out = jsonFail(409, "the hub is busy with the cameras; try again in a moment");
+  else
+    c.out = jsonOk(JSON_OK);
+}
+
+void CamWeb::getTimelineNvr(const ApiRequest& r) { reply(r.c, 200, JSON_TYPE, cameras_.nvrLookJson()); }
 
 void CamWeb::getEvents(const ApiRequest& r) {
   HttpConn& c = r.c;

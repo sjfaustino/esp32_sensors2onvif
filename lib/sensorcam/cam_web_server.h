@@ -17,6 +17,7 @@
 #include "cam_storage.h"
 #include "cam_video.h"
 #include "cam_cameras.h"
+#include "cam_timeline.h"
 #include "cam_webhook.h"
 
 // The parts the web side serves, all owned by SensorCamServer. cfg holds the start-up settings, which never change.
@@ -179,6 +180,12 @@ class CamWeb {
   void getEspnow(const ApiRequest& r);
   void getEvents(const ApiRequest& r);
   void getEventsCsv(const ApiRequest& r);
+  void getTimeline(const ApiRequest& r);
+  void postTimelineNvr(const ApiRequest& r);
+  void getTimelineNvr(const ApiRequest& r);
+  // from and to, as given, checked against the hub's clock and the longest span (7 days, or 6 hours for the NVR); else
+  // false, with the reply saying why.
+  bool timelineSpan(HttpConn& c, const std::string& fromText, const std::string& toText, time_t most, time_t& from, time_t& to);
   void getInfo(const ApiRequest& r);
   void getLive(const ApiRequest& r);
   void getLiveFrame(const ApiRequest& r);
@@ -262,6 +269,7 @@ class CamWeb {
   CamVideo& video_;
   CamWebhookSender& webhook_;
   CamCameras& cameras_;
+  CamTimeline timeline_;
   CamMemoryFailures& failures_;
   std::function<std::string()> localIp_;
   std::function<uint32_t()> millis_;

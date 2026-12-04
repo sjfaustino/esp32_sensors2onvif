@@ -183,6 +183,19 @@ bool CamFetch::start(const HttpUrl& url, const std::string& user, const std::str
   return true;
 }
 
+bool camHttpHeadEnd(const std::string& in, size_t& head, size_t& body) {
+  for (size_t i = in.find('\n'); i != std::string::npos; i = in.find('\n', i + 1)) {
+    size_t next = i + 1;
+    if (next < in.size() && in[next] == '\r') next++;
+    if (next < in.size() && in[next] == '\n') {
+      head = i > 0 && in[i - 1] == '\r' ? i - 1 : i;
+      body = next + 1;
+      return true;
+    }
+  }
+  return false;
+}
+
 bool CamFetch::service(bool readable, bool writable, uint32_t now) {
   if (!busy_) return false;
   CamExchange::State s = x_.service(readable, writable, now, nullptr);
@@ -193,7 +206,8 @@ bool CamFetch::service(bool readable, bool writable, uint32_t now) {
   }
   if (s != CamExchange::DONE) return false;
   std::string& in = x_.answer();
-  size_t head = in.find("\r\n\r\n");
+  size_t head = std::string::npos, body = 0;
+  camHttpHeadEnd(in, head, body);
   if (in.compare(0, 7, "HTTP/1.") != 0 || in.size() < 12 || head == std::string::npos) {
     why_ = "the answer was not HTTP";
     busy_ = false;
@@ -223,7 +237,7 @@ bool CamFetch::service(bool readable, bool writable, uint32_t now) {
   }
   status_ = status;
   type_ = headerValue(headers, "content-type");
-  body_.assign(in, head + 4, std::string::npos);
+  body_.assign(in, body, std::string::npos);
   std::string().swap(in);
   busy_ = false;
   return true;
@@ -248,7 +262,8 @@ static void put32(std::string& s, uint32_t v) {
 }
 
 std::string camNetIpMessage(uint32_t session, uint32_t seq, uint16_t id, const std::string& json) {
-  if (id != CAM_NETIP_LOGIN && id != CAM_NETIP_CONFIG_GET && id != CAM_NETIP_TITLES_GET)
+  if (id != CAM_NETIP_LOGIN && id != CAM_NETIP_CONFIG_GET && id != CAM_NETIP_TITLES_GET && id != CAM_NETIP_FILES_GET && id != CAM_NETIP_LOG_GET &&
+      id != CAM_NETIP_TIME_GET)
     return std::string();  // reading only: never anything that changes the NVR
   std::string m;
   m += (char)0xFF;
@@ -305,6 +320,74 @@ bool camNvrCameras(const std::string& devices, const std::string& titles, std::v
     cam.user = dec.get("UserName").text;
     cam.password = dec.get("PassWord").text;
     out.push_back(cam);
+  }
+  return true;
+}
+
+// Days since 1970-01-01 of a date in the proleptic Gregorian calendar (Howard Hinnant's days_from_civil).
+static long long daysFromCivil(long long y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  long long era = (y >= 0 ? y : y - 399) / 400;
+  unsigned yoe = (unsigned)(y - era * 400);
+  unsigned doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + (long long)doe - 719468;
+}
+
+bool camNvrTimeRead(const std::string& text, time_t& t) {
+  static const char SHAPE[] = "0000-00-00 00:00:00";
+  if (text.size() != sizeof(SHAPE) - 1) return false;
+  for (size_t i = 0; i < text.size(); i++)
+    if (SHAPE[i] == '0' ? !isdigit((unsigned char)text[i]) : text[i] != SHAPE[i]) return false;
+  auto field = [&](size_t at, size_t len) {
+    int v = 0;
+    for (size_t i = at; i < at + len; i++) v = v * 10 + (text[i] - '0');
+    return v;
+  };
+  int year = field(0, 4), month = field(5, 2), day = field(8, 2), hour = field(11, 2), minute = field(14, 2), second = field(17, 2);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return false;
+  t = (time_t)(daysFromCivil(year, (unsigned)month, (unsigned)day) * 86400 + hour * 3600 + minute * 60 + second);
+  return true;
+}
+
+std::string camNvrTimeText(time_t t) {
+  struct tm* u = gmtime(&t);
+  char b[32];
+  if (!u || !strftime(b, sizeof(b), "%Y-%m-%d %H:%M:%S", u)) return std::string();
+  return b;
+}
+
+bool camNvrRecordings(const std::string& answer, std::vector<CamNvrRecording>& out) {
+  out.clear();
+  CamJsonValue v;
+  if (!camJsonParse(answer, v) || v.get("Name").text != "OPFileQuery") return false;
+  for (const CamJsonValue& f : v.get("OPFileQuery").items) {
+    CamNvrRecording r;
+    if (!camNvrTimeRead(f.get("BeginTime").text, r.begin) || !camNvrTimeRead(f.get("EndTime").text, r.end) || r.end < r.begin) continue;
+    r.motion = f.get("FileName").text.find("[M]") != std::string::npos;
+    out.push_back(r);
+  }
+  return true;
+}
+
+bool camNvrLog(const std::string& answer, std::vector<CamNvrMotion>& out, size_t& entries, long long& last) {
+  CamJsonValue v;
+  entries = 0;
+  if (!camJsonParse(answer, v) || v.get("Name").text != "OPLogQuery") return false;
+  for (const CamJsonValue& e : v.get("OPLogQuery").items) {
+    entries++;
+    if (e.get("Position").type == CamJsonValue::NUMBER && e.get("Position").number > last) last = e.get("Position").number;
+    const std::string& data = e.get("Data").text;
+    const std::string& type = e.get("Type").text;
+    static const char MOTION[] = "MotionDetect,";
+    int channel = 0;
+    CamNvrMotion m;
+    if (data.compare(0, sizeof(MOTION) - 1, MOTION) != 0 || !camNumber(data.substr(sizeof(MOTION) - 1), channel) || channel < 1 || channel > 64 ||
+        (type != "EventStart" && type != "EventStop") || !camNvrTimeRead(e.get("Time").text, m.at))
+      continue;
+    m.channel = channel;
+    m.start = type == "EventStart";
+    out.push_back(m);
   }
   return true;
 }

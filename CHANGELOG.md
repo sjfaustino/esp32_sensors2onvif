@@ -18,7 +18,8 @@ before that, a new minor version may change settings or the messages.
   logins are kept on the hub, never shown, and carried only in the sealed backup.
 - A photo follows each alert in Telegram: a sensor whose **Camera to look at** is one of those cameras sends its picture
   after the alert's message, captioned with the alert. The message never waits for it; a camera sends at most one every
-  10 seconds, and an alert from the past none.
+  10 seconds, and an alert from the past none. Cameras that answer ONVIF only with their login, and GoAhead cameras,
+  which give their picture at `/snapshot.cgi` and end their answer's header with a bare line feed, are found too.
 
 ### Removed
 

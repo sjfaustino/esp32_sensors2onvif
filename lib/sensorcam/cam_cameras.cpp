@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <map>
 #include "cam_backup.h"
+#include "cam_events.h"
 #include "cam_hex.h"
 #include "cam_json.h"
 #include "cam_json_read.h"
@@ -17,7 +18,7 @@ static const char SOAP_TYPE[] = "application/soap+xml; charset=utf-8";
 
 // ---- the file: "nvr.user=", "nvr.password=", and each camera's "<channel>.<field>=", each value %-escaped ----
 
-static bool readText(const std::string& text, std::vector<CamCamera>& cameras, std::string& user, std::string& password) {
+static bool readText(const std::string& text, std::vector<CamCamera>& cameras, std::string& user, std::string& password, int& hub) {
   std::map<int, CamCamera> by;
   bool ok = camKeyLines(text, [&](const std::string& key, const std::string& raw) {
     std::string value;
@@ -30,6 +31,7 @@ static bool readText(const std::string& text, std::vector<CamCamera>& cameras, s
       password = value;
       return true;
     }
+    if (key == "nvr.hub") return camNumber(value, hub) && hub >= 0 && hub <= 64;
     size_t dot = key.find('.');
     int channel = 0;
     if (dot == std::string::npos || !camNumber(key.substr(0, dot), channel) || channel < 1 || channel > 64) return false;
@@ -63,6 +65,7 @@ static bool readText(const std::string& text, std::vector<CamCamera>& cameras, s
 
 std::string CamCameras::fileText() const {
   std::string out = "nvr.user=" + camBackupEscape(nvrUser_) + "\nnvr.password=" + camBackupEscape(nvrPassword_) + "\n";
+  if (hubChannel_) out += "nvr.hub=" + std::to_string(hubChannel_) + "\n";
   for (const CamCamera& c : cameras_) {
     std::string n = std::to_string(c.channel) + ".";
     out += n + "name=" + camBackupEscape(c.name) + "\n" + n + "ip=" + camBackupEscape(c.ip) + "\n" + n + "port=" + std::to_string(c.port) + "\n";
@@ -75,7 +78,7 @@ std::string CamCameras::fileText() const {
 
 void CamCameras::begin() {
   std::string text;
-  if (storage_.readFile(FILE, text, 32768)) readText(text, cameras_, nvrUser_, nvrPassword_);
+  if (storage_.readFile(FILE, text, 32768)) readText(text, cameras_, nvrUser_, nvrPassword_, hubChannel_);
 }
 
 bool CamCameras::save() {
@@ -86,10 +89,12 @@ bool CamCameras::save() {
 bool CamCameras::restore(const std::string& text) {
   std::vector<CamCamera> cameras;
   std::string user = "admin", password;
-  if (!readText(text, cameras, user, password)) return false;
+  int hub = 0;
+  if (!readText(text, cameras, user, password, hub)) return false;
   cameras_.swap(cameras);
   nvrUser_ = user;
   nvrPassword_ = password;
+  hubChannel_ = hub;
   return save();
 }
 
@@ -110,7 +115,7 @@ std::string CamCameras::randomText(int bytes) {
 }
 
 void CamCameras::watch(fd_set& rd, fd_set& wr, int& maxFd) const {
-  if (job_ == IMPORT) x_.watch(rd, wr, maxFd);
+  if (job_ == IMPORT || job_ == LOOK) x_.watch(rd, wr, maxFd);
   if (job_ == TEST || job_ == PHOTO) fetch_.watch(rd, wr, maxFd);
 }
 
@@ -122,6 +127,13 @@ bool CamCameras::startImport(const std::string& nvrIp, const std::string& hubIp,
   hubIp_ = hubIp;
   nvrUser_ = user;
   if (!keepPassword) nvrPassword_ = password;
+  importResult_ = "looking";
+  job_ = IMPORT;
+  if (!startNvr(nvrIp, now)) finishImport("the hub had no connection free; try again");
+  return true;
+}
+
+bool CamCameras::startNvr(const std::string& nvrIp, uint32_t now) {
   std::string login;
   CamJson(login)
       .object()
@@ -132,11 +144,15 @@ bool CamCameras::startImport(const std::string& nvrIp, const std::string& hubIp,
       .end();
   session_ = 0;
   seq_ = 0;
-  importResult_ = "looking";
-  job_ = IMPORT;
   step_ = LOGIN;
-  if (!x_.start(nvrIp, NVR_PORT, camNetIpMessage(0, 0, CAM_NETIP_LOGIN, login), now, NVR_WAIT_MS))
-    finishImport("the hub had no connection free; try again");
+  return x_.start(nvrIp, NVR_PORT, camNetIpMessage(0, 0, CAM_NETIP_LOGIN, login), now, NVR_WAIT_MS);
+}
+
+bool CamCameras::loggedIn(const CamJsonValue& answer) {
+  long long ret = answer.get("Ret").number;
+  if (ret != 100 && ret != 515) return false;
+  sessionId_ = answer.get("SessionID").text;
+  session_ = (uint32_t)strtoul(sessionId_.c_str(), nullptr, 16);
   return true;
 }
 
@@ -168,13 +184,10 @@ void CamCameras::importStep(fd_set& rd, fd_set& wr, uint32_t now) {
   std::string ask;
   uint16_t read = CAM_NETIP_CONFIG_GET;
   if (step_ == LOGIN) {
-    long long ret = v.get("Ret").number;
-    if (ret != 100 && ret != 515) {
+    if (!loggedIn(v)) {
       finishImport("the NVR refused the login: check its user and password");
       return;
     }
-    sessionId_ = v.get("SessionID").text;
-    session_ = (uint32_t)strtoul(sessionId_.c_str(), nullptr, 16);
     CamJson(ask).object().str("Name", "NetWork.RemoteDeviceV3").str("SessionID", sessionId_).end();
     step_ = DEVICES;
   } else if (step_ == DEVICES) {
@@ -196,8 +209,12 @@ void CamCameras::importDone(const std::string& titles) {
     return;
   }
   std::vector<CamCamera> next;
+  hubChannel_ = 0;
   for (const CamNvrCamera& f : found) {
-    if (f.ip == hubIp_) continue;
+    if (f.ip == hubIp_) {
+      hubChannel_ = f.channel;  // the Timeline reads the NVR's log of the hub's alerts by it
+      continue;
+    }
     CamCamera c;
     c.channel = f.channel;
     c.name = f.name;
@@ -213,6 +230,123 @@ void CamCameras::importDone(const std::string& titles) {
   cameras_.swap(next);
   found_ = (int)cameras_.size();
   finishImport(save() ? "found" : "found the cameras, but could not save them; storage may be full");
+}
+
+// ---- what the NVR has over a span, for the Timeline ----
+
+bool CamCameras::startNvrLook(const std::string& nvrIp, time_t from, time_t to, const std::vector<int>& channels, uint32_t now) {
+  if (job_ != NONE) return false;
+  look_ = Look();
+  look_.from = from;
+  look_.to = to;
+  look_.channels = channels;
+  look_.result = "looking";
+  job_ = LOOK;
+  if (!startNvr(nvrIp, now)) finishLook("the hub had no connection free; try again");
+  return true;
+}
+
+void CamCameras::finishLook(const std::string& result) {
+  x_.close();
+  look_.result = result;
+  job_ = NONE;
+}
+
+std::string CamCameras::lookAsk() const {
+  // A minute either side, so a recording or a motion entry around an activation at the span's edge still comes.
+  std::string begin = camNvrTimeText(look_.from - 60 - (time_t)look_.offset), end = camNvrTimeText(look_.to + 60 - (time_t)look_.offset);
+  std::string ask;
+  CamJson j(ask);
+  if (step_ == CLOCK) {
+    j.object().str("Name", "OPTimeQuery");
+  } else if (step_ == RECORDINGS) {
+    j.object().str("Name", "OPFileQuery").object("OPFileQuery").str("BeginTime", begin).str("EndTime", end);
+    j.num("Channel", look_.channels[look_.next] - 1).str("DriverTypeMask", "0x0000FFFF").str("Event", "*");
+    j.str("StreamType", "0x00000000").str("Type", "h264").end();
+  } else {
+    j.object().str("Name", "OPLogQuery").object("OPLogQuery").str("BeginTime", begin).str("EndTime", end);
+    j.num("LogPosition", look_.logLast + 1).str("Type", "LogAll").end();
+  }
+  j.str("SessionID", sessionId_).end();
+  return ask;
+}
+
+// Login, then the NVR's clock, then each channel's recordings, then its log a page at a time, on one connection.
+void CamCameras::lookStep(fd_set& rd, fd_set& wr, uint32_t now) {
+  int fd = x_.fd();
+  CamExchange::State s = x_.service(fd >= 0 && FD_ISSET(fd, &rd), fd >= 0 && FD_ISSET(fd, &wr), now, camNetIpComplete);
+  if (s == CamExchange::FAILED) {
+    finishLook(step_ == LOGIN ? "could not reach the NVR" : "the NVR stopped answering");
+    return;
+  }
+  if (s != CamExchange::DONE) return;
+  uint16_t id = 0;
+  std::string json;
+  CamJsonValue v;
+  camNetIpRead(x_.answer(), id, json);
+  if (step_ == LOGIN) {
+    camJsonParse(json, v);
+    if (!loggedIn(v)) {
+      finishLook("the NVR refused the login: bring the cameras in again with its user and password");
+      return;
+    }
+    step_ = CLOCK;
+  } else if (step_ == CLOCK) {
+    camJsonParse(json, v);
+    time_t nvr = 0, hub = chip_.wallTime();
+    if (!camNvrTimeRead(v.get("OPTimeQuery").text, nvr)) {
+      finishLook("the NVR's answer could not be read");
+      return;
+    }
+    if (hub < CAM_CLOCK_VALID_AFTER) {
+      finishLook("the hub's clock is not set yet");
+      return;
+    }
+    look_.offset = (long long)hub - (long long)nvr;
+    step_ = look_.channels.empty() ? LOG : RECORDINGS;
+  } else if (step_ == RECORDINGS) {
+    std::vector<CamNvrRecording> found;
+    if (!camNvrRecordings(json, found)) {
+      finishLook("the NVR's answer could not be read");
+      return;
+    }
+    for (const CamNvrRecording& r : found) look_.recordings.push_back({look_.channels[look_.next], r});
+    if (++look_.next >= look_.channels.size()) step_ = LOG;
+  } else {
+    size_t entries = 0;
+    if (!camNvrLog(json, look_.motion, entries, look_.logLast)) {
+      finishLook("the NVR's answer could not be read");
+      return;
+    }
+    bool full = entries >= 128;
+    if (!full || ++look_.logPages >= LOOK_LOG_PAGES) {
+      look_.logCut = full;
+      finishLook("found");
+      return;
+    }
+  }
+  uint16_t ask = step_ == CLOCK ? CAM_NETIP_TIME_GET : step_ == RECORDINGS ? CAM_NETIP_FILES_GET : CAM_NETIP_LOG_GET;
+  x_.again(camNetIpMessage(session_, ++seq_, ask, lookAsk()), now, NVR_WAIT_MS);
+}
+
+std::string CamCameras::nvrLookJson() const {
+  std::string out;
+  CamJson j(out);
+  time_t off = (time_t)look_.offset;
+  j.object().str("state", look_.result).num("hubChannel", hubChannel_).flag("busy", job_ != NONE);
+  j.str("from", look_.from > 0, iso(look_.from)).str("to", look_.to > 0, iso(look_.to)).flag("logCut", look_.logCut);
+  j.num("clockOffset", look_.result == "found", look_.offset).array("recordings");
+  for (const auto& r : look_.recordings)
+    j.object()
+        .num("channel", r.first)
+        .str("begin", iso(r.second.begin + off))
+        .str("end", iso(r.second.end + off))
+        .flag("motion", r.second.motion)
+        .end();
+  j.end().array("motion");
+  for (const CamNvrMotion& m : look_.motion) j.object().num("channel", m.channel).str("at", iso(m.at + off)).flag("start", m.start).end();
+  j.end().end().finish();
+  return out;
 }
 
 // ---- finding a camera's picture ----
@@ -431,12 +565,14 @@ void CamCameras::service(fd_set& rd, fd_set& wr, uint32_t now) {
     testStep(rd, wr, now);
   else if (job_ == PHOTO)
     photoStep(rd, wr, now);
+  else if (job_ == LOOK)
+    lookStep(rd, wr, now);
 }
 
 std::string CamCameras::pageJson() const {
   std::string out;
   CamJson j(out);
-  j.object().str("nvrUser", nvrUser_).flag("nvrPassword", !nvrPassword_.empty()).flag("busy", job_ != NONE);
+  j.object().str("nvrUser", nvrUser_).flag("nvrPassword", !nvrPassword_.empty()).flag("busy", job_ != NONE).num("hubChannel", hubChannel_);
   j.num("testing", job_ == TEST ? testing_ : 0).str("import", importResult_).num("found", found_).str("photo", photoResult_);
   j.num("pictureChannel", picture_.empty() ? 0 : pictureChannel_).num("pictureSize", (long long)picture_.size()).array("cameras");
   for (const CamCamera& c : cameras_) {
