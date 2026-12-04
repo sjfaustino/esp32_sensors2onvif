@@ -159,6 +159,8 @@
       },
       null,
       (n) => (numbers.get(keyOf(n)) || []).join(" "),
+      // crowded: a sensor of the incident shows only its steps' numbers, its name in its title
+      (n) => (numbers.has(keyOf(n)) ? numbers.get(keyOf(n)).join(" ") : null),
     );
     await path(upTo);
     const off = [...new Set(inc.map((s) => s.sensor))].filter((k) => !plan.placeOf(k));
@@ -224,15 +226,16 @@
       const ux = (b.x - a.x) / len,
         uy = (b.y - a.y) / len,
         side = 5 * scale; // each a little to its right, so there and back again are two arrows, not one line
-      add("line", {
-        x1: a.x + ux * clear - uy * side,
-        y1: a.y + uy * clear + ux * side,
-        x2: b.x - ux * clear - uy * side,
-        y2: b.y - uy * clear + ux * side,
-        "stroke-width": 3 * scale,
-        opacity: i == points.length - 1 ? 1 : 0.45,
-        "marker-end": "url(#tlArrow)",
-      });
+      const ends = {
+          x1: a.x + ux * clear - uy * side,
+          y1: a.y + uy * clear + ux * side,
+          x2: b.x - ux * clear - uy * side,
+          y2: b.y - uy * clear + ux * side,
+        },
+        arrow = add("g", { opacity: i == points.length - 1 ? 1 : 0.55 });
+      // A light edge under each, so it shows on a busy picture such as a photo from above, as on a plain drawing.
+      add("line", { ...ends, class: "halo", "stroke-width": 8 * scale }, arrow);
+      add("line", { ...ends, "stroke-width": 4 * scale, "marker-end": "url(#tlArrow)" }, arrow);
     }
     wrap.insertBefore(svg, img.nextSibling); // under the spots, so their labels stay readable
   }

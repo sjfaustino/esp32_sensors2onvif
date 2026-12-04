@@ -282,7 +282,8 @@ problem, grey until it is first heard. **Choose a picture** takes any image, suc
 screenshot of a map; the browser makes it a JPEG of at most 30 KB, as the hub keeps it in its picture buffer, smaller
 and coarser until it fits. Then choose each sensor and tap where it is. The hub keeps the picture as `plan.jpg` and the
 places as `plan.json`, at the top of its storage, and a full backup carries both. Tapping a sensor on the plan opens its
-page.
+page. Where sensors sit close together, a label that would cover another shows only its initials, or on the Timeline
+its step numbers, and moves aside until it is clear; its whole name shows when you point at it.
 
 Under the plan, **Show how well the hub hears each one** colours each sensor by its node's signal instead, in the steps
 the pages and the node's light use: strong, good, fair, or weak (below -80 dBm, or weak on average), each spot with its

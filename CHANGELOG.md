@@ -24,7 +24,10 @@ before that, a new minor version may change settings or the messages.
   apart), each sensor numbered in the order it fired, arrows from each to the next, and **Play** to go through it. Each
   is placed when it happened, so one a node sent later falls where it belongs. For a sensor with a camera, the hub asks
   the NVR, reading only, whether that camera was recording then and saw motion too, and whether the NVR had the alert,
-  its clock matched to the hub's. **Show the path** by an alert on the Events page and the Overview opens it.
+  its clock matched to the hub's. **Show the path** by an alert on the Events page and the Overview opens it. Its
+  arrows have a light edge, so they show on a photo from above as on a drawing.
+- On the floor plan, the Timeline and the walk test, a sensor's label that would cover another shows its initials (on
+  the Timeline, its step numbers) and moves aside until it is clear, its whole name in its title.
 
 ### Removed
 

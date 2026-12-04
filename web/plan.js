@@ -31,8 +31,9 @@ const plan = (() => {
   const labelOf = (n) => n.name || keyOf(n);
 
   // stateOf: "alert", "problem", "never", "fired", "waiting" or "ok"; or "strong", "good", "fair", "weak". onClick gets
-  // the click in thousandths; textOf a spot's words (its name by default).
-  async function draw(box, sensors, stateOf, onClick, textOf) {
+  // the click in thousandths; textOf a spot's words (its name by default); shortOf what a spot shows when crowded, its
+  // whole words then in its title (its name's initials when it gives none).
+  async function draw(box, sensors, stateOf, onClick, textOf, shortOf) {
     if (!box) return;
     if (!loaded) await load();
     if (!image) {
@@ -60,19 +61,82 @@ const plan = (() => {
       : null;
     img.style.cursor = onClick ? "crosshair" : "";
     wrap.querySelectorAll(".spot").forEach((s) => s.remove());
+    const drawn = [];
     for (const n of sensors) {
       const p = spots[keyOf(n)];
       if (!p) continue;
-      const more = textOf ? textOf(n) : "";
-      wrap.append(
-        el("a", {
-          className: "spot " + stateOf(n),
-          href: "#sensor:" + keyOf(n),
-          style: "left:" + p[0] / 10 + "%;top:" + p[1] / 10 + "%",
-          title: more ? labelOf(n) + ": " + more : labelOf(n),
-          textContent: more ? labelOf(n) + " " + more : labelOf(n),
-        }),
-      );
+      const more = textOf ? textOf(n) : "",
+        state = stateOf(n);
+      const a = el("a", {
+        className: "spot " + state,
+        href: "#sensor:" + keyOf(n),
+        style: "left:" + p[0] / 10 + "%;top:" + p[1] / 10 + "%",
+        title: more ? labelOf(n) + ": " + more : labelOf(n),
+        textContent: more ? labelOf(n) + " " + more : labelOf(n),
+      });
+      wrap.append(a);
+      drawn.push({ a, state, short: (shortOf && shortOf(n)) || initials(labelOf(n)) });
+    }
+    if (!img.complete) await img.decode().catch(() => {});
+    declutter(wrap, drawn);
+  }
+
+  const initials = (name) =>
+    name
+      .split(/[\s/-]+/)
+      .filter(Boolean)
+      .map((w) => w[0])
+      .join("")
+      .slice(0, 3)
+      .toUpperCase();
+  const FIRST = ["alert", "fired", "waiting", "problem"]; // what matters most keeps its place and its words
+
+  // Spots whose labels would cover each other: in order of what matters most, each that would cover one already
+  // placed shows its short form instead, then moves above, below or beside its place until it is clear; one that
+  // cannot be cleared stays where it is.
+  function declutter(wrap, drawn) {
+    if (!wrap.getBoundingClientRect().width) return; // not shown, so nothing can be measured
+    const rank = (d) => (FIRST.includes(d.state) ? FIRST.indexOf(d.state) : FIRST.length);
+    const placed = [],
+      covers = (r) =>
+        placed.some(
+          (p) => r.left < p.right + 2 && r.right > p.left - 2 && r.top < p.bottom + 2 && r.bottom > p.top - 2,
+        );
+    for (const d of drawn.slice().sort((x, y) => rank(x) - rank(y))) {
+      let r = d.a.getBoundingClientRect();
+      if (covers(r)) {
+        d.a.textContent = d.short;
+        r = d.a.getBoundingClientRect();
+      }
+      if (covers(r)) {
+        const h = r.height + 3,
+          w = r.width + 3,
+          tries = [
+            [0, -h],
+            [0, h],
+            [w, 0],
+            [-w, 0],
+            [w, -h],
+            [-w, -h],
+            [w, h],
+            [-w, h],
+          ];
+        let clear = false;
+        for (const [dx, dy] of tries) {
+          d.a.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))"; // not words
+          const t = d.a.getBoundingClientRect();
+          if (!covers(t)) {
+            r = t;
+            clear = true;
+            break;
+          }
+        }
+        if (!clear) {
+          d.a.style.transform = "";
+          r = d.a.getBoundingClientRect();
+        }
+      }
+      placed.push(r);
     }
   }
   // Where a sensor is on the plan, [x, y] in thousandths, once draw has read the places; undefined if it is not on it.

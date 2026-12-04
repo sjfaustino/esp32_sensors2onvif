@@ -23,6 +23,7 @@
   --danger: #b3261e; /* errors, and buttons that delete */
   --danger-border: #e0b4b0;
   --accent: #3b6fd4; /* progress bars and the main button */
+  --path-halo: #fff; /* the edge under the Timeline's arrows, over the plan's picture */
   --ok-bg: #e6f4ea; /* the status line: all good */
   --ok-text: #1e6b34;
   --attention-bg: #fdf3d8; /* needs attention */
@@ -84,6 +85,7 @@
     --danger: #f28b82;
     --danger-border: #6b2f2a;
     --accent: #3b6fd4;
+    --path-halo: #fff;
     --ok-bg: #173a22;
     --ok-text: #a8dab5;
     --attention-bg: #3d3114;
@@ -640,8 +642,14 @@ h2.sub {
   stroke: var(--accent);
   stroke-linecap: round;
 }
+.planPath line.halo {
+  stroke: var(--path-halo);
+}
 .planPath marker path {
   fill: var(--accent);
+  stroke: var(--path-halo);
+  stroke-width: 1.5;
+  paint-order: stroke;
 }
 .tlPlayer input[type="range"] {
   flex: 1;

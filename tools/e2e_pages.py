@@ -556,8 +556,8 @@ def test_the_timeline(page):
         spots = dict(page.eval_on_selector_all('#tlPlan .spot', 'ss => ss.map(s => [s.getAttribute("href").slice(8), s.innerText])'))
         check("each sensor's spot has its steps' numbers", spots.get(second, '').endswith(f'{last - 3} {last}')
               and spots.get(fourth, '').endswith(str(last - 1)), spots)
-        check('an arrow from each sensor on the plan to the next', page.locator('#tlPlan .planPath line').count() == 2,
-              page.locator('#tlPlan .planPath line').count())
+        check('an arrow from each sensor on the plan to the next', page.locator('#tlPlan .planPath line:not(.halo)').count() == 2,
+              page.locator('#tlPlan .planPath line:not(.halo)').count())
         check('a sensor not on the plan is named under it', third in page.text_content('#tlOff'), page.text_content('#tlOff'))
         page.click('#tlPlay')
         check('Play starts from the first step', page_wait(page, lambda: page.text_content('#tlAt').startswith('1 / ')), page.text_content('#tlAt'))
@@ -574,6 +574,36 @@ def test_the_timeline(page):
         api('DELETE', '/api/file?path=plan.json')
         for p in made:
             api('DELETE', f'/api/file?path={p}')
+
+
+def test_crowded_spots_stay_readable(page):
+    """Two sensors placed almost on one another: the one drawn second shows its short form and moves until it covers
+    nothing, its whole name kept in its title."""
+    other = f'{A}/2'
+    made = api('POST', f'/api/mkdir?path={other}')[0] == 200
+    page.goto(URL + '#overview')
+    page.wait_for_selector('#armPanel')
+    jpeg = base64.b64decode(page.evaluate("""() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+        const g = c.getContext('2d'); g.fillStyle = '#ddd'; g.fillRect(0, 0, 400, 300); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }"""))
+    try:
+        api('PUT', '/api/file?path=plan.jpg', jpeg)
+        api('PUT', '/api/file?path=plan.json', json.dumps({SENSOR: [500, 500], other: [505, 505]}))
+        api('POST', f'/api/sensor-settings?path={other}', 'name=Back%20garden%20gate')
+        page.goto(URL + '#plan')
+        page.wait_for_selector('#planBox .spot >> nth=1')
+        page.wait_for_timeout(500)
+        boxes = page.eval_on_selector_all('#planBox .spot', '''ss => ss.map(s => { const r = s.getBoundingClientRect();
+            return [s.innerText, s.title, r.left, r.top, r.right, r.bottom]; })''')
+        a, b = boxes
+        apart = a[4] <= b[2] or b[4] <= a[2] or a[5] <= b[3] or b[5] <= a[3]
+        check('crowded spots do not cover each other', apart, boxes)
+        check('the second shows its short form, its whole name in its title',
+              any(x[0] == 'BGG' and x[1] == 'Back garden gate' for x in boxes), boxes)
+    finally:
+        api('DELETE', '/api/file?path=plan.jpg')
+        api('DELETE', '/api/file?path=plan.json')
+        if made:
+            api('DELETE', f'/api/file?path={other}')
 
 
 def test_the_floor_plan_by_signal(page):
@@ -1295,6 +1325,7 @@ def page_cases(nvr, storage):
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
         ('the_floor_plan_by_signal', on_page(test_the_floor_plan_by_signal)),
         ('the_timeline', on_page(test_the_timeline)),
+        ('crowded_spots_stay_readable', on_page(test_crowded_spots_stay_readable)),
         ('the_encoders_worker_may_do_what_it_does', on_page(test_the_encoders_worker_may_do_what_it_does)),
         ('status_lights', on_page(test_status_lights)),
         ('the_bar_says_why_the_nvr_cannot_hear_the_hub', on_page(test_the_bar_says_why_the_nvr_cannot_hear_the_hub)),
