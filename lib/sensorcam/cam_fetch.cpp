@@ -248,7 +248,8 @@ static void put32(std::string& s, uint32_t v) {
 }
 
 std::string camNetIpMessage(uint32_t session, uint32_t seq, uint16_t id, const std::string& json) {
-  if (id != CAM_NETIP_LOGIN && id != CAM_NETIP_CONFIG_GET) return std::string();  // reading only: never anything that changes the NVR
+  if (id != CAM_NETIP_LOGIN && id != CAM_NETIP_CONFIG_GET && id != CAM_NETIP_TITLES_GET)
+    return std::string();  // reading only: never anything that changes the NVR
   std::string m;
   m += (char)0xFF;
   m += (char)0x01;

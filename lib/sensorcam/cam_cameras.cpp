@@ -166,6 +166,7 @@ void CamCameras::importStep(fd_set& rd, fd_set& wr, uint32_t now) {
   camNetIpRead(x_.answer(), id, json);
   camJsonParse(json, v);
   std::string ask;
+  uint16_t read = CAM_NETIP_CONFIG_GET;
   if (step_ == LOGIN) {
     long long ret = v.get("Ret").number;
     if (ret != 100 && ret != 515) {
@@ -179,12 +180,13 @@ void CamCameras::importStep(fd_set& rd, fd_set& wr, uint32_t now) {
   } else if (step_ == DEVICES) {
     devices_.swap(json);
     CamJson(ask).object().str("Name", "ChannelTitle").str("SessionID", sessionId_).end();
+    read = CAM_NETIP_TITLES_GET;  // measured: the NVR refuses ChannelTitle by 1042 (Ret 607), and gives it by 1048
     step_ = TITLES;
   } else {
     importDone(json);
     return;
   }
-  x_.again(camNetIpMessage(session_, ++seq_, CAM_NETIP_CONFIG_GET, ask), now, NVR_WAIT_MS);
+  x_.again(camNetIpMessage(session_, ++seq_, read, ask), now, NVR_WAIT_MS);
 }
 
 void CamCameras::importDone(const std::string& titles) {

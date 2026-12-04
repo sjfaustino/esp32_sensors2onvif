@@ -374,7 +374,9 @@ static void netip_messages_are_built_and_read_and_only_reading_ones_sent() {
   TEST_ASSERT_EQUAL(0, (int)camNetIpComplete(m.substr(0, m.size() - 1)));  // not whole yet
   TEST_ASSERT_TRUE(camNetIpMessage(1, 1, 1506, "{}").empty());             // restarts the NVR: never built
   TEST_ASSERT_TRUE(camNetIpMessage(1, 1, 1040, "{}").empty());             // writes its settings: never built
+  TEST_ASSERT_TRUE(camNetIpMessage(1, 1, 1046, "{}").empty());             // writes the channel titles: never built
   TEST_ASSERT_FALSE(camNetIpMessage(0, 0, CAM_NETIP_LOGIN, "{}").empty());
+  TEST_ASSERT_FALSE(camNetIpMessage(1, 1, CAM_NETIP_TITLES_GET, "{}").empty());
 }
 
 static void the_nvrs_cameras_are_read_from_its_settings() {

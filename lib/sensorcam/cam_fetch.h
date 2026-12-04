@@ -71,9 +71,10 @@ class CamFetch {
 
 // ---- the NVR's NetIP, reading only ----
 //
-// A 20-byte header, then a JSON body ending in "\n\0". The hub builds only the login (1000) and a configuration read
-// (1042): any other message, such as 1506, which restarts the NVR, is refused here, so it can never be sent.
-const uint16_t CAM_NETIP_LOGIN = 1000, CAM_NETIP_CONFIG_GET = 1042;
+// A 20-byte header, then a JSON body ending in "\n\0". The hub builds only the login (1000), a configuration read
+// (1042) and the channel titles' read (1048): any other message, such as 1506, which restarts the NVR, is refused here,
+// so it can never be sent.
+const uint16_t CAM_NETIP_LOGIN = 1000, CAM_NETIP_CONFIG_GET = 1042, CAM_NETIP_TITLES_GET = 1048;
 std::string camNetIpHash(const std::string& password);  // the password as the login sends it
 // The message, or empty for one the hub may not send.
 std::string camNetIpMessage(uint32_t session, uint32_t seq, uint16_t id, const std::string& json);

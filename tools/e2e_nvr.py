@@ -778,7 +778,9 @@ class PretendNetIpNvr:
                         reply = {'Ret': 100 if ok else 203, 'SessionID': '0x0000002A', 'AliveInterval': 21}
                     elif msg == 1042 and body.get('Name') == 'NetWork.RemoteDeviceV3':
                         reply = {'Name': 'NetWork.RemoteDeviceV3', 'Ret': 100, 'NetWork.RemoteDeviceV3': me.cameras}
-                    elif msg == 1042 and body.get('Name') == 'ChannelTitle':
+                    elif msg == 1042 and body.get('Name') == 'ChannelTitle':  # as the real NVR: titles only by 1048
+                        reply = {'Name': 'ChannelTitle', 'Ret': 607}
+                    elif msg == 1048 and body.get('Name') == 'ChannelTitle':
                         reply = {'Name': 'ChannelTitle', 'Ret': 100, 'ChannelTitle': ['Gate', 'Garden', 'Shed', 'Hub', 'Off']}
                     else:
                         return  # anything else is a fault in the hub: the connection goes, and the test sees the id
@@ -885,7 +887,7 @@ def the_nvrs_cameras(s):
         names = [(c['channel'], c['name']) for c in k['cameras']]
         check('the cameras come in from the NVR, named as it names them, the hub and those turned off left out',
               k['import'] == 'found' and names == [(1, 'Gate'), (2, 'Garden'), (3, 'Shed')], k)
-        check('the hub sent the NVR only its login and reads, nothing that changes it', set(nvr.ids) == {1000, 1042}, nvr.ids)
+        check('the hub sent the NVR only its login and reads, nothing that changes it', set(nvr.ids) == {1000, 1042, 1048}, nvr.ids)
         page = api('GET', '/api/cameras')[1]
         check("the cameras' and the NVR's passwords are never shown", b'campass' not in page and b'nvrpass' not in page and k['nvrPassword'] is True)
         check('nor sent through the file API', api('GET', '/api/file?path=cameras.txt')[0] == 400)
