@@ -296,7 +296,10 @@ day or week. Each sensor's spot carries the numbers of its steps, an arrow leads
 latest strongest, and **Play** goes through the incident a step at a time; tapping a row shows the path up to it. Each
 step is placed when it happened, as the sensor said, so an alert a node kept and sent later still falls where it
 belongs; one whose age the sensor did not give is marked "about". **Only while armed** leaves out what fired while
-disarmed or armed home. A sensor not on the plan is named under it. **Show the path**, by each sensor's alert on the
+disarmed or armed home. A sensor not on the plan is named under it. A sensor that did not fire is a small grey dot,
+its name shown when you point at it, so the path stands out; one ringed in amber was silent during the incident, so it
+could not have seen anything, and is named under the plan too. The hub knows from its history: it logs when a sensor
+goes silent, and "heard again" when it reports once more. **Show the path**, by each sensor's alert on the
 Events page and the last alert on the Overview, opens its incident. A walk test makes a path to try it with.
 
 Where a sensor has a camera brought in from the NVR, the hub asks the NVR, reading only, what it has around the

@@ -42,7 +42,16 @@ void CamWeb::getTimeline(const ApiRequest& r) {
   time_t from = 0, to = 0;
   if (!timelineSpan(c, queryParam(r.target, "from"), queryParam(r.target, "to"), CamTimeline::SPAN_MOST, from, to)) return;
   timeline_.ask(alarm_.log(), from, to);
-  reply(c, 200, JSON_TYPE, timeline_.json());
+  std::vector<CamTimeline::Sensor> sensors;
+  for (int id = 1; id <= CAM_MAX_SENSORS; id++) {
+    if (!table_.slotOf(id).used) continue;
+    CamTimeline::Sensor s;
+    s.key = table_.slotName(id);
+    s.silentNow = table_.healthOf(id).silent;
+    s.silentS = table_.silentMsFor(id) / 1000;
+    sensors.push_back(s);
+  }
+  reply(c, 200, JSON_TYPE, timeline_.json(sensors));
 }
 
 // What the NVR has over a span: the recordings of channels (as "6,12") and its log's motion, read once the hub's other

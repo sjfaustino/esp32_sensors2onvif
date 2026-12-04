@@ -43,6 +43,7 @@ enum CamEventKind : uint8_t {
   CAM_EVENT_NODE_ALERTS_LOST = 27,     // a node lost power holding alerts the hub never got; its page says how many
   CAM_EVENT_SIGNAL_DROPPED = 28,       // a node's signal, for hours, is far below its usual over the week before
   CAM_EVENT_NETWORKS_SWAPPED = 29,     // a hub event: the backup Wi-Fi network became the main one, as the NVR is on it; the detail names it
+  CAM_EVENT_HEARD_AGAIN = 30,          // a sensor that had gone silent reported again: with "went silent", when it could not see
   CAM_EVENT_KIND_COUNT                 // not a kind: one more than the last, so code can go through them all
 };
 // The one name for each event, used by the history, the CSV file, the web page and the webhook.

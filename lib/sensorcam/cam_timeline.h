@@ -23,8 +23,17 @@ class CamTimeline {
   void step(const CamEventLog& log);  // each pass
   bool reading() const { return reading_; }
   bool holds(time_t from, time_t to) const { return asked_ && from == from_ && to == to_; }
-  // {"from","to","reading","complete","cut","steps":[...]}: oldest first, by when each happened.
-  std::string json() const;
+  // A sensor as it is now: whether it is silent, and how long without a report makes it so.
+  struct Sensor {
+    std::string key;  // AA-BB-CC-DD-EE-FF/1
+    bool silentNow = false;
+    uint32_t silentS = 0;
+  };
+  // {"from","to","reading","complete","cut","steps":[...],"silent":[...]}: the steps oldest first, by when each
+  // happened; and when each sensor was silent over the span, each period's "from" null when it began before what was
+  // read, and "to" null while it lasts.
+  std::string json(const std::vector<Sensor>& sensors) const;
+  static const size_t QUIET_MOST = 1000;  // the "went silent", "heard again" and hub start events kept for that
 
  private:
   struct Step {
@@ -32,8 +41,14 @@ class CamTimeline {
     bool about;  // the sensor did not say how long ago, so it is when the hub heard it
     CamEvent e;
   };
+  struct Quiet {  // a sensor going silent or heard again, or the hub starting, by when the hub logged it
+    std::string sensor;
+    time_t at;
+    uint8_t kind;
+  };
   CamHistoryScan scan_;
   time_t from_ = 0, to_ = 0;
   bool asked_ = false, reading_ = false, cut_ = false, complete_ = false;
   std::vector<Step> steps_;
+  std::vector<Quiet> quiet_;
 };

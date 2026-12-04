@@ -127,6 +127,14 @@
         "Nothing to do if that is where the NVR is. If the hub was moved on purpose, check the networks on the Wi-Fi page.",
       ),
     ],
+    30: [
+      tr(
+        "The sensor had gone silent, and now reports again. In between it could not have seen anything: the Timeline marks it so for any incident in that time.",
+      ),
+      tr(
+        "Nothing to do if it stays heard. If it keeps going silent, check its battery and its signal on the node's page.",
+      ),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)
@@ -260,7 +268,7 @@
             : "none"
           : k == 15
             ? "bad"
-            : k == 7 || k == 24 || (k == 23 && !e.active)
+            : k == 7 || k == 24 || k == 30 || (k == 23 && !e.active)
               ? "ok"
               : k == 11
                 ? "away"

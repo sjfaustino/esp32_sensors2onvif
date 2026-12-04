@@ -1079,3 +1079,31 @@ def the_timeline(s):
     finally:
         api('POST', '/api/nvr', 'ip=')
         nvr.close()
+
+
+@case(pc=True)
+def the_timeline_says_which_sensors_were_silent(s):
+    """A sensor that goes silent and reports again is logged "heard again"; the Timeline gives when each sensor was
+    silent, so the page can mark those that could not have seen anything."""
+    import calendar
+    secs = lambda iso: calendar.timegm(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ'))
+    s.restart('1500')  # silent after 1.5 s without a report
+    try:
+        wait_until(lambda: any(e['kind'] == 1 and e['sensor'] == name(2) for e in json.loads(get('/events')[1])), timeout=15)
+        back = int(time.time())
+        get(f'/sensor?{sid(1)}')  # sensor 1 is heard again; sensor 2 stays silent
+        control('end-alerts')
+        events = json.loads(get('/events')[1])
+        check('a silent sensor reporting again is logged "heard again"',
+              any(e['kind'] == 30 and e['sensor'] == name(1) and e['event'] == 'heard again' for e in events), [e['event'] for e in events[:6]])
+        t = poll(lambda: get_json(f'/api/timeline?from={back - 60}&to={back + 60}'), lambda t: not t['reading'], timeout=30)
+        by = {}
+        for p in t['silent']:
+            by.setdefault(p['sensor'], []).append(p)
+        one, two = by.get(name(1), []), by.get(name(2), [])
+        check('the one heard again was silent until then', len(one) == 1 and one[0]['to'] and abs(secs(one[0]['to']) - back) <= 2, one)
+        check('the one still silent is silent still', len(two) == 1 and two[0]['to'] is None, two)
+        check('and its silence began its silent time after it was last heard', two and two[0]['from'] and secs(two[0]['from']) <= back, two)
+    finally:
+        control('end-alerts')
+        s.restart()

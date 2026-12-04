@@ -26,6 +26,9 @@ before that, a new minor version may change settings or the messages.
   the NVR, reading only, whether that camera was recording then and saw motion too, and whether the NVR had the alert,
   its clock matched to the hub's. **Show the path** by an alert on the Events page and the Overview opens it. Its
   arrows have a light edge, so they show on a photo from above as on a drawing.
+- On the Timeline, a sensor that did not fire is a small grey dot, so the path stands out, ringed in amber and named
+  under the plan when it was silent during the incident and so could not have seen anything. For that the hub logs
+  a new event, **heard again**, when a sensor that had gone silent reports again.
 - On the floor plan, the Timeline and the walk test, a sensor's label that would cover another shows its initials (on
   the Timeline, its step numbers) and moves aside until it is clear, its whole name in its title.
 

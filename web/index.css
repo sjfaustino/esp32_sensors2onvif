@@ -621,6 +621,24 @@ h2.sub {
   color: var(--text);
   box-shadow: 0 0 0 2px #1f5fbf;
 }
+/* On the Timeline, a sensor that did not fire: a small grey dot, its name in its title; ringed in amber when it was
+   silent then, so it could not have seen anything. */
+.spot.idle,
+.spot.idleSilent {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  background: #8a939c;
+}
+.spot.idleSilent {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 5px #e0a100;
+}
+.silentNote:not(:empty) {
+  color: var(--attention-text);
+}
 .spot.good {
   background: #4a7a14;
 }

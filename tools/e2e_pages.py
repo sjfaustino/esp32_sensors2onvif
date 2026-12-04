@@ -535,15 +535,16 @@ def test_the_timeline(page):
     """The Timeline draws an incident's path on the floor plan: each sensor numbered in the order it fired, an arrow from
     each to the next, Play going through it a step at a time, a sensor not on the plan named under it, and an alert on
     the Events page leading there."""
-    second, third, fourth = f'{A}/2', f'{A}/3', f'{B}/1'
-    made = [p for p in (second, third, fourth) if api('POST', f'/api/mkdir?path={p}')[0] == 200]
+    second, third, fourth, still = f'{A}/2', f'{A}/3', f'{B}/1', f'{B}/2'
+    made = [p for p in (second, third, fourth, still) if api('POST', f'/api/mkdir?path={p}')[0] == 200]
     page.goto(URL + '#overview')
     page.wait_for_selector('#armPanel')
     jpeg = base64.b64decode(page.evaluate("""() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300;
         const g = c.getContext('2d'); g.fillStyle = '#ddd'; g.fillRect(0, 0, 400, 300); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }"""))
     check('a plan to test with', api('PUT', '/api/file?path=plan.jpg', jpeg)[0] == 200)
     try:
-        api('PUT', '/api/file?path=plan.json', json.dumps({second: [200, 200], fourth: [800, 700]}))  # the third is not on it
+        # the third is not on the plan; the last never fires
+        api('PUT', '/api/file?path=plan.json', json.dumps({second: [200, 200], fourth: [800, 700], still: [500, 900]}))
         for n in (2, 3, 4, 2):  # fired in this order, each in a second of its own
             get(f'/sensor?{sid(n)}')
             clear(n)
@@ -559,6 +560,9 @@ def test_the_timeline(page):
         check('an arrow from each sensor on the plan to the next', page.locator('#tlPlan .planPath line:not(.halo)').count() == 2,
               page.locator('#tlPlan .planPath line:not(.halo)').count())
         check('a sensor not on the plan is named under it', third in page.text_content('#tlOff'), page.text_content('#tlOff'))
+        quiet = page.locator(f'#tlPlan .spot[href="#sensor:{still}"]')
+        check('one that did not fire is a small dot, its name only in its title', 'idle' in quiet.get_attribute('class')
+              and quiet.inner_text() == '' and quiet.get_attribute('title') == still, (quiet.get_attribute('class'), quiet.inner_text()))
         page.click('#tlPlay')
         check('Play starts from the first step', page_wait(page, lambda: page.text_content('#tlAt').startswith('1 / ')), page.text_content('#tlAt'))
         check('and goes through to the last', page_wait(page, lambda: page.text_content('#tlAt').startswith(f'{last} / {last}'), timeout=last * 2 + 5),

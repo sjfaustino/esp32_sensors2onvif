@@ -454,11 +454,12 @@ static void the_history_is_read_back_newest_first_to_a_time() {
   TEST_ASSERT_FALSE(eachSince(log, 0, 100000, [](const CamEvent&) {}));  // the history ends before then
 }
 
-static void timelineRead(CamTimeline& t, const CamEventLog& log, time_t from, time_t to, CamJsonValue& out) {
+static void timelineRead(CamTimeline& t, const CamEventLog& log, time_t from, time_t to, CamJsonValue& out,
+                         const std::vector<CamTimeline::Sensor>& sensors = {}) {
   t.ask(log, from, to);
   for (int i = 0; i < 100000 && t.reading(); i++) t.step(log);
   TEST_ASSERT_FALSE(t.reading());
-  TEST_ASSERT_TRUE(camJsonParse(t.json(), out));
+  TEST_ASSERT_TRUE(camJsonParse(t.json(sensors), out));
 }
 
 // The Timeline's activations over a span, oldest first by when each happened: a past one where it happened though
@@ -506,6 +507,48 @@ static void the_timeline_reads_activations_in_the_order_they_happened() {
   TEST_ASSERT_TRUE(t.holds(t0, t0 + 100));
   t.ask(log, t0, t0 + 100);  // the same span again is not read again
   TEST_ASSERT_FALSE(t.reading());
+}
+
+// When each sensor was silent over a span, from "went silent" (its silent time after it was last heard) to "heard
+// again": one silent from before the span, one silent within it, one whose silence a hub restart ended and that went
+// silent again after it, one silent now with nothing logged, and one never silent.
+static void the_timeline_says_when_each_sensor_was_silent() {
+  std::string folder = tempFolder("cam_timeline_silent");
+  CamStorage storage(folder);
+  CamEventLog log(storage);
+  log.load();
+  const time_t t0 = 1800000000;
+  auto add = [&](time_t received, const char* sensor, uint8_t kind) {
+    CamEvent e;
+    e.received = received;
+    snprintf(e.sensor, sizeof(e.sensor), "%s", sensor);
+    e.kind = kind;
+    log.add(e);
+  };
+  const char *a = "AA-BB-CC-DD-EE-01/1", *b = "AA-BB-CC-DD-EE-02/1", *c = "AA-BB-CC-DD-EE-03/1";
+  add(t0 + 100, a, CAM_EVENT_HEARD_AGAIN);  // silent from before the span to t0 + 100
+  add(t0 + 400, b, CAM_EVENT_SILENT);       // silent from t0 + 400 less its 300 s, to t0 + 600
+  add(t0 + 600, b, CAM_EVENT_HEARD_AGAIN);
+  add(t0 + 700, c, CAM_EVENT_SILENT);  // silent from t0 + 400, until the hub started at t0 + 800
+  add(t0 + 800, "hub", CAM_EVENT_HUB_STARTED);
+  add(t0 + 1100, c, CAM_EVENT_SILENT);  // and again from t0 + 800, still
+  TEST_ASSERT_TRUE(log.save(false));
+  std::vector<CamTimeline::Sensor> sensors(5);
+  const char* keys[] = {a, b, c, "AA-BB-CC-DD-EE-04/1", "AA-BB-CC-DD-EE-05/1"};
+  for (int i = 0; i < 5; i++) {
+    sensors[i].key = keys[i];
+    sensors[i].silentS = 300;
+  }
+  sensors[2].silentNow = sensors[3].silentNow = true;  // the fourth: silent now, and nothing logged since the span began
+  CamTimeline t;
+  CamJsonValue v;
+  timelineRead(t, log, t0, t0 + 2000, v, sensors);
+  std::string got;
+  for (const CamJsonValue& p : v.get("silent").items)
+    got += p.get("sensor").text.substr(15, 2) + ":" + (p.get("from").type == CamJsonValue::NONE ? "-" : p.get("from").text.substr(11, 8)) + ">" +
+           (p.get("to").type == CamJsonValue::NONE ? "-" : p.get("to").text.substr(11, 8)) + " ";
+  TEST_ASSERT_EQUAL_STRING("08:00:00", iso(t0).substr(11, 8).c_str());
+  TEST_ASSERT_EQUAL_STRING("01:->08:01:40 02:08:01:40>08:10:00 03:08:06:40>08:13:20 03:08:13:20>- 04:->- ", got.c_str());
 }
 
 // Past CamTimeline::MOST activations in the span, the oldest are left out, and it says so.
@@ -646,6 +689,7 @@ void runStorageTests() {
   RUN_TEST(the_history_is_read_back_newest_first_to_a_time);
   RUN_TEST(the_timeline_reads_activations_in_the_order_they_happened);
   RUN_TEST(a_timeline_of_too_many_keeps_the_newest);
+  RUN_TEST(the_timeline_says_when_each_sensor_was_silent);
   RUN_TEST(a_history_read_in_steps_follows_a_new_log);
   RUN_TEST(a_node_image_is_told_from_other_files);
   RUN_TEST(classifies_storage_paths);

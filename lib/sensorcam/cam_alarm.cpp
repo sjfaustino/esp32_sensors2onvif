@@ -420,7 +420,12 @@ bool CamAlarm::applyReport(int id, const S2oReport& r, uint32_t now, bool presen
   if (present) {
     h.heard = true;
     h.heardAt = now;
-    h.silent = false;
+    if (h.silent) {  // logged, so the Timeline can tell when a sensor could not have seen anything
+      h.silent = false;
+      S2oReport back;
+      back.battery = r.battery;
+      logEvent(id, back, false, CAM_EVENT_HEARD_AGAIN);
+    }
   }
   bool batteryWentLow = false;
   if (present && r.battery != S2O_BATTERY_UNKNOWN) {  // a report without a reading must not erase the last one

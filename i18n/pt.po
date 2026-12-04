@@ -984,6 +984,9 @@ msgstr "sinal fraco"
 msgid "went silent"
 msgstr "ficou em silêncio"
 
+msgid "heard again"
+msgstr "voltou a ser ouvido"
+
 msgid "wrong video format: make it with tools/make_frames.py"
 msgstr "formato de vídeo errado: faça-o com tools/make_frames.py"
 
@@ -3524,6 +3527,10 @@ msgid "went silent"
 msgstr "ficou em silêncio"
 
 msgctxt "message"
+msgid "heard again"
+msgstr "voltou a ser ouvido"
+
+msgctxt "message"
 msgid "low battery"
 msgstr "bateria fraca"
 
@@ -4902,3 +4909,15 @@ msgstr "o NVR recebeu o alerta"
 
 msgid "no alert in the NVR's log then"
 msgstr "nenhum alerta no registo do NVR nesse momento"
+
+msgid "silent then"
+msgstr "em silêncio nesse momento"
+
+msgid "Silent during this incident, so they could not have seen anything: {sensors}"
+msgstr "Em silêncio durante este incidente, por isso não podiam ter visto nada: {sensors}"
+
+msgid "The sensor had gone silent, and now reports again. In between it could not have seen anything: the Timeline marks it so for any incident in that time."
+msgstr "O sensor tinha ficado em silêncio e voltou a comunicar. Entretanto não podia ter visto nada: a Cronologia assinala-o em qualquer incidente desse período."
+
+msgid "Nothing to do if it stays heard. If it keeps going silent, check its battery and its signal on the node's page."
+msgstr "Nada a fazer se continuar a ser ouvido. Se voltar a ficar em silêncio, verifique a bateria e o sinal na página do nó."

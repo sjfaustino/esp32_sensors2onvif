@@ -10,6 +10,7 @@
   const secs = (iso) => Date.parse(iso) / 1000;
   const keyOf = (n) => n.node + "/" + n.input;
   let all = [], // the activations read, oldest first
+    silent = [], // when each sensor was silent: {sensor, from, to}, from or to null for before what was read or still
     incidents = [], // each a list of activations
     chosen = -1,
     at = 0, // the step shown, in the incident chosen
@@ -51,6 +52,7 @@
       }
       if (t.reading) throw new Error(tr("The hub took too long to read its history. Try again."));
       all = t.steps;
+      silent = t.silent;
       msg(t.cut ? tr("More than 500 activations in that time: the oldest are left out.") : "");
       group();
     } catch (e) {
@@ -140,7 +142,8 @@
     const inc = incidents[chosen] || [];
     const upTo = inc.slice(0, at + 1),
       now = inc[at],
-      numbers = new Map();
+      numbers = new Map(),
+      quiet = silentThen(inc);
     upTo.forEach((s, i) => numbers.set(s.sensor, (numbers.get(s.sensor) || []).concat(i + 1)));
     $("tlStep").value = at;
     $("tlAt").textContent = now ? at + 1 + " / " + inc.length + ", " + clock(now.at) : "";
@@ -155,10 +158,12 @@
             ? "fired"
             : inc.some((s) => s.sensor == k)
               ? "waiting"
-              : "ok";
+              : quiet.has(k)
+                ? "idleSilent"
+                : "idle"; // it did not fire: a small dot, so the path stands out
       },
       null,
-      (n) => (numbers.get(keyOf(n)) || []).join(" "),
+      (n) => (numbers.has(keyOf(n)) ? numbers.get(keyOf(n)).join(" ") : quiet.has(keyOf(n)) ? tr("silent then") : ""),
       // crowded: a sensor of the incident shows only its steps' numbers, its name in its title
       (n) => (numbers.has(keyOf(n)) ? numbers.get(keyOf(n)).join(" ") : null),
     );
@@ -169,7 +174,25 @@
           sensors: off.map((k) => nameOf(k, inc.find((s) => s.sensor == k).name)).join(", "),
         })
       : "";
+    // Those that could not have seen anything: worth knowing first, after a break-in.
+    const named = sensors.filter((n) => quiet.has(keyOf(n))).map((n) => n.name || keyOf(n));
+    $("tlSilent").textContent = named.length
+      ? tr("Silent during this incident, so they could not have seen anything: {sensors}", {
+          sensors: named.join(", "),
+        })
+      : "";
     list(inc);
+  }
+
+  // The sensors silent at some time during the incident.
+  function silentThen(inc) {
+    const out = new Set();
+    if (!inc.length) return out;
+    const start = secs(inc[0].at),
+      end = secs(inc[inc.length - 1].at);
+    for (const p of silent)
+      if ((p.from == null || secs(p.from) <= end) && (p.to == null || secs(p.to) >= start)) out.add(p.sensor);
+    return out;
   }
 
   // Arrows from each sensor to the next that fired, the latest strongest, over the plan's picture in its own pixels,

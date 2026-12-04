@@ -48,6 +48,7 @@ const char* camEventName(uint8_t kind, bool active, bool delayed) {
     case CAM_EVENT_NODE_ALERTS_LOST: return "node lost alerts";
     case CAM_EVENT_SIGNAL_DROPPED: return "signal dropped";
     case CAM_EVENT_NETWORKS_SWAPPED: return "networks swapped";
+    case CAM_EVENT_HEARD_AGAIN: return "heard again";
     default: return !active ? "clear" : delayed ? "delayed alert" : "alert";
   }
 }

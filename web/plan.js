@@ -30,7 +30,8 @@ const plan = (() => {
   const keyOf = (n) => n.node + "/" + n.input;
   const labelOf = (n) => n.name || keyOf(n);
 
-  // stateOf: "alert", "problem", "never", "fired", "waiting" or "ok"; or "strong", "good", "fair", "weak". onClick gets
+  // stateOf: "alert", "problem", "never", "fired", "waiting" or "ok"; or "strong", "good", "fair", "weak"; or, a small
+  // dot without words, "idle" (on the Timeline: did not fire) or "idleSilent" (and was silent then). onClick gets
   // the click in thousandths; textOf a spot's words (its name by default); shortOf what a spot shows when crowded, its
   // whole words then in its title (its name's initials when it gives none).
   async function draw(box, sensors, stateOf, onClick, textOf, shortOf) {
@@ -66,16 +67,18 @@ const plan = (() => {
       const p = spots[keyOf(n)];
       if (!p) continue;
       const more = textOf ? textOf(n) : "",
-        state = stateOf(n);
+        state = stateOf(n),
+        bare = state.startsWith("idle"); // "idle…": a small dot, its words only in its title
       const a = el("a", {
         className: "spot " + state,
         href: "#sensor:" + keyOf(n),
         style: "left:" + p[0] / 10 + "%;top:" + p[1] / 10 + "%",
         title: more ? labelOf(n) + ": " + more : labelOf(n),
-        textContent: more ? labelOf(n) + " " + more : labelOf(n),
+        textContent: bare ? "" : more ? labelOf(n) + " " + more : labelOf(n),
+        ariaLabel: bare ? (more ? labelOf(n) + ": " + more : labelOf(n)) : null,
       });
       wrap.append(a);
-      drawn.push({ a, state, short: (shortOf && shortOf(n)) || initials(labelOf(n)) });
+      drawn.push({ a, state, short: bare ? "" : (shortOf && shortOf(n)) || initials(labelOf(n)) });
     }
     if (!img.complete) await img.decode().catch(() => {});
     declutter(wrap, drawn);
