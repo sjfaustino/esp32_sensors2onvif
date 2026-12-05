@@ -64,3 +64,28 @@ p {
   font-size: 14px;
   margin: 16px 0 0;
 }
+
+/* A hidden field's eye, at its end: shows what was typed, and hides it again. */
+.pwBox {
+  position: relative;
+  display: block;
+}
+.pwBox input {
+  padding-right: 34px;
+}
+.pwEye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}

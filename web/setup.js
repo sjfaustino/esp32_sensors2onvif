@@ -93,3 +93,4 @@ $("save").onclick = async () => {
   }
 };
 scan();
+passwordEyes(tr("Show what was typed"), tr("Hide what was typed"));

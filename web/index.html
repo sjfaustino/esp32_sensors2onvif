@@ -18,6 +18,7 @@
 <button class="first" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M13 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg><span>System</span></button>
 <div class="subs"><a class="item" href="#maintenance" data-view="maintenance">Maintenance</a><a class="item" href="#time" data-view="time">Time</a><a class="item" href="#device" data-view="device">Device info</a></div>
 <label class="langPick"><span>Language</span><select id="langPick"></select></label>
+<label class="langPick"><span>Look</span><select id="lookPick"></select></label>
 </nav>
 <main id="main" tabindex="-1">
 <a id="status" class="status" href="#overview" hidden></a>
@@ -32,8 +33,9 @@
 <p class="armDefault"><label>A disarm from Home Assistant lasts <select id="rearmDefault"></select></label></p>
 <div id="wizard" class="wizard" hidden><h2 id="wizTitle"></h2><div class="wizBar"><div id="wizDone"></div></div><p id="wizStep" class="wizStep"></p><p id="wizHelp" class="note"></p><p class="portForm"><button id="wizGo" class="primary"></button> <button id="wizLater">Hide for now</button></p></div>
 <div class="cards2">
-<section class="card"><h2 class="sec">Right now</h2><table class="info" id="ovNow"></table></section>
-<section class="card"><h2 class="sec">Connections</h2><table class="info" id="ovInfo"></table></section>
+<section class="card amber"><h2 class="sec">Right now</h2><table class="info" id="ovNow"></table></section>
+<section class="card green"><h2 class="sec">Connections</h2><table class="info" id="ovInfo"></table></section>
+<section class="card purple" id="ovNodesBox"><h2 class="sec">Nodes</h2><div id="ovNodes"></div></section>
 </div>
 <p class="testRow" id="testRow"><button id="testAll">Test everything</button> <span class="note flush">a test alert along the whole path, checked step by step</span></p>
 <section id="ovReadyBox" class="card" hidden><h2 class="sec">Ready to protect?</h2><p class="note">What still needs doing before the hub can be trusted. This list goes once everything is done, and comes back if something slips. <a href="#overview" id="wizBack">Show the steps one at a time</a></p><ul class="ready" id="ovReady"></ul></section>

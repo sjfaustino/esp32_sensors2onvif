@@ -621,6 +621,65 @@ def test_crowded_spots_stay_readable(page):
             api('DELETE', f'/api/file?path={other}')
 
 
+def test_the_look_and_the_nodes_card(page):
+    """The Look chosen in the menu is kept on this browser and laid on the page before it is drawn; the Overview lists each
+    paired node a line each, with its signal, what it is and how it is."""
+    rows = [{'node': '02-00-00-00-7A-11', 'input': 1, 'name': 'Gate', 'paired': True, 'rssi': -60, 'weak': False, 'sensor': 'RCWL-0516',
+             'inLongRange': False, 'state': 'clear', 'battery': 80, 'low': False, 'refused': 0},
+            {'node': '02-00-00-00-7A-12', 'input': 1, 'name': '', 'paired': True, 'rssi': -84, 'weak': True, 'sensor': 'HC-SR501',
+             'inLongRange': True, 'state': 'clear', 'battery': None, 'low': False, 'refused': 0},
+            {'node': '02-00-00-00-7A-13', 'input': 1, 'name': 'Shed', 'paired': False, 'rssi': -70, 'weak': False, 'sensor': '',
+             'inLongRange': False, 'state': 'never', 'battery': None, 'low': False, 'refused': 0}]
+
+    def espnow(route):
+        e = get_json('/api/espnow')
+        e['nodes'] = rows
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(e))
+    page.route('**/api/espnow', espnow)
+    try:
+        page.goto(URL + '#overview')
+        page.wait_for_selector('#ovNodes .ovNode')
+        lines = page.eval_on_selector_all('#ovNodes .ovNode', 'ns => ns.map(n => n.innerText.replace(/\s+/g, " ").trim())')
+        check('each paired node a line, by its first sensor\'s name, else its address; not one still pairing', len(lines) == 2
+              and lines[0].startswith('Gate RCWL-0516 · -60 dBm · 80 %') and lines[0].endswith('Well')
+              and lines[1].startswith('02-00-00-00-7A-12 HC-SR501 · -84 dBm · Long Range') and lines[1].endswith('Weak signal'), lines)
+        check('with its signal in bars, and each a link to its page', page.locator('#ovNodes .ovNode:first-child .signal i.on').count() == 4
+              and page.get_attribute('#ovNodes .ovNode:first-child', 'href') == '#node:02-00-00-00-7A-11')
+        check('the page follows the device until a look is chosen', page.evaluate('document.documentElement.dataset.look') is None)
+        page.select_option('#lookPick', 'glass')
+        check('a look chosen is laid on the page at once', page.evaluate('document.documentElement.dataset.look') == 'glass')
+        page.reload()
+        page.wait_for_selector('#ovNodes .ovNode')
+        check('and kept on this browser', page.evaluate('document.documentElement.dataset.look') == 'glass' and page.input_value('#lookPick') == 'glass')
+        page.select_option('#lookPick', '')
+        check('Automatic follows the device again', page.evaluate('document.documentElement.dataset.look') is None
+              and page.evaluate('localStorage.getItem("look")') is None)
+    finally:
+        page.unroute('**/api/espnow')
+        page.evaluate('localStorage.removeItem("look")')
+
+
+def test_a_hidden_field_can_be_shown(page):
+    """Each password field has an eye at its end: what was typed is hidden until it is pressed, and hidden again after."""
+    page.goto(URL)
+    page.wait_for_selector('#lookPick')
+    missing = page.evaluate('[...document.querySelectorAll("input")].filter(i => i.type == "password" && !i.closest(".pwBox")).length')
+    check('every hidden field on the pages has its eye', missing == 0 and page.locator('.pwEye').count() >= 6, (missing, page.locator('.pwEye').count()))
+    for where, field in ((URL + 'setup', '#pass'), (URL + '#http', '#webPw')):  # the setup page first: typing on the other marks it changed
+        page.goto(where)
+        page.wait_for_selector(field)
+        page.fill(field, 'typed-secret')
+        eye = page.locator(field + ' + .pwEye')
+        check(f'{field} is hidden until asked, with an eye to show it', page.get_attribute(field, 'type') == 'password' and eye.count() == 1
+              and eye.get_attribute('aria-label') == 'Show what was typed', (page.get_attribute(field, 'type'), eye.count()))
+        eye.click()
+        check(f'{field}: pressed, it shows what was typed', page.get_attribute(field, 'type') == 'text' and page.input_value(field) == 'typed-secret'
+              and eye.get_attribute('aria-label') == 'Hide what was typed')
+        eye.click()
+        check(f'{field}: pressed again, it is hidden again', page.get_attribute(field, 'type') == 'password')
+    page.fill('#webPw', '')
+
+
 def test_many_sensor_problems_stay_readable(page):
     """Eight silent sensors and one on a low battery: a line for each kind of problem, the sensors by name with their
     node and input in the title, the first five only until "and 3 more" shows the rest."""
@@ -1370,6 +1429,8 @@ def page_cases(nvr, storage):
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
         ('the_wifi_page_frames_the_setup_page', on_page(test_the_wifi_page_frames_the_setup_page)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
+        ('the_look_and_the_nodes_card', on_page(test_the_look_and_the_nodes_card)),
+        ('a_hidden_field_can_be_shown', on_page(test_a_hidden_field_can_be_shown)),
         ('many_sensor_problems_stay_readable', on_page(test_many_sensor_problems_stay_readable)),
         ('the_floor_plan_by_signal', on_page(test_the_floor_plan_by_signal)),
         ('the_timeline', on_page(test_the_timeline)),

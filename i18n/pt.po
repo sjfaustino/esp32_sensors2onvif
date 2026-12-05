@@ -5245,3 +5245,48 @@ msgid "{0}, {1} time: {2}"
 msgid_plural "{0}, {1} times: {2}"
 msgstr[0] "{0}, {1} vez: {2}"
 msgstr[1] "{0}, {1} vezes: {2}"
+
+msgid "Look"
+msgstr "Aspeto"
+
+msgid "Automatic"
+msgstr "Automático"
+
+msgid "Dark"
+msgstr "Escuro"
+
+msgid "Glass"
+msgstr "Vidro"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Low battery"
+msgstr "Bateria fraca"
+
+msgid "Messages refused"
+msgstr "Mensagens recusadas"
+
+msgid "Sending"
+msgstr "A enviar"
+
+msgid "Weak signal"
+msgstr "Sinal fraco"
+
+msgid "Web address"
+msgstr "Endereço web"
+
+msgid "Well"
+msgstr "Bem"
+
+msgid "{name} {n} times, {from} to {to}"
+msgstr "{name} {n} vezes, das {from} às {to}"
+
+msgid "{name} {n} times, {time}"
+msgstr "{name} {n} vezes, às {time}"
+
+msgid "Show what was typed"
+msgstr "Mostrar o que foi escrito"
+
+msgid "Hide what was typed"
+msgstr "Esconder o que foi escrito"

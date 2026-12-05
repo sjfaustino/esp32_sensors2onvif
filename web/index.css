@@ -4,20 +4,20 @@
    same in both. */
 :root {
   color-scheme: light dark;
-  --bg: #fff; /* the page */
+  --bg: #f1f4f9; /* the page */
   --surface: #fff; /* cards, buttons and fields */
   --text: #1b1f24;
   --muted-text: #5a636d; /* labels and explanations */
   --muted: #8a929b; /* what is missing */
-  --border: #d8dde3; /* cards */
+  --border: #e1e6ed; /* cards */
   --border-input: #b9c0c8; /* buttons, fields, dialogs and pictures */
   --line: #e6e9ed; /* between sensors, and the bars' track */
   --line-soft: #f0f2f4; /* between table rows, and a field turned off */
-  --menu: #f5f5f5; /* the menu */
-  --menu-hover: #ddd;
+  --menu: #fff; /* the menu */
+  --menu-hover: #eef2f8;
   --menu-mark: #666; /* the menu's arrows and bullets */
-  --active: #fff; /* the page open in the menu */
-  --active-text: blue;
+  --active: #2f6fe4; /* the page open in the menu */
+  --active-text: #fff;
   --link: #0000ee;
   --link-visited: #551a8b;
   --danger: #b3261e; /* errors, and buttons that delete */
@@ -63,9 +63,21 @@
   --drop-bg: #f1f5fd; /* a file dragged over its drop zone */
   --unsaved-bg: #1b1f24; /* the bar saying a page has changes not saved */
   --unsaved-text: #fff;
+  /* The title bars of the cards, a colour for each kind of thing. */
+  --bar-blue: linear-gradient(90deg, #2f6fe4, #4aa3f5);
+  --bar-amber: linear-gradient(90deg, #d98a00, #f2b232);
+  --bar-green: linear-gradient(90deg, #12925f, #27c08a);
+  --bar-purple: linear-gradient(90deg, #7a3fe0, #a46cf2);
+  --bar-text: #fff;
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --signal-on: #27c08a; /* a node's signal bars */
+  --signal-weak: #f2b232;
+  /* Glass only: the field of colour behind the panels, and their shine. */
+  --glass-blur: none;
+  --glass-field: none;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-look="light"]) {
     --bg: #16191d;
     --surface: #16191d;
     --text: #e3e6ea;
@@ -78,8 +90,8 @@
     --menu: #1f2328;
     --menu-hover: #2c3138;
     --menu-mark: #9aa1a9;
-    --active: #16191d;
-    --active-text: #8ab4f8;
+    --active: #2f6fe4;
+    --active-text: #fff;
     --link: #8ab4f8;
     --link-visited: #c58af9;
     --danger: #f28b82;
@@ -125,7 +137,131 @@
     --drop-bg: #18243a;
     --unsaved-bg: #e3e6ea;
     --unsaved-text: #16191d;
+    --bar-blue: linear-gradient(90deg, #2458b8, #3683c9);
+    --bar-amber: linear-gradient(90deg, #a96b00, #c48a1d);
+    --bar-green: linear-gradient(90deg, #0d6f49, #1b9568);
+    --bar-purple: linear-gradient(90deg, #5c2fae, #7f52c4);
+    --bar-text: #fff;
+    --card-shadow: none;
+    --signal-on: #2fbf84;
+    --signal-weak: #d9a520;
   }
+}
+/* The look chosen on this browser, whatever the device's: Dark, and Glass, which is dark under its panels. */
+:root[data-look="dark"],
+:root[data-look="glass"] {
+  --bg: #16191d;
+  --surface: #16191d;
+  --text: #e3e6ea;
+  --muted-text: #9aa1a9;
+  --muted: #9aa1a9;
+  --border: #3c434b;
+  --border-input: #3c434b;
+  --line: #2c3138;
+  --line-soft: #2a2f35;
+  --menu: #1f2328;
+  --menu-hover: #2c3138;
+  --menu-mark: #9aa1a9;
+  --active: #2f6fe4;
+  --active-text: #fff;
+  --link: #8ab4f8;
+  --link-visited: #c58af9;
+  --danger: #f28b82;
+  --danger-border: #6b2f2a;
+  --accent: #3b6fd4;
+  --path-halo: #fff;
+  --ok-bg: #173a22;
+  --ok-text: #a8dab5;
+  --attention-bg: #3d3114;
+  --attention-text: #f2d48a;
+  --bad-bg: #45201d;
+  --bad-text: #f6aea9;
+  --wizard-bg: #18243a;
+  --wizard-border: #2f4a78;
+  --wizard-track: #2c3138;
+  --week-line: #2a2f35;
+  --chart-grid: #3c434b;
+  --chart-text: #9aa1a9;
+  --chart-bar: #6d9eeb;
+  --away-bg: #45201d;
+  --away-border: #6b2f2a;
+  --away-text: #f6aea9;
+  --away-solid: #b3261e;
+  --home-bg: #3d3114;
+  --home-border: #6b5520;
+  --home-text: #f2d48a;
+  --home-solid: #8a5a00;
+  --off-bg: #173a22;
+  --off-border: #2d5a3a;
+  --off-text: #a8dab5;
+  --off-solid: #1e6b34;
+  --on-solid: #fff;
+  --chip-bg: #2a2f35;
+  --chip-text: #b4bac1;
+  --toast-bg: #e3e6ea;
+  --toast-text: #16191d;
+  --toast-ok: #1e6b34;
+  --toast-err: #b3261e;
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --hover-bg: #22272d;
+  --accent-hover: #4a7de0;
+  --drop-bg: #18243a;
+  --unsaved-bg: #e3e6ea;
+  --unsaved-text: #16191d;
+  --bar-blue: linear-gradient(90deg, #2458b8, #3683c9);
+  --bar-amber: linear-gradient(90deg, #a96b00, #c48a1d);
+  --bar-green: linear-gradient(90deg, #0d6f49, #1b9568);
+  --bar-purple: linear-gradient(90deg, #5c2fae, #7f52c4);
+  --bar-text: #fff;
+  --card-shadow: none;
+  --signal-on: #2fbf84;
+  --signal-weak: #d9a520;
+}
+:root[data-look="glass"] {
+  --bg: #0b1020;
+  --surface: rgba(255, 255, 255, 0.1);
+  --text: #f4f7fb;
+  --muted-text: rgba(235, 242, 250, 0.75);
+  --muted: rgba(235, 242, 250, 0.6);
+  --border: rgba(255, 255, 255, 0.24);
+  --border-input: rgba(255, 255, 255, 0.3);
+  --line: rgba(255, 255, 255, 0.14);
+  --line-soft: rgba(255, 255, 255, 0.12);
+  --menu: rgba(255, 255, 255, 0.1);
+  --menu-hover: rgba(255, 255, 255, 0.1);
+  --menu-mark: rgba(235, 242, 250, 0.7);
+  --active: rgba(255, 255, 255, 0.24);
+  --active-text: #fff;
+  --link: #93c5fd;
+  --link-visited: #c4b5fd;
+  --away-bg: rgba(255, 90, 90, 0.16);
+  --away-border: rgba(255, 140, 140, 0.4);
+  --away-text: #ffd1d1;
+  --home-bg: rgba(251, 191, 36, 0.16);
+  --home-border: rgba(251, 191, 36, 0.4);
+  --home-text: #fde68a;
+  --off-bg: rgba(52, 211, 153, 0.16);
+  --off-border: rgba(52, 211, 153, 0.4);
+  --off-text: #a7f3d0;
+  --ok-bg: rgba(52, 211, 153, 0.22);
+  --ok-text: #a7f3d0;
+  --attention-bg: rgba(251, 191, 36, 0.22);
+  --attention-text: #fde68a;
+  --bad-bg: rgba(248, 113, 113, 0.25);
+  --bad-text: #fecaca;
+  --chip-bg: rgba(255, 255, 255, 0.14);
+  --chip-text: #e6ebf1;
+  --wizard-bg: rgba(255, 255, 255, 0.1);
+  --wizard-border: rgba(255, 255, 255, 0.24);
+  --wizard-track: rgba(255, 255, 255, 0.15);
+  --hover-bg: rgba(255, 255, 255, 0.12);
+  --card-shadow: 0 10px 40px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --glass-blur: blur(22px) saturate(160%);
+  --glass-field: radial-gradient(40% 45% at 15% 20%, #3b82f6 0, transparent 70%),
+    radial-gradient(35% 40% at 85% 15%, #a855f7 0, transparent 70%),
+    radial-gradient(40% 45% at 70% 85%, #10b981 0, transparent 70%),
+    radial-gradient(30% 35% at 25% 85%, #f43f5e 0, transparent 70%), #0b1020;
 }
 a {
   color: var(--link);
@@ -449,7 +585,7 @@ main {
   width: 40%;
 }
 .info td {
-  overflow-wrap: anywhere; /* a long address may break anywhere, words only between them */
+  overflow-wrap: break-word; /* a long address breaks where it must, words only between them, and a label stays whole */
 }
 #netFrame {
   width: 100%;
@@ -1780,4 +1916,188 @@ main:focus {
 }
 .problemList > div + div {
   margin-top: 0.35em;
+}
+
+/* The look: rounded cards with a soft shadow, each section's title a coloured bar, the menu's open page a filled button.
+   Glass lays the same as frosted panels over a blurred field of colour; its colours are set in :root above. */
+#menu {
+  border-right: 1px solid var(--border);
+  padding: 12px 10px;
+}
+.first {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.item {
+  border-radius: 10px;
+  margin: 2px 0;
+  padding: 8px 8px 8px 46px;
+}
+.item.active {
+  font-weight: 600;
+}
+.item.active::before {
+  color: var(--active-text);
+}
+.view {
+  max-width: 1180px;
+}
+main {
+  padding: 22px 30px;
+}
+.card,
+.armPanel,
+.wizard {
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
+}
+.card {
+  padding: 16px 18px;
+}
+.card > h2.sec {
+  background: var(--bar-blue);
+  color: var(--bar-text);
+  padding: 7px 12px;
+  border-radius: 8px;
+  margin: 0 0 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  font-size: 14px;
+}
+.card.amber > h2.sec {
+  background: var(--bar-amber);
+}
+.card.green > h2.sec {
+  background: var(--bar-green);
+}
+.card.purple > h2.sec {
+  background: var(--bar-purple);
+}
+.cards2 {
+  gap: 20px;
+}
+:root[data-look="glass"] body {
+  background: var(--bg);
+}
+:root[data-look="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  filter: blur(60px) saturate(140%);
+  background: var(--glass-field);
+}
+:root[data-look="glass"] .top {
+  background: var(--surface);
+  backdrop-filter: var(--glass-blur);
+}
+:root[data-look="glass"] #menu,
+:root[data-look="glass"] .card,
+:root[data-look="glass"] .armPanel,
+:root[data-look="glass"] .wizard {
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+:root[data-look="glass"] #menu {
+  margin: 12px 0 12px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+}
+:root[data-look="glass"] .card,
+:root[data-look="glass"] .armPanel {
+  border-radius: 20px;
+}
+/* The Overview's nodes: signal bars, the name and what it is, and a chip for how it is. */
+.ovNode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: inherit;
+  text-decoration: none;
+}
+.ovNode:visited {
+  color: inherit;
+}
+.ovNode:last-child {
+  border-bottom: 0;
+}
+.ovNode:hover b {
+  text-decoration: underline;
+}
+.ovNodeText {
+  flex: 1;
+  min-width: 0;
+}
+.ovNodeText b,
+.ovNodeText small {
+  display: block;
+}
+.ovNodeText small {
+  color: var(--muted-text);
+}
+.signal {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 16px;
+  flex: none;
+}
+.signal i {
+  width: 4px;
+  border-radius: 1px;
+  background: var(--line);
+}
+.signal i:nth-child(1) {
+  height: 5px;
+}
+.signal i:nth-child(2) {
+  height: 9px;
+}
+.signal i:nth-child(3) {
+  height: 13px;
+}
+.signal i:nth-child(4) {
+  height: 16px;
+}
+.signal i.on {
+  background: var(--signal-on);
+}
+.signal.weak i.on {
+  background: var(--signal-weak);
+}
+/* Right now down the left, as tall as Connections and Nodes beside it, one above the other; on a narrow screen, one a row. */
+.cards2 > .card.amber {
+  grid-row: span 2;
+}
+@media (max-width: 800px) {
+  .cards2 > .card.amber {
+    grid-row: auto;
+  }
+}
+
+/* A hidden field's eye, at its end: shows what was typed, and hides it again. */
+.pwBox {
+  position: relative;
+  display: inline-block;
+}
+.pwBox input {
+  padding-right: 34px;
+}
+.pwEye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
 }

@@ -127,6 +127,85 @@
       }),
     );
   }
+  // Each sensor once, the most first: "Back door 02:14", "Gate 3 times, 02:15 to 02:17", up to six, then "and more".
+  function bySensor(alerts, clock) {
+    const groups = new Map();
+    for (const e of alerts) {
+      const key = e.sensor;
+      if (!groups.has(key)) groups.set(key, { name: e.name || e.sensor, first: e, last: e, n: 0 });
+      const g = groups.get(key);
+      g.n++;
+      g.last = e;
+    }
+    const all = [...groups.values()].sort((a, b) => b.n - a.n);
+    return (
+      all
+        .slice(0, 6)
+        .map((g) =>
+          g.n == 1
+            ? g.name + " " + clock(g.first)
+            : clock(g.first) == clock(g.last)
+              ? tr("{name} {n} times, {time}", { name: g.name, n: g.n, time: clock(g.first) })
+              : tr("{name} {n} times, {from} to {to}", {
+                  name: g.name,
+                  n: g.n,
+                  from: clock(g.first),
+                  to: clock(g.last),
+                }),
+        )
+        .join(", ") + (all.length > 6 ? tr(" and more") : "")
+    );
+  }
+  // The paired nodes, a line each: signal bars, the name its first sensor has, what it is and how it is heard, and a chip
+  // for how it is, the worst first. The Nodes and pairing page has the rest.
+  function showNodes(rows) {
+    const nodes = new Map();
+    for (const r of rows.filter((r) => r.paired)) {
+      if (!nodes.has(r.node)) nodes.set(r.node, []);
+      nodes.get(r.node).push(r);
+    }
+    $("ovNodesBox").hidden = !nodes.size;
+    $("ovNodes").replaceChildren(
+      ...[...nodes].map(([mac, rs]) => {
+        const r = rs[0],
+          named = rs.find((x) => x.name),
+          bars = r.rssi == null ? 0 : r.rssi >= -67 ? 4 : r.rssi >= -75 ? 3 : r.rssi >= -80 ? 2 : 1,
+          [words, kind] = rs.some((x) => x.state == "never")
+            ? [tr("Not heard yet"), "none"]
+            : rs.some((x) => x.state == "silent")
+              ? [tr("Silent"), "bad"]
+              : rs.some((x) => x.refused)
+                ? [tr("Messages refused"), "bad"]
+                : rs.some((x) => x.low)
+                  ? [tr("Low battery"), "warn"]
+                  : r.weak
+                    ? [tr("Weak signal"), "warn"]
+                    : [tr("Well"), "ok"],
+          about = [
+            r.sensor,
+            r.rssi == null ? "" : r.rssi + " dBm",
+            r.inLongRange ? tr("Long Range") : "",
+            r.battery == null ? "" : r.battery + " %",
+          ].filter(Boolean);
+        return el(
+          "a",
+          { className: "ovNode", href: "#node:" + mac },
+          el(
+            "span",
+            { className: "signal" + (r.weak ? " weak" : ""), ariaHidden: "true" },
+            ...[1, 2, 3, 4].map((i) => el("i", { className: i <= bars ? "on" : "" })),
+          ),
+          el(
+            "span",
+            { className: "ovNodeText" },
+            el("b", { textContent: named ? named.name : mac }),
+            el("small", { textContent: about.join(" · ") }),
+          ),
+          chip(words, kind),
+        );
+      }),
+    );
+  }
   // "Since armed away at 23:10: 2 alerts, Back door 02:14 and Gate 02:15; all reached the NVR", from the events kept.
   function sinceArmed(events, mode, nvrSet) {
     const ARM = [11, 14],
@@ -167,11 +246,7 @@
       (alerts.length
         ? count +
           ", " +
-          alerts
-            .slice(0, 6)
-            .map((e) => (e.name || e.sensor) + " " + clock(at(e)))
-            .join(", ") +
-          (alerts.length > 6 ? tr(" and more") : "") +
+          bySensor(alerts, (e) => clock(at(e))) +
           "; " +
           (missed
             ? caughtUp
@@ -333,7 +408,17 @@
         // Only while alerts wait: kept for it, as while it is away, and played to it once it listens again.
         ...(o.nvr.waiting ? [[tr("Waiting for the NVR"), waitingCell(o.nvr.waiting)]] : []),
         [
-          tr("Notifications"),
+          "Telegram", // not words: a name
+          !o.telegram || !o.telegram.set
+            ? chip(tr("Not set up"), "none")
+            : o.telegram.last == "sent" // not words: as the hub says it
+              ? chip(tr("Sending"), "ok")
+              : o.telegram.last
+                ? chip(hubText(o.telegram.last), "bad")
+                : tr("Nothing sent yet"),
+        ],
+        [
+          tr("Web address"),
           !o.webhook.set
             ? chip(tr("Not set up"), "none")
             : o.webhook.last
@@ -342,6 +427,10 @@
         ],
         ["Home Assistant", mqttChip], // not words: a name
       ]);
+      if (full)
+        call("GET", "/api/espnow")
+          .then((e) => showNodes(e.nodes))
+          .catch(() => {});
       if (full)
         call("GET", "/api/events")
           .then((events) => ($("ovSince").textContent = sinceArmed(events, o.mode, o.nvr.set)))

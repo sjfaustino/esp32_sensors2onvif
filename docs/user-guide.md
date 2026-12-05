@@ -89,6 +89,11 @@ setting, are shown in the same language. Notifications and the daily check have 
 the NVR's built-in pictures stay English, and a picture made on the Sensors page starts with words in the page's
 language. Each language's words come from the hub once, and the browser keeps them until the hub's firmware changes.
 
+**Look**, under Language, chooses how the pages look on that device: **Automatic** follows the device's light or dark
+setting, **Light** and **Dark** keep to one, and **Glass** lays the pages as frosted panels over a field of colour, which
+an older phone or tablet may find slow. Each device keeps its own choice, as with the language. Every password field has
+an eye at its end that shows what was typed, and hides it again; it starts hidden.
+
 ### IP address
 
 **Network > Network** switches between DHCP and a fixed address. A fixed address is used only on the WiFi network the
@@ -236,7 +241,11 @@ change it below. The mode's own button is filled in. A change is confirmed in a 
 running, the radio nodes at a glance, such as "3 nodes: 2 well, 1 silent", in red when one is silent and amber for a
 low battery, a weak signal, a restart for a fault in the last day, or a battery that runs out within a month, with a
 link to the Nodes and pairing page, any sensor that is silent, on a low battery,
-on a weak signal or having messages refused, and the last alert, and **Connections** whether the NVR is listening and how the notifications and Home Assistant are set up.
+on a weak signal or having messages refused, and the last alert, and **Connections** whether the NVR is listening, whether
+Telegram is sending, and how the web address and Home Assistant are set up. **Nodes** lists each paired node on a line:
+its signal in bars, the name of its first sensor, what it is, its signal in dBm, whether it is in Long Range and its
+battery, and how it is, such as Well, Weak signal or Silent; each opens its node's page. The summary of what happened
+since arming names each sensor once, as "Gate 3 times, 02:15 to 02:17"
 
 The settings pages group their fields in cards, each with its help under the field and its **Save** at its foot. Once
 something in a card is changed, a bar at the foot of the page says the changes are not saved, with **Save** and

@@ -420,6 +420,26 @@
   languageOptions($("langPick"));
   $("langPick").value = LANG;
   $("langPick").onchange = () => chooseLanguage($("langPick").value);
+  passwordEyes(tr("Show what was typed"), tr("Hide what was typed"));
+  // The look, kept on this browser only: each phone, tablet or PC may have its own.
+  $("lookPick").replaceChildren(
+    ...[
+      ["", tr("Automatic")],
+      ["light", tr("Light")],
+      ["dark", tr("Dark")],
+      ["glass", tr("Glass")],
+    ].map(([v, t]) => el("option", { value: v, textContent: t })),
+  );
+  $("lookPick").value = document.documentElement.dataset.look || "";
+  $("lookPick").onchange = () => {
+    const look = $("lookPick").value;
+    if (look) document.documentElement.dataset.look = look;
+    else delete document.documentElement.dataset.look;
+    try {
+      if (look) localStorage.setItem("look", look);
+      else localStorage.removeItem("look");
+    } catch (e) {}
+  };
   // The skip link at the very top takes the keyboard past the menu to the page.
   $("skip").onclick = (e) => {
     e.preventDefault();

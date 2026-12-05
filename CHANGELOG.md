@@ -49,6 +49,13 @@ before that, a new minor version may change settings or the messages.
 
 ### Changed
 
+- The pages have a new look: the menu's open page a filled button, rounded cards with a soft shadow, and each section's
+  title a coloured bar. **Look**, under Language, chooses Automatic, Light, Dark or Glass, frosted panels over a field
+  of colour, kept on each device as its language is.
+- The Overview lists the paired nodes in a card of their own, a line each with its signal in bars, what it is and how
+  it is. Connections shows whether Telegram is sending, beside the web address. The summary since arming names each
+  sensor once, with how often and when, rather than the same name again and again.
+- Every password field has an eye at its end that shows what was typed, and hides it again.
 - A photo for an alert is tried twice more, 4 seconds apart, when its camera cannot be reached or gives no picture, as
   cameras drop off the network for moments. A camera that failed every try is named in the next daily check, with how
   often and why (`photosFailed` in the JSON).
