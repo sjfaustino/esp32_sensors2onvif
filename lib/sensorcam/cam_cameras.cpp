@@ -649,7 +649,7 @@ void CamCameras::nextPhoto(uint32_t now) {
     while (i < photos_.size() && (int32_t)(now - photos_[i].after) < 0) i++;
     if (i == photos_.size()) return;
     Photo p = photos_[i];
-    photos_.erase(photos_.begin() + i);
+    photos_.erase(photos_.begin() + (std::ptrdiff_t)i);
     const CamCamera* c = find(p.channel);
     HttpUrl u;
     uint32_t ip = 0;
