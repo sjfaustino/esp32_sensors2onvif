@@ -130,6 +130,10 @@ in `secrets.h` and survive reflashing.
 The setup network closes as soon as the hub rejoins Wi-Fi, and the hub keeps trying both networks while nobody is connected
 to the setup network. Networks can also be changed at any time from **Network > Wi-Fi** on the web page.
 
+To try a phone on the setup network without taking the hub off its Wi-Fi, type `setup-test` and Enter in a serial terminal
+on the hub's USB port: the setup network opens beside the Wi-Fi, for 10 minutes and while someone is on it. Join it with
+the hub password and the setup page should open; nothing needs saving there.
+
 ## Events and alerts
 
 ![The Events page](images/events.png)
@@ -387,7 +391,9 @@ settings**, choose one of them as its **Camera to look at**. When that sensor's 
 fetches the camera's picture and sends it after the message, captioned with the alert and the camera. The message never
 waits for it: a slow or missing camera only means no photo, which the NVR page then says. A camera sends at most one photo
 every 10 seconds, as the next would show the same; an alert from the past, played back later, sends none, as a picture
-taken now would not show it. Photos are sent again as alerts are when Telegram cannot be reached.
+taken now would not show it. Photos are sent again as alerts are when Telegram cannot be reached. A camera that cannot be
+reached, or gives no picture, is tried twice more, 4 seconds apart, as cameras drop off the network for moments; one that
+fails every try is named in the next daily check, under "Photos that could not be taken", with how often and why.
 
 A saved token is never shown again; leave the field blank to keep it, or tick **Forget the saved token**. Other services
 on the internet, such as Pushover or ntfy.sh itself, need https, which the address above does not take: reach them

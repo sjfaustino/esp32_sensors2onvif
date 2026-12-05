@@ -16,6 +16,9 @@ bool onNetwork();  // joined, and with an address: joined without one counts as 
 bool setupIsOpen();
 bool usingStaticAddress();  // a fixed address, not DHCP, on the network the hub is on
 bool swapNetworks();        // the main and backup networks the other way round, saved; see hub_wifi.cpp
+// The setup network opened beside the Wi-Fi the hub is on, for SETUP_TEST_MS and while someone is on it, so a phone can
+// be tried on it with no time off the network. Over USB only. False when it is open already, or the hub has no password.
+bool openSetupForTest();
 // On the backup network, by the network actually joined: its name and seconds on it. False on the main one.
 bool backupNetworkInfo(std::string& name, uint32_t& forS);
 // +1 when the hub joined its backup network since the last call, -1 when it got back on its main one, else 0.

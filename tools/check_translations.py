@@ -217,6 +217,7 @@ MESSAGE_WORDS = [
     ('lib/sensorcam/cam_mqtt_client.cpp', r'.*', r'setArmMode\(\w+, ' + STRING),
     ('lib/sensorcam/cam_cameras.cpp', r'.*', r'finishStats\((?!"found")' + STRING),  # why the NVR could not be read, in the daily check
     ('lib/sensorcam/cam_webhook.cpp', r'.*', r'a\.why = ' + STRING),
+    ('lib/sensorcam/cam_cameras.cpp', r'.*', r'photoFailed\(' + STRING),  # why a photo failed, in the daily check
 ]
 
 

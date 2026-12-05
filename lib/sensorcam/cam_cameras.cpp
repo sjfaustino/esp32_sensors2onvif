@@ -635,18 +635,21 @@ bool CamCameras::photo(const std::string& camera, const std::string& caption, ui
     if (a.channel != c->channel) continue;
     if (now - a.at < PHOTO_GAP_MS) return false;  // one already shows what this alert would
     a.at = now;
-    photos_.push_back({c->channel, caption});
+    photos_.push_back({c->channel, caption, 0, now});
     return true;
   }
   asked_.push_back({c->channel, now});
-  photos_.push_back({c->channel, caption});
+  photos_.push_back({c->channel, caption, 0, now});
   return true;
 }
 
 void CamCameras::nextPhoto(uint32_t now) {
   while (job_ == NONE && !photos_.empty()) {
-    Photo p = photos_.front();
-    photos_.erase(photos_.begin());
+    size_t i = 0;  // the first due: one to try again waits its time
+    while (i < photos_.size() && (int32_t)(now - photos_[i].after) < 0) i++;
+    if (i == photos_.size()) return;
+    Photo p = photos_[i];
+    photos_.erase(photos_.begin() + i);
     const CamCamera* c = find(p.channel);
     HttpUrl u;
     uint32_t ip = 0;
@@ -658,6 +661,7 @@ void CamCameras::nextPhoto(uint32_t now) {
     job_ = PHOTO;
     testing_ = p.channel;
     photoCaption_ = p.caption;
+    photo_ = p;
   }
 }
 
@@ -668,7 +672,10 @@ void CamCameras::photoStep(fd_set& rd, fd_set& wr, uint32_t now) {
   bool jpeg = fetch_.status() == 200 && body.size() > 3 && (uint8_t)body[0] == 0xFF && (uint8_t)body[1] == 0xD8 && (uint8_t)body[2] == 0xFF;
   job_ = NONE;
   if (!jpeg) {
-    photoResult_ = fetch_.status() ? "the camera did not give a picture" : "could not reach the camera";
+    if (fetch_.status())
+      photoFailed("the camera did not give a picture", now);
+    else
+      photoFailed("could not reach the camera", now);
     return;
   }
   photoResult_ = "sent";
@@ -676,6 +683,31 @@ void CamCameras::photoStep(fd_set& rd, fd_set& wr, uint32_t now) {
   picture_.swap(body);  // the page shows it too, as the last picture
   pictureChannel_ = testing_;
   std::string().swap(body);
+}
+
+// Tried again a little later, as a camera can drop off the network for moments; after the last try, counted for the
+// daily check.
+void CamCameras::photoFailed(const std::string& why, uint32_t now) {
+  photoResult_ = why;
+  if (photo_.tries + 1 < PHOTO_TRIES && photos_.size() < PHOTOS_WAITING) {
+    Photo again = photo_;
+    again.tries++;
+    again.after = now + PHOTO_RETRY_MS;
+    photos_.push_back(again);
+    return;
+  }
+  for (PhotoFailure& f : photoFailures_)
+    if (f.channel == photo_.channel) {
+      f.count++;
+      f.why = why;
+      return;
+    }
+  if (photoFailures_.size() >= 32) return;  // more cameras than an NVR has
+  PhotoFailure f;
+  f.channel = photo_.channel;
+  f.count = 1;
+  f.why = why;
+  photoFailures_.push_back(f);
 }
 
 void CamCameras::service(fd_set& rd, fd_set& wr, uint32_t now) {

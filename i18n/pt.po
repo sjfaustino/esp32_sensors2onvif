@@ -5227,3 +5227,21 @@ msgstr "Até lá vigia o pino com que o firmware foi feito. Se o sensor estiver 
 
 msgid "Its sensor fired on the settings it was built with, so they are what is wired."
 msgstr "O sensor disparou com as definições de origem, por isso são as que estão ligadas."
+
+msgctxt "message"
+msgid "Photos that could not be taken:"
+msgstr "Fotos que não foi possível tirar:"
+
+msgctxt "message"
+msgid "could not reach the camera"
+msgstr "não foi possível chegar à câmara"
+
+msgctxt "message"
+msgid "the camera did not give a picture"
+msgstr "a câmara não deu imagem"
+
+msgctxt "message"
+msgid "{0}, {1} time: {2}"
+msgid_plural "{0}, {1} times: {2}"
+msgstr[0] "{0}, {1} vez: {2}"
+msgstr[1] "{0}, {1} vezes: {2}"

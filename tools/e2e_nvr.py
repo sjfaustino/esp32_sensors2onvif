@@ -837,6 +837,7 @@ class PretendCamera:
     def __init__(self, ip, snapshot_uri='', path='/cgi-bin/snapshot.cgi', login='digest', user='admin', password='campass',
                  capabilities_login=False, goahead=False):
         self.asked, self.wsse_ok = [], []
+        self.fail = 0  # how many of the next pictures to refuse, as a camera off the network for a moment
         me = self
 
         class Cam(http.server.BaseHTTPRequestHandler):
@@ -880,6 +881,9 @@ class PretendCamera:
                 me.asked.append(self.path)
                 if self.path != path:
                     return self.answer(404, b'', 'text/plain')
+                if me.fail > 0:
+                    me.fail -= 1
+                    return self.answer(503, b'', 'text/plain')
                 auth = self.headers.get('Authorization', '')
                 if login == 'basic':
                     good = auth == 'Basic ' + base64.b64encode(f'{user}:{password}'.encode()).decode()
@@ -989,11 +993,13 @@ def a_photo_follows_each_alert(s):
         poll(cams, lambda k: not k['busy'], timeout=30)
         check('a sensor can take a camera brought in from the NVR', api('POST', f'/api/sensor-settings?path={path}', 'camera=Gate')[0] == 200)
         before = len(tg.sent())
+        cam.fail = 1  # its first try fails: the hub tries again a few seconds later
         get(f'/sensor?{sid(1)}')
-        got = wait_until(lambda: tg.photos(), timeout=15)
+        got = wait_until(lambda: tg.photos(), timeout=20)
         photo = tg.photos()[0] if got else {}
         check("the camera's picture follows the alert's message", tg.sent()[before:] and photo.get('photo') == JPEG and photo.get('chat_id') == '111'
               and photo.get('caption', '').startswith('📷 Gate, when '), {k: v for k, v in photo.items() if k != 'photo'})
+        check('a camera that failed the first try is tried again', cam.fail == 0 and photo.get('photo') == JPEG)
         first_photo = next(i for i, (p, _) in enumerate(tg.asked) if p.endswith('/sendPhoto'))
         first_alert = next(i for i, (p, b) in enumerate(tg.asked) if p.endswith('/sendMessage') and 'Alert' in b.get('text', ''))
         check('after the message, which never waits for it', first_alert < first_photo, [p for p, _ in tg.asked])

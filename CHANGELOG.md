@@ -49,6 +49,11 @@ before that, a new minor version may change settings or the messages.
 
 ### Changed
 
+- A photo for an alert is tried twice more, 4 seconds apart, when its camera cannot be reached or gives no picture, as
+  cameras drop off the network for moments. A camera that failed every try is named in the next daily check, with how
+  often and why (`photosFailed` in the JSON).
+- `setup-test` over USB opens the WPA3 setup network beside the hub's Wi-Fi for 10 minutes, to try a phone on it with no
+  time off the network.
 - Notifications are written to be read on a phone: an icon and a short heading on the first line, such as "🚨 Alert:
   Gate", then what it means and what to do on the lines under it, without the node's address or the hub's name, which
   stay in the JSON. The daily check and the weekly summary come in sections, a line each, with the NVR's part last. A

@@ -41,6 +41,17 @@ class CamCameras {
   std::function<void(const std::string& caption, const std::string& jpeg)> onPhoto;
   static const uint32_t PHOTO_GAP_MS = 10000;
   static const size_t PHOTOS_WAITING = 4;
+  // A camera that cannot be reached, or gives no picture, is asked again: cameras drop off the network for moments.
+  static const int PHOTO_TRIES = 3;
+  static const uint32_t PHOTO_RETRY_MS = 4000;
+  // The photos that failed every try, by camera, since the daily check last told them; it clears them.
+  struct PhotoFailure {
+    int channel = 0;
+    int count = 0;
+    std::string why;  // the last, in English
+  };
+  const std::vector<PhotoFailure>& photoFailures() const { return photoFailures_; }
+  void clearPhotoFailures() { photoFailures_.clear(); }
 
   // What the NVR has over a span of the hub's clock, for the Timeline: each of those channels' recordings, and the
   // motion its log noted on any channel, read over NetIP (reading only) with the saved login, its clock matched to the
@@ -137,7 +148,12 @@ class CamCameras {
   struct Photo {
     int channel;
     std::string caption;
+    int tries;       // made before this one
+    uint32_t after;  // not before, for a try again
   };
+  Photo photo_;  // the one being fetched
+  std::vector<PhotoFailure> photoFailures_;
+  void photoFailed(const std::string& why, uint32_t now);
   std::vector<Photo> photos_;  // waiting their turn
   std::string photoCaption_, photoResult_;
   struct Asked {

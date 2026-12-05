@@ -103,6 +103,11 @@ static void the_daily_check_says_what_matters() {
       "📹 NVR: no problems",
       camDailyMessage(d).c_str());
   d.nvr.clear();
+  // Cameras a photo could not be taken from, after every try, in a part of their own.
+  d.photosFailed = {"D11, 2 times: could not reach the camera"};
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("\n\n📷 Photos that could not be taken:\n• D11, 2 times: could not reach the camera") !=
+                   std::string::npos);
+  d.photosFailed.clear();
   d.notDelivered = 0;
   d.alerts = 4;
   TEST_ASSERT_TRUE(camDailyMessage(d).find("Alerts: at least 4 in the last day, all delivered to the NVR") != std::string::npos);

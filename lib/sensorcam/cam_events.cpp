@@ -244,6 +244,7 @@ std::string camDailyMessage(const CamDailyCheck& d) {
   m += "\n" + stateLine(d.mode, d.nvrListening);
   m += "\n" + testText(d.testAgoS, true);
   m += "\n\n" + (d.problems.empty() ? std::string(camText("No problems with the sensors.")) : camText("Problems:") + bullets(d.problems));
+  if (!d.photosFailed.empty()) m += "\n\n📷 " + std::string(camText("Photos that could not be taken:")) + bullets(d.photosFailed);
   // Told only when low, as a figure every day would be read past; the JSON has it every day.
   if (d.memoryLow && d.memoryLow < CAM_MEMORY_LOW_WARN)
     m += "\n⚠️ " + camText("Free memory fell to {0} KB, which risks dropped work: see Device info.", {std::to_string(d.memoryLow / 1024)});

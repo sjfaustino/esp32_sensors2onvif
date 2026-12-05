@@ -308,6 +308,16 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
     // The last test as the hub keeps it, too, which outlasts the events kept in memory, so a reminder is not sent early.
     time_t kept = alarm_.lastTestAt();
     if (kept >= CAM_CLOCK_VALID_AFTER && kept <= t && (d.testAgoS < 0 || (long long)(t - kept) < d.testAgoS)) d.testAgoS = (long long)(t - kept);
+    // The cameras a photo failed from, every try, since the last daily check: told once, then cleared.
+    if (cameras_) {
+      for (const CamCameras::PhotoFailure& f : cameras_->photoFailures()) {
+        const CamCamera* c = cameras_->find(f.channel);
+        std::string name = c ? c->name : camText("channel {0}", {std::to_string(f.channel)});
+        d.photosFailed.push_back(
+            camCount(f.count, "{0}, {1} time: {2}", "{0}, {1} times: {2}", {name, std::to_string(f.count), camText(f.why.c_str())}));
+      }
+      cameras_->clearPhotoFailures();
+    }
     work.askNvr = nvrWanted() && t >= CAM_CLOCK_VALID_AFTER;
     work.nvr.from = t - 86400;
     work.nvr.to = t;
@@ -346,7 +356,9 @@ void CamWebhookSender::dailyFinish(DailyWork& work) {
           j.flag("nvrListening", d.nvrListening).str("mode", d.mode).num("testAgo_s", d.testAgoS >= 0, d.testAgoS);
           j.num("memoryLow_kb", d.memoryLow != 0, d.memoryLow / 1024).num("memoryLowWeb", health.lowWeb).num("memoryLowVideo", health.lowVideo);
           j.num("stackLeast", d.stackLeast != 0, d.stackLeast).str("backupNetwork", !d.backupNetwork.empty(), d.backupNetwork);
-          j.str("nvr", !d.nvr.empty(), d.nvr).str("message", message);
+          j.array("photosFailed");
+          for (const std::string& p : d.photosFailed) j.str(p);
+          j.end().str("nvr", !d.nvr.empty(), d.nvr).str("message", message);
         }));
   chip_->healthDayStart();  // told: the next daily check tells the low from here
 }

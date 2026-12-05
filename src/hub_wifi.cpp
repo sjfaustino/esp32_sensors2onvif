@@ -15,6 +15,9 @@ static CamWifiKeeper keeper;   // which network to try, when the setup network o
 static CamSetupButton button;  // a blank hub's open setup network waits for it: camSetupMayOpen
 static DNSServer dnsServer;
 static bool setupOpen = false;
+static bool setupTest = false;  // opened by openSetupForTest, beside the Wi-Fi: the rules leave it alone
+static uint32_t setupTestAt = 0;
+static const uint32_t SETUP_TEST_MS = 10 * 60 * 1000;
 static bool usingStatic = false;
 // Counted on the Wi-Fi task, read in the loop.
 static std::atomic<uint32_t> drops{0};
@@ -133,6 +136,20 @@ static void openSetup() {
   Serial.printf("Setup network %s is open at %s\n", SETUP_AP_NAME, WiFi.softAPIP().toString().c_str());
 }
 
+bool openSetupForTest() {
+  std::string password;
+  camSetupKey(SETUP_AP_PASSWORD, settings.webPassword.c_str(), password);
+  if (setupOpen || password.empty()) return false;
+  WiFi.mode(WIFI_AP_STA);  // the Wi-Fi the hub is on stays: the setup network takes its channel
+  startSetupNetwork(password);
+  dnsServer.start(53, "*", WiFi.softAPIP());
+  setupOpen = setupTest = true;
+  setupTestAt = millis();
+  Serial.printf("Setup network %s is open at %s beside the Wi-Fi, for 10 minutes or while someone is on it.\n", SETUP_AP_NAME,
+                WiFi.softAPIP().toString().c_str());
+  return true;
+}
+
 static void closeSetup() {
   dnsServer.stop();
   WiFi.softAPdisconnect(true);
@@ -160,8 +177,15 @@ bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool
   p.turnedAway = drops != dropsAtTry && dropReason == WIFI_REASON_ASSOC_COMEBACK_TIME_TOO_LONG;
   p.haveMain = settings.wifiSsid[0].length() > 0;
   p.haveBackup = settings.wifiSsid[1].length() > 0;
-  p.setupOpen = setupOpen;
-  p.setupStations = setupOpen ? WiFi.softAPgetStationNum() : 0;
+  p.setupOpen = setupOpen && !setupTest;  // a test's is the hub's own business, not the rules'
+  p.setupStations = setupOpen && !setupTest ? WiFi.softAPgetStationNum() : 0;
+  if (setupTest && millis() - setupTestAt > SETUP_TEST_MS && WiFi.softAPgetStationNum() == 0) {
+    dnsServer.stop();
+    WiFi.softAPdisconnect(true);
+    WiFi.mode(WIFI_STA);
+    setupOpen = setupTest = false;
+    Serial.println("The setup network's test is over; it is closed.");
+  }
   if (scanAsked) {
     int16_t n = WiFi.scanComplete();
     p.scanDone = n != WIFI_SCAN_RUNNING;  // a scan that failed is done too, and saw nothing
@@ -176,7 +200,8 @@ bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool
   watchButton(p.now);
   // A blank hub's open setup network closes once its time is up and nobody is on it.
   std::string password;
-  if (setupOpen && !camSetupMayOpen(camSetupKey(SETUP_AP_PASSWORD, settings.webPassword.c_str(), password), button, p.now, p.setupStations)) {
+  if (setupOpen && !setupTest &&
+      !camSetupMayOpen(camSetupKey(SETUP_AP_PASSWORD, settings.webPassword.c_str(), password), button, p.now, p.setupStations)) {
     dnsServer.stop();
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
@@ -203,7 +228,10 @@ bool keepOnNetwork(bool connected, bool justLost, const std::string& nvrIp, bool
       });
   const std::string& joined = keeper.joined();
   if (act & CamWifiPlan::CLOSE_SETUP) closeSetup();
-  if (act & CamWifiPlan::OPEN_SETUP) openSetup();
+  if (act & CamWifiPlan::OPEN_SETUP) {
+    setupTest = false;  // off the network during a test: the setup network is now the real one, which the rules keep
+    openSetup();
+  }
   if (act & CamWifiPlan::TRY_MAIN) tryNetwork(0);
   if (act & CamWifiPlan::TRY_BACKUP) tryNetwork(1);
   if (act & CamWifiPlan::STOP_TRYING) WiFi.disconnect(false);  // tries move the radio, which would drop whoever is on the setup network

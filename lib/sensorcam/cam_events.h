@@ -65,11 +65,12 @@ struct CamDailyCheck {
   int alerts = 0, notDelivered = 0;   // in the last day
   bool allCounted = true;             // false when the events kept in memory do not reach back a whole day
   bool nvrListening = false;
-  long long testAgoS = -1;    // since the last test alert; -1 when none is among the events kept in memory
-  uint32_t memoryLow = 0;     // the least free memory since the last daily check, in bytes; 0 when not known
-  uint32_t stackLeast = 0;    // the least the main loop's stack has had free since the start, in bytes; 0 when not known
-  std::string backupNetwork;  // the backup Wi-Fi network the hub is on; empty on the main one
-  std::string nvr;            // what the NVR's own log and disk say, worded (camNvrDailyText); empty when not read
+  long long testAgoS = -1;                // since the last test alert; -1 when none is among the events kept in memory
+  uint32_t memoryLow = 0;                 // the least free memory since the last daily check, in bytes; 0 when not known
+  uint32_t stackLeast = 0;                // the least the main loop's stack has had free since the start, in bytes; 0 when not known
+  std::string backupNetwork;              // the backup Wi-Fi network the hub is on; empty on the main one
+  std::string nvr;                        // what the NVR's own log and disk say, worded (camNvrDailyText); empty when not read
+  std::vector<std::string> photosFailed;  // as "D11, 2 times: could not reach the camera", since the last daily check
 };
 std::string camDailyMessage(const CamDailyCheck& d);
 
