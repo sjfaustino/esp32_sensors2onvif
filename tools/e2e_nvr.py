@@ -288,6 +288,13 @@ def onvif_and_rtsp_logins(s):
         after = get_json('/api/info')['onvifRepeats']
         check('a login sent again with the same nonce is counted, and still let in for now', codes == [200, 200] and after == before + 1, (codes, before, after))
         check('fresh logins are not counted', soap_login('GetProfiles', 'onvif-secret')[0] == 200 and get_json('/api/info')['onvifRepeats'] == after)
+        info = get_json('/api/info')
+        check('the logins are counted too, since the clock was set', info['onvifLogins'] >= 4 and info['onvifCountSince'] > 1600000000, info)
+        s.restart()
+        control('auth-on')
+        kept = get_json('/api/info')
+        check('a repeat is still counted after a restart, as a power cut would make, and since when',
+              kept['onvifRepeats'] == after and kept['onvifCountSince'] == info['onvifCountSince'], kept)
         sock, code, challenge = rtsp_describe()
         sock.close()
         check('RTSP asks for a login', code == 401 and any('Digest' in l for l in challenge), (code, challenge))

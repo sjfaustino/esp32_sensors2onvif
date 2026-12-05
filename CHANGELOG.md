@@ -40,6 +40,9 @@ before that, a new minor version may change settings or the messages.
 
 ### Changed
 
+- The count of ONVIF logins that repeat a nonce is kept across restarts and updates, with the logins counted and since
+  when (`onvifLogins`, `onvifCountSince` in /api/info), so it can show over days whether the NVR ever repeats one before
+  the hub refuses repeats. A repeat is saved at once, the logins each hour.
 - The Overview lists sensor problems a line for each kind, as **Silent**, with its next step once, then the sensors by
   name, their node and input in the link's title: the first five, and **and N more** for the rest. Words in the
   Overview's and other tables no longer break part-way.

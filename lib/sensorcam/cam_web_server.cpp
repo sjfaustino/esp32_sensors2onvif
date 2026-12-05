@@ -47,6 +47,8 @@ CamWeb::CamWeb(const CamWebParts& p)
 
 // The week of health, an hour a line; the file API leaves it alone, as it is no picture or text of a sensor.
 static const char HEALTH_FILE[] = "health.txt";
+// The ONVIF logins counted, and those that repeated a nonce, since when: "since=…", "logins=…" and "repeats=…" lines.
+static const char ONVIF_COUNT_FILE[] = "onvif-logins.txt";
 
 bool CamWeb::begin() {
   onvifListen_ = netListen(cfg_.onvifPort, cfg_.loopbackOnly);
@@ -55,6 +57,26 @@ bool CamWeb::begin() {
     captiveListen_ = netListen(cfg_.captivePort, cfg_.loopbackOnly);
   std::string saved;
   if (storage_.readFile(HEALTH_FILE, saved, 16384)) health_.read(saved);
+  if (storage_.readFile(ONVIF_COUNT_FILE, saved, 256)) {
+    size_t at = 0;
+    while (at < saved.size()) {
+      size_t end = saved.find('\n', at);
+      if (end == std::string::npos) end = saved.size();
+      std::string line = saved.substr(at, end - at);
+      at = end + 1;
+      size_t eq = line.find('=');
+      if (eq == std::string::npos) continue;
+      std::string key = line.substr(0, eq);
+      int64_t value = strtoll(line.c_str() + eq + 1, nullptr, 10);
+      if (value < 0) continue;
+      if (key == "since")
+        onvifSince_ = value;
+      else if (key == "logins")
+        onvifLogins_ = (uint32_t)value;
+      else if (key == "repeats")
+        onvifRepeats_ = (uint32_t)value;
+    }
+  }
   // An RGB LED shows its three colours as the hub starts, so one that has failed, or lost a colour, is seen at each start.
   if (leds_.rgb >= 0) {
     ledTesting_ = 3;
@@ -76,7 +98,14 @@ void CamWeb::healthLook(uint32_t now) {
   if (health_.sample(chip_->wallTime(), low ? low : h.freeHeap, h.wifiRssi, nvrListening(now), span)) {
     std::string text = health_.text();
     storage_.writeFile(HEALTH_FILE, text.data(), text.size());
+    saveOnvifCount();
   }
+}
+
+void CamWeb::saveOnvifCount() {
+  std::string text = "since=" + std::to_string((long long)onvifSince_) + "\nlogins=" + std::to_string(onvifLogins_) +
+                     "\nrepeats=" + std::to_string(onvifRepeats_) + "\n";
+  storage_.writeFile(ONVIF_COUNT_FILE, text.data(), text.size());
 }
 
 void CamWeb::watch(fd_set& rd, fd_set& wr, int& maxFd) {
@@ -443,9 +472,15 @@ void CamWeb::noteOnvifCode(const std::string& body) {
   std::string code = xmlFirstText(body, "Nonce") + "|" + xmlFirstText(body, "Created");
   uint64_t h = 1469598103934665603ull;  // FNV-1a, 64 bits
   for (char ch : code) h = (h ^ (uint8_t)ch) * 1099511628211ull;
+  onvifLogins_++;
+  if (!onvifSince_) {
+    time_t t = chip_->wallTime();
+    if (t > 1600000000) onvifSince_ = t;  // once the clock is set
+  }
   for (uint64_t seen : onvifCodes_)
     if (seen == h) {
       onvifRepeats_++;
+      saveOnvifCount();  // rare, and the one count that must not be lost
       return;
     }
   onvifCodes_[onvifCodeNext_] = h;

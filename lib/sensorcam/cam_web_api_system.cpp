@@ -190,6 +190,8 @@ void CamWeb::getInfo(const ApiRequest& r) {
         .flag("password", !webPassword_.empty())
         .str("hosts", extraHosts_)
         .num("onvifRepeats", onvifRepeats_)
+        .num("onvifLogins", onvifLogins_)
+        .num("onvifCountSince", (long long)onvifSince_)
         .flag("armed", alarm_.armed());
   }));
 }

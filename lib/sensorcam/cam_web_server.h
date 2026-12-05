@@ -282,11 +282,14 @@ class CamWeb {
   uint32_t refused_ = 0;
   uint32_t nvrLetIn_ = 0;
   // Hashes of the last ONVIF logins' nonce and time, and how often one repeated. Counted only, until the NVR's own logins
-  // are known never to repeat, as refusing them would keep it out.
+  // are known never to repeat, as refusing them would keep it out. The counts, and since when, are kept in a file across
+  // restarts and updates: saved at once on a repeat, the logins each hour.
   uint64_t onvifCodes_[64] = {};
   int onvifCodeNext_ = 0;
-  uint32_t onvifRepeats_ = 0;
+  uint32_t onvifRepeats_ = 0, onvifLogins_ = 0;
+  int64_t onvifSince_ = 0;  // when the counting began, seconds since 1970; 0 until the clock is set
   void noteOnvifCode(const std::string& body);
+  void saveOnvifCount();
   uint32_t drainMs_ = CAM_HTTP_DRAIN_MS;
   std::string webPassword_;    // the pages need the user admin and this, when set
   int64_t backupAt_ = 0;       // the last sealed backup, as CamConfig::backupAt, and the nodes paired then
