@@ -56,6 +56,9 @@ before that, a new minor version may change settings or the messages.
   it is. Connections shows whether Telegram is sending, beside the web address. The summary since arming names each
   sensor once, with how often and when, rather than the same name again and again.
 - Every password field has an eye at its end that shows what was typed, and hides it again.
+- Every card's title is a coloured bar, on every page; the Danger zone's is red. Nodes and pairing lists each node in a
+  block of its own, as the Overview's Nodes card, with every figure its wide table had; on the Sensors page each node's
+  card has its names in its bar, its signal in bars beside its address, and each sensor framed.
 - A photo for an alert is tried twice more, 4 seconds apart, when its camera cannot be reached or gives no picture, as
   cameras drop off the network for moments. A camera that failed every try is named in the next daily check, with how
   often and why (`photosFailed` in the JSON).

@@ -131,7 +131,7 @@
 <p class="note">A node that supports pairing finds the hub by itself and gets a key of its own. Allow pairing, start the node in pairing mode, check that the fingerprint shown here matches the one on the node's label, and approve it. Its sensors are added for you.</p>
 <div class="acts"><button id="pairOpen" class="primary">Allow new nodes to pair for 2 minutes</button><span id="pairState"></span></div>
 <table id="pairWaiting" class="list"></table><div class="portMsg" id="pairMsg"></div></section>
-<section class="card"><h2>Sensor nodes</h2><table id="espNodes" class="list"></table><div class="portMsg" id="espEmpty"></div></section>
+<section class="card purple"><h2>Sensor nodes</h2><div id="espNodes" class="nodeList"></div><div class="portMsg" id="espEmpty"></div></section>
 <section class="card"><h2>Node firmware</h2>
 <p class="note">A node's new <code>firmware.bin</code>, from the node project, one for each kind of chip. Each node of that chip running another version fetches it by itself after its next report, unless it is saving its battery; one whose update fails goes back to what it had, and does not try that file again. A node watches nothing while it updates, for a minute or so, and stops to report if its sensor fires.</p>
 <label class="drop"><input id="nfFile" type="file" accept=".bin"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span><span class="dropText">Drop a node's <code>firmware.bin</code> here, or <u>choose it</u></span><span class="dropFile"></span></span></label>

@@ -703,7 +703,8 @@ PATH. Use `--chip esp32s3` for an S3 board.
 ![The Nodes and pairing page](images/espnow.png)
 
 **Sensors > Nodes and pairing** shows the hub's MAC address, WiFi channel and ESP-NOW key, which sensor nodes need, and lists every
-sensor node with its state, last contact, battery, signal strength, last report number and refused messages. A signal marked
+sensor node in a block of its own: its signal in bars, its sensors' names, its address and chip, and a chip for how it is,
+then each sensor's state, last contact, last report number and refused messages, and the node's battery and signal. A signal marked
 "weak" has averaged below -80 dBm over the last few messages; it is cleared above -75 dBm. Only nodes added under
 **Sensors > Sensors** are listed as nodes, and the page refreshes itself every few seconds. Reports from anything
 else are ignored, and the eight most recent senders whose reports were signed with the ESP-NOW key appear under **Unknown

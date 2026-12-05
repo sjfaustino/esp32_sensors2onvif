@@ -68,6 +68,7 @@
   --bar-amber: linear-gradient(90deg, #d98a00, #f2b232);
   --bar-green: linear-gradient(90deg, #12925f, #27c08a);
   --bar-purple: linear-gradient(90deg, #7a3fe0, #a46cf2);
+  --bar-red: linear-gradient(90deg, #c62a2a, #e8574f);
   --bar-text: #fff;
   --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   --signal-on: #27c08a; /* a node's signal bars */
@@ -141,6 +142,8 @@
     --bar-amber: linear-gradient(90deg, #a96b00, #c48a1d);
     --bar-green: linear-gradient(90deg, #0d6f49, #1b9568);
     --bar-purple: linear-gradient(90deg, #5c2fae, #7f52c4);
+    --bar-red: linear-gradient(90deg, #9c2329, #bf3f3a);
+    --bar-red: linear-gradient(90deg, #9c2329, #bf3f3a);
     --bar-text: #fff;
     --card-shadow: none;
     --signal-on: #2fbf84;
@@ -213,6 +216,7 @@
   --bar-amber: linear-gradient(90deg, #a96b00, #c48a1d);
   --bar-green: linear-gradient(90deg, #0d6f49, #1b9568);
   --bar-purple: linear-gradient(90deg, #5c2fae, #7f52c4);
+  --bar-red: linear-gradient(90deg, #9c2329, #bf3f3a);
   --bar-text: #fff;
   --card-shadow: none;
   --signal-on: #2fbf84;
@@ -1954,7 +1958,7 @@ main {
 .card {
   padding: 16px 18px;
 }
-.card > h2.sec {
+.card > h2 {
   background: var(--bar-blue);
   color: var(--bar-text);
   padding: 7px 12px;
@@ -1964,13 +1968,13 @@ main {
   letter-spacing: 0.4px;
   font-size: 14px;
 }
-.card.amber > h2.sec {
+.card.amber > h2 {
   background: var(--bar-amber);
 }
-.card.green > h2.sec {
+.card.green > h2 {
   background: var(--bar-green);
 }
-.card.purple > h2.sec {
+.card.purple > h2 {
   background: var(--bar-purple);
 }
 .cards2 {
@@ -2100,4 +2104,48 @@ main {
   display: grid;
   place-items: center;
   cursor: pointer;
+}
+/* The Nodes and pairing page: a block for each node, its facts under it. */
+.nodeBlock {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px 14px 8px;
+  margin: 0 0 12px;
+}
+.nodeBlock .ovNode {
+  border-bottom: 1px solid var(--line-soft);
+}
+.nodeFacts {
+  margin: 6px 0 0;
+}
+.nodeFacts td:first-child {
+  width: 28%;
+  color: var(--muted-text);
+}
+/* A card whose buttons cannot be undone, as erasing the hub: its bar red. */
+.card.danger > h2 {
+  background: var(--bar-red);
+  color: var(--bar-text);
+}
+/* The Sensors page: each node's title its names in the bar, a link the bar's colour; its signal beside its address; each
+   sensor a framed block of its own. */
+.card > h2.nodeName {
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.card > h2.nodeName a,
+.card > h2.nodeName a:visited {
+  color: var(--bar-text);
+}
+.nodeLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sensor {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-top: 12px;
 }

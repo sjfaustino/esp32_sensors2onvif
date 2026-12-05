@@ -24,57 +24,98 @@
       silent: tr("Silent"),
       never: tr("Not heard yet"),
     };
+    // A block for each node, as on the Overview: its signal in bars, its sensors' names, its address and chip, and a chip
+    // for how it is; under it each sensor a line, then what the node says of itself. Every figure the table had is here.
+    const byNode = new Map();
+    for (const n of j.nodes) {
+      if (!byNode.has(n.node)) byNode.set(n.node, []);
+      byNode.get(n.node).push(n);
+    }
+    const fact = (label, value) => el("tr", null, el("td", { textContent: label }), el("td", null, value));
     $("espNodes").replaceChildren(
-      ...(j.nodes.length
-        ? [
-            headRow([
-              tr("Name"),
-              tr("Node"),
-              tr("Sensor"),
-              tr("State"),
-              tr("Last heard"),
+      ...[...byNode].map(([mac, rows]) => {
+        const n = rows[0],
+          names = rows.map((r) => r.name).filter(Boolean),
+          bars = n.rssi == null ? 0 : n.rssi >= -67 ? 4 : n.rssi >= -75 ? 3 : n.rssi >= -80 ? 2 : 1,
+          [words, kind] = rows.some((r) => r.state == "never")
+            ? [STATES.never, "none"]
+            : rows.some((r) => r.state == "silent")
+              ? [STATES.silent, "bad"]
+              : rows.some((r) => r.refused)
+                ? [tr("Messages refused"), "bad"]
+                : rows.some((r) => r.low)
+                  ? [tr("Low battery"), "warn"]
+                  : n.weak
+                    ? [tr("Weak signal"), "warn"]
+                    : rows.some((r) => r.state == "active")
+                      ? [STATES.active, "bad"]
+                      : [tr("Well"), "ok"];
+        return el(
+          "div",
+          { className: "nodeBlock" },
+          el(
+            "div",
+            { className: "ovNode" },
+            el(
+              "span",
+              { className: "signal" + (n.weak ? " weak" : ""), ariaHidden: "true" },
+              ...[1, 2, 3, 4].map((k) => el("i", { className: k <= bars ? "on" : "" })),
+            ),
+            el(
+              "span",
+              { className: "ovNodeText" },
+              el("b", { textContent: names.join(", ") || tr("(no name)") }),
+              el("small", null, el("a", { href: "#node:" + mac, textContent: mac }), n.chip ? " · " + n.chip : ""),
+            ),
+            window.hub.chip(words, kind),
+          ),
+          el(
+            "table",
+            { className: "info nodeFacts" },
+            // Each sensor: its name, input, state, when heard, its last report's number and any refused.
+            ...rows.map((r) =>
+              fact(
+                tr("Sensor {n}", { n: r.input }),
+                el(
+                  "span",
+                  null,
+                  Object.assign(sensorLink(r.node + "/" + r.input, r.name || tr("(no name)")), { className: "inText" }),
+                  ": " +
+                    STATES[r.state] +
+                    (r.state == "silent"
+                      ? " " + tr("(no report for {n} minutes)", { n: Math.round(r.silentAfter / 60) })
+                      : "") +
+                    ", " +
+                    heardAgo(r.ago) +
+                    (r.counter == null ? "" : ", " + tr("report {n}", { n: r.counter })) +
+                    (r.refused ? ", " + tr("{n} refused ({why})", { n: r.refused, why: hubText(r.refusal) }) : ""),
+                ),
+              ),
+            ),
+            fact(
               tr("Battery"),
+              (n.battery == null ? "-" : n.battery + "%" + (n.low ? tr(" (low)") : "")) +
+                (n.saving ? tr(", saving it") : "") +
+                (n.daysLeft == null ? "" : ", " + batteryLeft(n.daysLeft)),
+            ),
+            fact(
               tr("Signal"),
-              tr("Report no."),
-              tr("Refused"),
-              tr("Key"),
-              tr("Sensor type"),
-              tr("Firmware"),
+              signal(n.rssi) + (n.weak ? tr(", weak on average") : "") + (n.inLongRange ? ", " + tr("Long Range") : ""),
+            ),
+            fact(tr("Sensor type"), n.sensor || "-"),
+            fact(tr("Key"), (n.paired ? tr("its own") : tr("shared")) + (n.sealed ? tr(", sealed") : "")),
+            fact(tr("Firmware"), (n.version || "-") + (n.update ? ", " + updateText(n) : "")),
+            fact(
               tr("Restarts"),
-              tr("Last alert took"),
-            ]),
-          ]
-        : []),
-      ...j.nodes.map((n) =>
-        el(
-          "tr",
-          null,
-          ...[
-            sensorLink(n.node + "/" + n.input, n.name || tr("(no name)")),
-            el("a", { href: "#node:" + n.node, textContent: n.node }),
-            n.input,
-            STATES[n.state] +
-              (n.state == "silent"
-                ? " " + tr("(no report for {n} minutes)", { n: Math.round(n.silentAfter / 60) })
-                : ""),
-            heardAgo(n.ago),
-            (n.battery == null ? "-" : n.battery + "%" + (n.low ? tr(" (low)") : "")) +
-              (n.saving ? tr(", saving it") : "") +
-              (n.daysLeft == null ? "" : ", " + batteryLeft(n.daysLeft)),
-            signal(n.rssi) + (n.weak ? tr(", weak on average") : ""),
-            n.counter == null ? "-" : n.counter,
-            n.refused ? n.refused + " (" + hubText(n.refusal) + ")" : "-",
-            (n.paired ? tr("its own") : tr("shared")) + (n.sealed ? tr(", sealed") : ""),
-            n.sensor || "-",
-            (n.version || "-") + (n.chip ? " (" + n.chip + ")" : "") + (n.update ? ", " + updateText(n) : ""),
-            n.restarts == null
-              ? "-"
-              : tr("{n}, last: {why}", { n: n.restarts, why: hubText(n.restart) }) +
-                (n.restartFault ? tr(" (a fault)") : ""),
-            n.responseMs == null ? "-" : n.responseMs + " ms",
-          ].map((v) => el("td", null, v)),
-        ),
-      ),
+              n.restarts == null
+                ? "-"
+                : tr("{n}, last: {why}", { n: n.restarts, why: hubText(n.restart) }) +
+                    (n.restartFault ? tr(" (a fault)") : ""),
+            ),
+            fact(tr("Last alert took"), n.responseMs == null ? "-" : n.responseMs + " ms"),
+          ),
+        );
+      }),
     );
     if (j.nodes.length) $("espEmpty").replaceChildren();
     else if (!$("espEmpty").childElementCount)

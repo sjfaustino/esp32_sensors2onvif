@@ -933,25 +933,33 @@ function render(t, esp) {
     const num = el("input", { type: "text", placeholder: tr("sensor no."), size: 9, ariaLabel: tr("Sensor number") });
     // A node has no name of its own, so it goes by its sensors' names, with its address below.
     const names = s.sensors.map((n) => n.name).filter((n) => n);
+    // Its title a bar, as each card's, with its sensors' names; under it its signal in bars, its address and how it is.
+    const rssi = esp ? (esp.nodes.find((n) => n.node == s.mac && n.rssi != null) || {}).rssi : null,
+      weak = esp ? esp.nodes.some((n) => n.node == s.mac && n.weak) : false,
+      bars = rssi == null ? 0 : rssi >= -67 ? 4 : rssi >= -75 ? 3 : rssi >= -80 ? 2 : 1;
     const card = el(
       "section",
-      { className: "card" },
+      { className: "card purple" },
+      el(
+        "h2",
+        { className: "nodeName" },
+        el("a", {
+          href: "#node:" + s.mac,
+          textContent: names.length ? names.join(", ") : tr("Node {mac}", { mac: s.mac }),
+        }),
+      ),
       el(
         "div",
         { className: "head" },
         el(
           "div",
-          null,
+          { className: "nodeLine" },
           el(
-            "h2",
-            { className: "nodeName" },
-            el("a", {
-              href: "#node:" + s.mac,
-              textContent: names.length ? names.join(", ") : tr("Node {mac}", { mac: s.mac }),
-            }),
+            "span",
+            { className: "signal" + (weak ? " weak" : ""), ariaHidden: "true" },
+            ...[1, 2, 3, 4].map((k) => el("i", { className: k <= bars ? "on" : "" })),
           ),
-          names.length ? el("div", { className: "mac", textContent: s.mac }) : "",
-          nodeStatus(s.mac, esp),
+          el("div", null, el("div", { className: "mac", textContent: s.mac }), nodeStatus(s.mac, esp)),
         ),
         el(
           "span",

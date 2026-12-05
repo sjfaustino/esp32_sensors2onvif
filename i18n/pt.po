@@ -2426,12 +2426,6 @@ msgstr "Em silêncio"
 msgid "State"
 msgstr "Estado"
 
-msgid "Report no."
-msgstr "N.º da comunicação"
-
-msgid "Refused"
-msgstr "Recusadas"
-
 msgid "Key"
 msgstr "Chave"
 
@@ -5290,3 +5284,10 @@ msgstr "Mostrar o que foi escrito"
 
 msgid "Hide what was typed"
 msgstr "Esconder o que foi escrito"
+
+
+msgid "{n} refused ({why})"
+msgstr "{n} recusadas ({why})"
+
+msgid "report {n}"
+msgstr "relatório {n}"
