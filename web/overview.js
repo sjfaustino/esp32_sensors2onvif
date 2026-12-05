@@ -82,6 +82,51 @@
     "messages refused": tr("it may have the wrong key; pair it again"),
     "hardware not chosen": tr("choose its sensor and pins under Hardware on the Sensors page"), // not words: the key, as the hub says it
   };
+  // One line for each kind of problem, then the sensors by name (the node and input in the link's title), the first
+  // few only until "and N more" is pressed, so a site with many silent sensors stays readable.
+  const PROBLEM_NAMES = 5,
+    problemsOpen = new Set(); // the kinds shown whole, kept across the page's refreshes
+  function problemsCell(problems) {
+    if (!problems.length) return el("span", null, tr("None"));
+    const kinds = new Map();
+    for (const p of problems) kinds.set(p.problem, (kinds.get(p.problem) || []).concat(p));
+    return el(
+      "div",
+      { className: "problemList" },
+      ...[...kinds].map(([kind, ps]) => {
+        const words = hubText(kind),
+          shown = problemsOpen.has(kind) || ps.length <= PROBLEM_NAMES + 1 ? ps : ps.slice(0, PROBLEM_NAMES),
+          line = el(
+            "div",
+            null,
+            el("b", null, words.charAt(0).toUpperCase() + words.slice(1)),
+            PROBLEM_HINT[kind] ? " (" + PROBLEM_HINT[kind] + ")" : "",
+            ": ",
+            ...shown.flatMap((p, i) => {
+              const a = sensorLink(p.sensor, p.name || p.sensor);
+              a.title = p.sensor;
+              return (i ? [", "] : []).concat(a);
+            }),
+          );
+        if (shown.length < ps.length)
+          line.append(
+            " ",
+            el("a", {
+              href: "#",
+              className: "inText",
+              textContent: tr("and {n} more", { n: ps.length - shown.length }),
+              onclick: (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                problemsOpen.add(kind);
+                line.replaceWith(problemsCell(ps).firstChild);
+              },
+            }),
+          );
+        return line;
+      }),
+    );
+  }
   // "Since armed away at 23:10: 2 alerts, Back door 02:14 and Gate 02:15; all reached the NVR", from the events kept.
   function sinceArmed(events, mode, nvrSet) {
     const ARM = [11, 14],
@@ -245,13 +290,7 @@
           listOf(o.active, (a) => [sensorLink(a.sensor, who(a)), a.past ? tr(" (a past event replaying)") : ""]),
         ],
         [tr("Nodes"), nodesCell(o.nodes)],
-        [
-          tr("Sensor problems"),
-          listOf(o.problems, (p) => [
-            sensorLink(p.sensor, who(p)),
-            ": " + hubText(p.problem) + (PROBLEM_HINT[p.problem] ? " (" + PROBLEM_HINT[p.problem] + ")" : ""),
-          ]),
-        ],
+        [tr("Sensor problems"), problemsCell(o.problems)],
         [
           tr("Last alert"),
           o.last

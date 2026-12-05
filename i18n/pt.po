@@ -4921,3 +4921,6 @@ msgstr "O sensor tinha ficado em silêncio e voltou a comunicar. Entretanto não
 
 msgid "Nothing to do if it stays heard. If it keeps going silent, check its battery and its signal on the node's page."
 msgstr "Nada a fazer se continuar a ser ouvido. Se voltar a ficar em silêncio, verifique a bateria e o sinal na página do nó."
+
+msgid "and {n} more"
+msgstr "e mais {n}"

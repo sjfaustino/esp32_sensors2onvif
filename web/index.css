@@ -449,7 +449,7 @@ main {
   width: 40%;
 }
 .info td {
-  word-break: break-all;
+  overflow-wrap: anywhere; /* a long address may break anywhere, words only between them */
 }
 #netFrame {
   width: 100%;
@@ -1777,4 +1777,7 @@ main:focus {
 }
 .guideStep .acts {
   margin-top: 8px;
+}
+.problemList > div + div {
+  margin-top: 0.35em;
 }

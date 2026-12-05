@@ -40,6 +40,9 @@ before that, a new minor version may change settings or the messages.
 
 ### Changed
 
+- The Overview lists sensor problems a line for each kind, as **Silent**, with its next step once, then the sensors by
+  name, their node and input in the link's title: the first five, and **and N more** for the rest. Words in the
+  Overview's and other tables no longer break part-way.
 - The web pages log in with HTTP Digest, which browsers speak by themselves, instead of Basic, which sent the hub
   password readably with every request: anything on the Wi-Fi could read it, and with it every node's key. Each request
   carries a digest made for it alone, under a nonce the hub made, with a count the hub keeps, so a request recorded on

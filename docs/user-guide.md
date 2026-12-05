@@ -323,7 +323,8 @@ disk. Each is what any ONVIF NVR needs, whatever its menus call them.
 Under its arm controls the Overview says what happened since the hub was armed, or, once disarmed, while it was:
 "While armed, 23:10 to 07:02: 2 alerts, Back door 02:14, Gate 02:15; all reached the NVR". It reads the latest 64
 events, so after a busy night it says "at least". On the Events page, tapping an event says what it means and what to
-do; the Overview's problems carry a short next step too.
+do; the Overview's problems carry a short next step too. They are listed a line for each kind, such as **Silent**,
+then the sensors by name, the first five and **and N more** for the rest.
 
 **Send test alert**, in each sensor's Alert settings and as a button on each sensor in Home Assistant, makes a real alert
 from that sensor, whatever the alarm is set to: the NVR records it with that sensor's picture, the hub checks the NVR got

@@ -610,6 +610,38 @@ def test_crowded_spots_stay_readable(page):
             api('DELETE', f'/api/file?path={other}')
 
 
+def test_many_sensor_problems_stay_readable(page):
+    """Eight silent sensors and one on a low battery: a line for each kind of problem, the sensors by name with their
+    node and input in the title, the first five only until "and 3 more" shows the rest."""
+    silent = [{'sensor': f'02-00-00-00-7A-0{n}/1', 'name': f'Place {n}', 'problem': 'silent'} for n in range(1, 9)]
+    low = [{'sensor': '02-00-00-00-7A-09/1', 'name': '', 'problem': 'low battery'}]
+
+    def overview(route):
+        o = get_json('/api/overview')
+        o['problems'] = silent[:4] + low + silent[4:]
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(o))
+    page.route('**/api/overview', overview)
+    try:
+        page.goto(URL + '#overview')
+        page.wait_for_selector('#ovNow .problemList')
+        lines = page.eval_on_selector_all('#ovNow .problemList > div', 'ds => ds.map(d => d.innerText)')
+        check('a line for each kind of problem', len(lines) == 2 and lines[0].startswith('Silent (')
+              and lines[1].startswith('Low battery ('), lines)
+        check('the sensors by name, the first five only', 'Place 5' in lines[0] and 'Place 6' not in lines[0]
+              and lines[0].endswith('and 3 more') and '02-00' not in lines[0], lines[0])
+        check('one without a name by its node and input', '02-00-00-00-7A-09/1' in lines[1], lines[1])
+        title = page.get_attribute('#ovNow a[href="#sensor:02-00-00-00-7A-01/1"]', 'title')
+        check('its node and input in the title', title == '02-00-00-00-7A-01/1', title)
+        page.click('#ovNow .problemList a:text("and 3 more")')
+        first = lambda: page.inner_text('#ovNow .problemList > div')
+        check('"and 3 more" shows them all', page_wait(page, lambda: 'Place 8' in first() and 'more' not in first()), first())
+        page.reload()
+        page.wait_for_selector('#ovNow .problemList')
+        check('a fresh page starts short again', 'and 3 more' in first(), first())
+    finally:
+        page.unroute('**/api/overview')
+
+
 def test_the_floor_plan_by_signal(page):
     """The floor plan can colour each sensor by how well the hub hears its node, with a key to the colours."""
     check('a plan to test with', api('PUT', '/api/file?path=plan.jpg', b'\xff\xd8\xff\xe0' + bytes(200))[0] == 200)
@@ -1327,6 +1359,7 @@ def page_cases(nvr, storage):
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
         ('the_wifi_page_frames_the_setup_page', on_page(test_the_wifi_page_frames_the_setup_page)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
+        ('many_sensor_problems_stay_readable', on_page(test_many_sensor_problems_stay_readable)),
         ('the_floor_plan_by_signal', on_page(test_the_floor_plan_by_signal)),
         ('the_timeline', on_page(test_the_timeline)),
         ('crowded_spots_stay_readable', on_page(test_crowded_spots_stay_readable)),
