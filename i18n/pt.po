@@ -4924,3 +4924,39 @@ msgstr "Nada a fazer se continuar a ser ouvido. Se voltar a ficar em silêncio, 
 
 msgid "and {n} more"
 msgstr "e mais {n}"
+
+msgid "Save report"
+msgstr "Guardar relatório"
+
+msgid "Incident report"
+msgstr "Relatório do incidente"
+
+msgid "{from} to {to}"
+msgstr "{from} a {to}"
+
+msgid "Hub {name}, firmware {version}"
+msgstr "Hub {name}, firmware {version}"
+
+msgid "The path"
+msgstr "O percurso"
+
+msgid "Each sensor's numbers are the order it fired in; the arrows go from each to the next. A small dot did not fire; ringed, it was silent then."
+msgstr "Os números de cada sensor são a ordem em que disparou; as setas vão de cada um ao seguinte. Um ponto pequeno não disparou; com um anel, estava em silêncio nessa altura."
+
+msgid "Each step"
+msgstr "Cada passo"
+
+msgid "{camera}, channel {channel}: {from} to {to}"
+msgstr "{camera}, canal {channel}: {from} a {to}"
+
+msgid "Video to keep"
+msgstr "Vídeo a guardar"
+
+msgid "Export these from the NVR before it records over them:"
+msgstr "Exporte estes do NVR antes que grave por cima deles:"
+
+msgid "Made {time}. Times are in the time zone {zone}."
+msgstr "Feito em {time}. As horas estão no fuso horário {zone}."
+
+msgid "Saved the report. Open it in a browser to read or print it."
+msgstr "Relatório guardado. Abra-o num navegador para o ler ou imprimir."

@@ -55,7 +55,7 @@
 <div class="view" id="view-timeline" hidden><h1>Timeline</h1>
 <section class="card"><p class="note">The sensors that fired, in order, on the floor plan: the path someone took. Activations less than 5 minutes apart make one incident; Play goes through it a step at a time. Where a sensor has a camera, the NVR is asked what it recorded then.</p>
 <div class="acts"><button id="tlOlder" aria-label="An older incident">&#9664;</button><select id="tlIncident" aria-label="Which incident"></select><button id="tlNewer" aria-label="A newer incident">&#9654;</button></div>
-<div class="acts"><select id="tlDays" aria-label="How far back"><option value="1">Over the last day</option><option value="7">Over the last week</option></select><label class="namesToggle"><input id="tlArmed" type="checkbox"> Only while armed</label><button id="tlRefresh">Refresh</button></div>
+<div class="acts"><select id="tlDays" aria-label="How far back"><option value="1">Over the last day</option><option value="7">Over the last week</option></select><label class="namesToggle"><input id="tlArmed" type="checkbox"> Only while armed</label><button id="tlRefresh">Refresh</button><button id="tlReport">Save report</button></div>
 <div class="portMsg" id="tlMsg"></div></section>
 <div id="tlNone"></div><div id="tlPlan"></div><p class="note" id="tlOff"></p><p class="note silentNote" id="tlSilent"></p>
 <div class="acts tlPlayer" id="tlPlayer" hidden><button id="tlPlay" class="primary">Play</button><input id="tlStep" type="range" min="0" max="0" value="0" aria-label="Step"><span id="tlAt"></span></div>

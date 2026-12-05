@@ -27,8 +27,11 @@ before that, a new minor version may change settings or the messages.
   its clock matched to the hub's. **Show the path** by an alert on the Events page and the Overview opens it. Its
   arrows have a light edge, so they show on a photo from above as on a drawing.
 - On the Timeline, a sensor that did not fire is a small grey dot, so the path stands out, ringed in amber and named
-  under the plan when it was silent during the incident and so could not have seen anything. For that the hub logs
+  under the plan when it was silent during the incident and so could not have seen anything (never one that fired in it). For that the hub logs
   a new event, **heard again**, when a sensor that had gone silent reports again.
+- **Save report** on the Timeline saves the incident as a page of its own, for the police or an insurer: the plan with
+  the whole path, each step with what the NVR has then, the sensors silent during it, and the recordings to export from
+  the NVR before it records over them. It needs nothing from the hub and prints to PDF from a browser.
 - On the floor plan, the Timeline and the walk test, a sensor's label that would cover another shows its initials (on
   the Timeline, its step numbers) and moves aside until it is clear, its whole name in its title.
 

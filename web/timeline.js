@@ -18,6 +18,7 @@
     cameras = [],
     hubChannel = 0,
     nvr = null, // what the NVR has for the incident shown, once read
+    nvrAsking = null, // the asking, for the report to wait for
     nvrNote = "", // or why not yet
     wanted = 0, // a time from the address (#timeline:<seconds>), whose incident is shown first
     reading = 0, // which read is the latest, so an earlier one that ends later is dropped
@@ -85,7 +86,7 @@
     nvr = null;
     nvrNote = "";
     show();
-    askNvr();
+    nvrAsking = askNvr();
   }
 
   const when = (iso) => new Date(iso).toLocaleString();
@@ -121,6 +122,7 @@
     );
     $("tlIncident").value = chosen;
     $("tlIncident").disabled = !incidents.length;
+    $("tlReport").disabled = !inc.length;
     $("tlOlder").disabled = chosen <= 0;
     $("tlNewer").disabled = chosen >= incidents.length - 1;
     $("tlPlayer").hidden = inc.length < 2;
@@ -184,14 +186,16 @@
     list(inc);
   }
 
-  // The sensors silent at some time during the incident.
+  // The sensors silent at some time during the incident; not one that fired in it, which was plainly working.
   function silentThen(inc) {
     const out = new Set();
     if (!inc.length) return out;
     const start = secs(inc[0].at),
-      end = secs(inc[inc.length - 1].at);
+      end = secs(inc[inc.length - 1].at),
+      fired = new Set(inc.map((s) => s.sensor));
     for (const p of silent)
-      if ((p.from == null || secs(p.from) <= end) && (p.to == null || secs(p.to) >= start)) out.add(p.sensor);
+      if (!fired.has(p.sensor) && (p.from == null || secs(p.from) <= end) && (p.to == null || secs(p.to) >= start))
+        out.add(p.sensor);
     return out;
   }
 
@@ -393,6 +397,181 @@
       out.push(motionNear(hubChannel, t) ? tr("the NVR had the alert") : tr("no alert in the NVR's log then"));
     return out.join("; ");
   }
+
+  // ---- the report ----
+
+  // A page of its own, saved as a file, for the police or an insurer: the plan with the whole path, each step with
+  // what the NVR has then, the sensors that were silent, and what to export from the NVR. Nothing in it needs the hub.
+  const REPORT_STYLE =
+    "body{font:14px system-ui,sans-serif;color:#1b1f23;background:#fff;margin:24px;max-width:960px}" +
+    "h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px}p{margin:4px 0}.muted{color:#5b6670}" +
+    ".plan{position:relative;max-width:100%;margin:8px 0}.plan img{display:block;width:100%;border:1px solid #c9d1d9}" +
+    ".spot{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;border-radius:10px;font-size:12px;" +
+    "white-space:nowrap;color:#fff;text-decoration:none;background:#1e6b34;box-shadow:0 0 0 2px #fff}" +
+    ".spot.alert,.spot.fired{background:#1f5fbf}.spot.idle,.spot.idleSilent{width:10px;height:10px;padding:0;" +
+    "border-radius:50%;background:#8a939c}.spot.idleSilent{box-shadow:0 0 0 2px #fff,0 0 0 5px #e0a100}" +
+    ".planPath{position:absolute;inset:0;width:100%;height:100%}.planPath line{stroke:#1f5fbf;stroke-linecap:round}" +
+    ".planPath line.halo{stroke:#fff}.planPath marker path{fill:#1f5fbf;stroke:#fff;stroke-width:1.5;paint-order:stroke}" +
+    ".planPath g{opacity:1}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;" +
+    "padding:4px 8px 4px 0;border-top:1px solid #d0d7de}.silent{color:#8a5a00}@media print{body{margin:0}}"; // not words
+  const dataUrl = async (src) => {
+    const blob = await (await fetch(src)).blob();
+    return new Promise((done) => {
+      const r = new FileReader();
+      r.onload = () => done(r.result);
+      r.onerror = () => done("");
+      r.readAsDataURL(blob);
+    });
+  };
+  async function report() {
+    const inc = incidents[chosen];
+    if (!inc || !inc.length) return;
+    const button = $("tlReport");
+    button.disabled = true;
+    try {
+      stop();
+      at = inc.length - 1; // the whole path
+      await drawStep();
+      if (nvrAsking) await nvrAsking; // what the NVR has, when it is being asked
+      if (incidents[chosen] != inc) return;
+      const info = await call("GET", "/api/info").catch(() => ({})),
+        full = (iso) => new Date(iso).toLocaleString(),
+        first = inc[0].at,
+        last = inc[inc.length - 1].at,
+        named = new Set(inc.map((s) => s.sensor));
+      const body = el(
+        "div",
+        null,
+        el("h1", { textContent: tr("Incident report") }),
+        el("p", {
+          textContent:
+            tr("{from} to {to}", { from: full(first), to: clock(last) }) +
+            ", " +
+            trCount(inc.length, "{n} activation", "{n} activations") +
+            ", " +
+            trCount(named.size, "{n} sensor", "{n} sensors"),
+        }),
+        el("p", {
+          className: "muted",
+          textContent: tr("Hub {name}, firmware {version}", { name: info.name || "", version: info.version || "" }),
+        }),
+      );
+      const wrap = $("tlPlan").querySelector(".plan");
+      if (wrap) {
+        const copy = wrap.cloneNode(true),
+          img = copy.querySelector("img");
+        img.src = await dataUrl(wrap.querySelector("img").src);
+        img.removeAttribute("style");
+        copy.style.width = wrap.clientWidth + "px"; // as on the page, so the labels sit as they do there
+        copy.querySelectorAll(".spot").forEach((a) => a.removeAttribute("href"));
+        body.append(
+          el("h2", { textContent: tr("The path") }),
+          el("p", {
+            className: "muted",
+            textContent: tr(
+              "Each sensor's numbers are the order it fired in; the arrows go from each to the next. A small dot did not fire; ringed, it was silent then.",
+            ),
+          }),
+          copy,
+        );
+      }
+      for (const id of ["tlOff", "tlSilent"])
+        if ($(id).textContent)
+          body.append(el("p", { className: id == "tlSilent" ? "silent" : "", textContent: $(id).textContent }));
+      const rows = inc.map((s, i) =>
+        el(
+          "tr",
+          null,
+          el("td", { textContent: i + 1 }),
+          el("td", { textContent: s.about ? tr("about {time}", { time: full(s.at) }) : full(s.at) }),
+          el("td", {
+            textContent: nameOf(s.sensor, s.name) + (nameOf(s.sensor, s.name) != s.sensor ? " (" + s.sensor + ")" : ""),
+          }),
+          el("td", { textContent: hubText(s.event) }),
+          el("td", { textContent: nvrText(s) }),
+        ),
+      );
+      body.append(
+        el("h2", { textContent: tr("Each step") }),
+        el(
+          "table",
+          null,
+          el(
+            "tr",
+            null,
+            ...["", tr("Time"), tr("Sensor"), tr("Event"), "NVR"].map((h) => el("th", { textContent: h })),
+          ),
+          ...rows,
+        ),
+      );
+      // What to export from the NVR before it records over it.
+      const keep = [];
+      if (nvr)
+        for (const c of new Set(inc.map((s) => cameraOf(s.sensor)).filter(Boolean)))
+          for (const r of nvr.recordings)
+            if (r.channel == c.channel && secs(r.end) >= secs(first) - 30 && secs(r.begin) <= secs(last) + 30)
+              keep.push(
+                tr("{camera}, channel {channel}: {from} to {to}", {
+                  camera: c.name,
+                  channel: c.channel,
+                  from: full(r.begin),
+                  to: clock(r.end),
+                }),
+              );
+      if (keep.length)
+        body.append(
+          el("h2", { textContent: tr("Video to keep") }),
+          el("p", { textContent: tr("Export these from the NVR before it records over them:") }),
+          el("ul", null, ...keep.map((k) => el("li", { textContent: k }))),
+        );
+      body.append(
+        el("p", {
+          className: "muted",
+          textContent: tr("Made {time}. Times are in the time zone {zone}.", {
+            time: new Date().toLocaleString(),
+            zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          }),
+        }),
+      );
+      const page =
+        '<!doctype html><html lang="' +
+        document.documentElement.lang +
+        '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
+        el("i", { textContent: tr("Incident report") + ", " + full(first) }).innerHTML +
+        "</title><style>" +
+        REPORT_STYLE +
+        "<" +
+        "/style></head><body>" +
+        body.innerHTML +
+        "</body></html>";
+      const d = new Date(first),
+        two = (n) => String(n).padStart(2, "0"),
+        a = el("a", {
+          href: URL.createObjectURL(new Blob([page], { type: "text/html" })),
+          download:
+            "incident-" +
+            d.getFullYear() +
+            "-" +
+            two(d.getMonth() + 1) +
+            "-" +
+            two(d.getDate()) +
+            "-" +
+            two(d.getHours()) +
+            two(d.getMinutes()) +
+            ".html", // not words
+        });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      msg(tr("Saved the report. Open it in a browser to read or print it."));
+    } catch (e) {
+      msg(e.message, true);
+    } finally {
+      button.disabled = !(incidents[chosen] || []).length;
+    }
+  }
+  $("tlReport").onclick = report;
 
   // ---- playing it ----
 

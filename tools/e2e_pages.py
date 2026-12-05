@@ -568,6 +568,17 @@ def test_the_timeline(page):
         check('and goes through to the last', page_wait(page, lambda: page.text_content('#tlAt').startswith(f'{last} / {last}'), timeout=last * 2 + 5),
               page.text_content('#tlAt'))
         check('the step shown is marked in the list', page.locator('#tlList tr.now').count() == 1)
+        with page.expect_download() as saving:
+            page.click('#tlReport')
+        saved = saving.value
+        report = open(saved.path(), encoding='utf-8').read()
+        check('Save report saves a page of its own, named by when it began', saved.suggested_filename.startswith('incident-')
+              and saved.suggested_filename.endswith('.html') and report.startswith('<!doctype html>'), saved.suggested_filename)
+        check('with the plan inside it, and its arrows', 'src="data:image/jpeg;base64,' in report and report.count('<line') >= 4)
+        check('each step, the sensors by node and input', report.count('<tr>') == last + 1 and second in report and third in report,
+              report.count('<tr>'))
+        check('nothing in it needs the hub: no scripts and no links back', '<script' not in report and 'href=' not in report
+              and '/api/' not in report)
         page.goto(URL + '#events')
         page.wait_for_selector('#evTable a[href^="#timeline:"]')
         page.click('#evTable a[href^="#timeline:"]')

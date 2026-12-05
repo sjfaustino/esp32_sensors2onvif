@@ -298,7 +298,7 @@ step is placed when it happened, as the sensor said, so an alert a node kept and
 belongs; one whose age the sensor did not give is marked "about". **Only while armed** leaves out what fired while
 disarmed or armed home. A sensor not on the plan is named under it. A sensor that did not fire is a small grey dot,
 its name shown when you point at it, so the path stands out; one ringed in amber was silent during the incident, so it
-could not have seen anything, and is named under the plan too. The hub knows from its history: it logs when a sensor
+could not have seen anything (one that fired is never counted so), and is named under the plan too. The hub knows from its history: it logs when a sensor
 goes silent, and "heard again" when it reports once more. **Show the path**, by each sensor's alert on the
 Events page and the last alert on the Overview, opens its incident. A walk test makes a path to try it with.
 
@@ -307,6 +307,12 @@ incident: for each step, whether that camera was recording then, and whether the
 something too; for a live alert, whether the NVR's log has it. The NVR's clock is read and matched to the hub's, so the
 times agree even when the NVR's is off. The hub asks the NVR only about incidents of up to 6 hours, and reads up to 8
 pages of its log.
+
+**Save report** saves the incident shown as a page of its own, for the police or an insurer: the plan with the whole
+path, each step with its date, time, sensor and what the NVR has then, the sensors silent during it, and under
+**Video to keep** each recording of a sensor's camera to export from the NVR before it records over it. The page needs
+nothing from the hub, so it opens in any browser, and prints to PDF from there. Its times are in the time zone of the
+phone or computer that saved it, and it says which.
 
 Each sensor has a page of its own, opened by its name anywhere: on the Overview, the Events and Nodes and pairing pages,
 and the floor plan. It shows how the sensor is now, when it fired over the last 7 days by hour of the day, its battery
