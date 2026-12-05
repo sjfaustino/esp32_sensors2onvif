@@ -86,6 +86,9 @@ struct CamNodeSettings {
   uint32_t everyS = 0;   // 0 leaves it to the node
   uint32_t repeatS = 0;  // the same
   bool hwSet = false;    // hardware settings made on the hub
+  // Its built-in hardware, never set on the hub, confirmed as what is wired: by its sensor firing on it, or by the page's
+  // Keep this. "hwok=1" in node.txt. The hub then stops asking for the hardware to be chosen.
+  bool hwOk = false;
   S2oHardware hw;
   // ESP-NOW Long Range for a distant node: off, always, or auto (the node switches while the usual mode struggles).
   uint8_t longRange = CAM_LONG_RANGE_OFF;

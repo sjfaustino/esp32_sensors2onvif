@@ -49,6 +49,12 @@ before that, a new minor version may change settings or the messages.
 
 ### Changed
 
+- Notifications are written to be read on a phone: an icon and a short heading on the first line, such as "🚨 Alert:
+  Gate", then what it means and what to do on the lines under it, without the node's address or the hub's name, which
+  stay in the JSON. The daily check and the weekly summary come in sections, a line each, with the NVR's part last. A
+  photo's caption names its camera and the sensor. Where the format has a title, it is the heading.
+- A node's built-in hardware need not be chosen when it is what is wired: once its sensor fires on it the hub takes it
+  as right, and **Keep this** on the Sensors page does so before then, sending nothing to the node.
 - The count of ONVIF logins that repeat a nonce is kept across restarts and updates, with the logins counted and since
   when (`onvifLogins`, `onvifCountSince` in /api/info), so it can show over days whether the NVR ever repeats one before
   the hub refuses repeats. A repeat is saved at once, the logins each hour.
@@ -104,6 +110,9 @@ before that, a new minor version may change settings or the messages.
 
 ### Fixed
 
+- A camera with no recordings in the span asked for read as an answer that could not be read, as the real NVR then
+  answers without its name. The Timeline said the NVR could not be asked, and the weekly summary that the NVR could not
+  be read.
 - A node that died, or was taken, while restarts kept coming, as updates bring, was never told silent and showed as
   well: a restart forgot each sensor's last report and counted its silence from the start. The hub keeps each
   sensor's last report and whether it was told silent, with the time it keeps every 10 minutes, and takes them back

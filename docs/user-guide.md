@@ -203,8 +203,8 @@ The Events page can show one sensor's events, or only alerts, problems or the hu
 **Alert settings** under each sensor on the Sensors page set how long its alert lasts, instead of the hub's 10 seconds, and
 quiet hours in local time. During quiet hours that sensor's alerts are logged as "alert in quiet hours" but are not sent to the
 NVR or to Notifications. Quiet hours need the clock to be set; until it is, alerts always go through. **Camera to look at**
-names the NVR camera that covers the sensor, such as "Camera 3, garden": its alert notifications end with "look at Camera
-3, garden", the JSON has it as `camera`, and the Events page shows it beside each alert, so you know which recording to
+names the NVR camera that covers the sensor, such as "Camera 3, garden": its alert notifications end with "Camera:
+Camera 3, garden", the JSON has it as `camera`, and the Events page shows it beside each alert, so you know which recording to
 watch. The settings are kept with its name in `sensor.txt` in the sensor's folder.
 
 The whole hub can be disarmed, on the Overview page or from Home Assistant. Disarmed, every alert is logged as "alert while
@@ -353,15 +353,22 @@ the oldest of the least urgent makes room for a more urgent one, so an alert is 
 
 - **ntfy**: a self-hosted [ntfy](https://ntfy.sh) server passes each message to the ntfy app on your phone. The address
   ends with the topic, as `http://192.168.1.10/alarm`; subscribe to that topic in the app. Each message has a title,
-  such as `esp-alarmhub.local: alert: Gate`, and a priority: alerts and alerts the NVR missed are urgent, node and hub
+  such as `Alert: Gate`, and a priority: alerts and alerts the NVR missed are urgent, node and hub
   problems high, a test alert middling, and arming, the daily check and the weekly summary low. Give an access token if
   the topic needs one.
 - **Gotify**: a [Gotify](https://gotify.net) server and its phone app. The address ends with `/message`, and the token
   is an application's, from Gotify's Apps page. Alerts arrive with priority 10.
 - **Home Assistant, Node-RED or other (JSON)**: the hub posts JSON like
-  `{"event":"alert","sensor":"AA-BB-CC-DD-EE-01/1","name":"Gate","battery":80,"camera":"Camera 3","time":"2026-11-11T18:00:12Z","hub":"esp-alarmhub.local","message":"Gate (AA-BB-CC-DD-EE-01/1): alert; look at Camera 3"}`.
+  `{"event":"alert","sensor":"AA-BB-CC-DD-EE-01/1","name":"Gate","battery":80,"camera":"Camera 3","time":"2026-11-11T18:00:12Z","hub":"esp-alarmhub.local","message":"🚨 Alert: Gate
+Camera: Camera 3"}`.
   In Home Assistant, use a webhook trigger, at `http://<Home Assistant>:8123/api/webhook/<id>`.
 - **Other (plain text)**: just the message.
+
+Every message is written to be read on a phone: an icon and a short heading on its first line, such as "🚨 Alert: Gate",
+"🔇 Gate went silent" or "🔒 Armed away", then on the lines under it what it means and what to do. Sensors are named as
+you named them; the node's address, the hub's name and the event's English name are in the JSON (`sensor`, `hub`,
+`event`), for automations. The daily check and the weekly summary come in sections, a line each: the counts, then the
+sensors with a problem, then what the NVR says. Where the format has a title, it is the heading.
 
 **Telegram** sends the same messages, chosen the same way, to a Telegram chat, beside the address above or instead of
 it, straight to Telegram over https with nothing else to run. In Telegram, make a bot with @BotFather and copy the token
@@ -763,8 +770,10 @@ A node from v0.6.0 on can have a **second sensor**, its input 3, such as a door 
 of its own; it gets its folder when it is set, and its own name, pictures and alerts. On a classic ESP32 both sensors'
 outputs must go high. Until its hardware is chosen here, a node runs its built-in settings, a radar on its default pin, which may be nothing
 like what is wired, and would then report nothing, or wrongly: the Overview lists it as **hardware not chosen**, and
-approving a node offers to choose them at once. Saving the same values as the node's own clears it, for a node built
-with its own settings. Each sensor shows its own needs as it is chosen: the HC-SR501's 4.5 V and its minute to settle,
+approving a node offers to choose them at once. When they are what is wired, nothing needs choosing: once its sensor
+fires on them, as in a walk test, the hub takes them as right by itself, and **Keep this** under its Hardware does the
+same before then. Neither sends anything to the node. A tamper switch firing confirms nothing, as it says nothing of
+the sensor. Each sensor shows its own needs as it is chosen: the HC-SR501's 4.5 V and its minute to settle,
 the LD2410's mains power, and the RCWL-0516's 10 cm from the antenna.
 
 **Long Range**, under a node's Node settings on the Sensors page, is for a node too far for the usual mode, such as at

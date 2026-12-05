@@ -739,9 +739,9 @@ static void a_start_on_another_firmware_says_which() {
   TEST_ASSERT_EQUAL(CAM_EVENT_HUB_STARTED, e.kind);
   TEST_ASSERT_EQUAL_STRING("Firmware update: v0.10.2-13-g249505b", e.text);
   const std::string& m = after.outside.hubMessage;
-  TEST_ASSERT_TRUE(m.find("(Firmware update, now v0.10.2-13-g249505b)") != std::string::npos);
-  TEST_ASSERT_TRUE(m.find("it ran v0.10.2-12-gac73a15 before") != std::string::npos);
-  TEST_ASSERT_TRUE(m.find("2 notifications waiting to be sent were lost") != std::string::npos);
+  TEST_ASSERT_TRUE(m.find("Why: Firmware update, now v0.10.2-13-g249505b.") != std::string::npos);
+  TEST_ASSERT_TRUE(m.find("\nIt ran v0.10.2-12-gac73a15 before.") != std::string::npos);
+  TEST_ASSERT_TRUE(m.find("\n⚠️ 2 notifications waiting to be sent were lost") != std::string::npos);
   // Too long for the detail with why: the version alone, which is what changed.
   TEST_ASSERT_EQUAL_STRING("now v0.10.2-13-g249505b-modified", camStartDetail("Power on or reset button", "v0.10.2-13-g249505b-modified").c_str());
 }

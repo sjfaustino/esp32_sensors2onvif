@@ -361,7 +361,10 @@ std::string camNvrTimeText(time_t t) {
 bool camNvrRecordings(const std::string& answer, std::vector<CamNvrRecording>& out) {
   out.clear();
   CamJsonValue v;
-  if (!camJsonParse(answer, v) || v.get("Name").text != "OPFileQuery") return false;
+  if (!camJsonParse(answer, v)) return false;
+  // None: measured, the real NVR then answers {"Name": "", "Ret": 119}, without its name.
+  if (v.get("Ret").type == CamJsonValue::NUMBER && v.get("Ret").number == 119) return true;
+  if (v.get("Name").text != "OPFileQuery") return false;
   for (const CamJsonValue& f : v.get("OPFileQuery").items) {
     CamNvrRecording r;
     if (!camNvrTimeRead(f.get("BeginTime").text, r.begin) || !camNvrTimeRead(f.get("EndTime").text, r.end) || r.end < r.begin) continue;

@@ -521,6 +521,9 @@ static void a_nodes_hardware_travels_and_is_checked() {
   TEST_ASSERT_TRUE(camParseNodeSettings("every=600\nhw=7,4,3,4,1,1\n", s));
   TEST_ASSERT_TRUE(s.hwSet && s.hw == hw && s.everyS == 600);
   TEST_ASSERT_EQUAL_STRING("every=600\nhw=7,4,3,4,1,1\n", camNodeSettingsText(s).c_str());
+  // Its built-in hardware kept as what is wired.
+  TEST_ASSERT_TRUE(camParseNodeSettings("hwok=1\n", s) && s.hwOk && !s.hwSet);
+  TEST_ASSERT_EQUAL_STRING("hwok=1\n", camNodeSettingsText(s).c_str());
 }
 
 // A node firmware tried on one node first reaches the others only a day after that node runs it.

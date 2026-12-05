@@ -657,10 +657,18 @@ def node_hardware(s, node):
     """Hardware set on the Sensors page: the node fetches it once a confirmation says the hub has other settings for it."""
     node.say(node.info(hw=hardware(0, 3, 2, 255, 255, 0)))
     check('the node says which hardware it runs', node.tree().get('hwRuns') == '0,3,2,255,255,0' and node.tree().get('chip') == 13, node.tree())
-    check('with nothing set on the hub, the confirmation asks nothing of it', node.confirmed()[21] & 4 == 0)
-    # Its built-in hardware, never chosen on the hub, may be nothing like what is wired: a problem until it is chosen.
+    # Its built-in hardware, never chosen on the hub, may be nothing like what is wired: a problem until it is chosen,
+    # or until its sensor fires on it, which shows that is what is wired.
     unchosen = lambda: [p for p in get_json('/api/overview')['problems'] if p['sensor'].startswith(node.folder) and p['problem'] == 'hardware not chosen']
-    check('a node running its built-in hardware, never chosen here, is a problem', unchosen(), get_json('/api/overview')['problems'])
+    check('a node running its built-in hardware, never chosen here, is a problem', unchosen() and not node.tree().get('hwOk'),
+          get_json('/api/overview')['problems'])
+    check('with nothing set on the hub, the confirmation asks nothing of it', node.confirmed()[21] & 4 == 0)
+    check("a report not yet carrying the hub's number, as one played back, confirms nothing", unchosen() and not node.tree().get('hwOk'),
+          node.tree())
+    asks = node.confirmed()[21] & 4  # this one carries the number: the node is there
+    check('its sensor firing on its built-in hardware confirms it: no longer a problem, and nothing sent to the node',
+          node.tree().get('hwOk') is True and not unchosen() and asks == 0, node.tree())
+    check("kept in the node's file", b'hwok=1\n' in api('GET', f'/api/file?path={node.folder}/node.txt')[1])
     for bad, why in (('sensor=4&sensorPin=9&tamperPin=&batteryPin=&cell=0', b'cannot wake'), ('sensor=4&sensorPin=3&tamperPin=&batteryPin=1&cell=0', b'both'),
                      ('sensor=4&sensorPin=3&tamperPin=3&batteryPin=&cell=0', b'twice'), ('sensor=9&sensorPin=3&tamperPin=&batteryPin=&cell=0', b'no such')):
         code, reply = api('POST', f'/api/node-hardware?path={node.folder}', bad)
@@ -684,6 +692,22 @@ def node_hardware(s, node):
     check('saving the node\'s other settings keeps its hardware', node.tree().get('hwSet') == '1,4,3,4,1,1', node.tree())
     node.say(node.info())
     check('a node from before hardware settings is never asked to fetch them', node.confirmed()[21] & 4 == 0 and node.tree().get('hwRuns') == '', node.tree())
+
+
+@case(pc=True)
+@with_node
+def a_nodes_built_in_hardware_can_be_kept(s, node):
+    """Keep this on the Sensors page: the node's built-in hardware taken as what is wired, before its sensor has fired,
+    and nothing sent to the node. A tamper switch firing says nothing of the sensor, so it confirms nothing."""
+    node.say(node.info(hw=hardware(0, 3, 2, 255, 255, 0)))
+    unchosen = lambda: [p for p in get_json('/api/overview')['problems'] if p['sensor'].startswith(node.folder) and p['problem'] == 'hardware not chosen']
+    node.say(node.report(2))
+    control('end-alerts')
+    check("a tamper switch firing does not confirm the sensor's hardware", unchosen() and not node.tree().get('hwOk'), node.tree())
+    check('Keep this is taken', api('POST', f'/api/node-hardware/keep?path={node.folder}', 'x=1')[0] == 200)
+    check('and the hub stops asking, with nothing set for the node to fetch', node.tree().get('hwOk') is True and not unchosen()
+          and node.tree().get('hwSet') == '', node.tree())
+    check('for no such node it says so', api('POST', '/api/node-hardware/keep?path=02-00-00-00-00-99', 'x=1')[0] == 404)
 
 
 @case(pc=True)

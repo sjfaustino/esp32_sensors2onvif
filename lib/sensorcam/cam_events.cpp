@@ -87,12 +87,39 @@ static std::string fromText(const std::string& detail) {
   return camText("{0}, for {1}", {camText(from.c_str()), said});
 }
 
+// A heading, its icon first, so an alert stands out from news in a chat list, and under it what it means and what to do.
+static std::string headed(const char* icon, const std::string& heading, const std::string& body = std::string()) {
+  return std::string(icon) + " " + heading + (body.empty() ? std::string() : "\n" + body);
+}
+
 std::string camEventMessage(uint8_t kind, const std::string& who, const std::string& detail, uint32_t offS, bool delayed) {
   bool known = offS != S2O_AGE_UNKNOWN;
+  const std::string from = detail.empty() ? std::string() : "\n" + camText("Set from {0}.", {fromText(detail)});
   switch (kind) {
-    case CAM_EVENT_NOT_DELIVERED: return camText("{0}: {1}, because the NVR is not listening", {who, camText(camEventName(kind, true, delayed))});
-    case CAM_EVENT_NVR_GONE: return camText("The NVR is not listening to {0}: alerts are not reaching it", {who});
-    case CAM_EVENT_NVR_BACK: return camText("The NVR is listening to {0} again", {who});
+    case CAM_EVENT_REPORT:
+      return delayed ? headed("🚨", camText("Delayed alert: {0}", {who}), camText("The node sent it late, as it could not reach the hub at first."))
+                     : headed("🚨", camText("Alert: {0}", {who}));
+    case CAM_EVENT_TEST_ALERT: return headed("🧪", camText("Test alert: {0}", {who}), camText("If the NVR recorded it, all is working."));
+    case CAM_EVENT_QUIET_ALERT: return headed("🌙", camText("Alert in quiet hours: {0}", {who}), camText("Logged only, not sent to the NVR."));
+    case CAM_EVENT_DISARMED_ALERT: return headed("🔓", camText("Alert while disarmed: {0}", {who}), camText("Logged only, not sent to the NVR."));
+    case CAM_EVENT_HOME_ALERT: return headed("🏠", camText("Alert while armed home: {0}", {who}), camText("Logged only, not sent to the NVR."));
+    case CAM_EVENT_SILENT:
+      return headed("🔇", camText("{0} went silent", {who}), camText("Not heard for a while. Check its battery, or whether it was moved."));
+    case CAM_EVENT_HEARD_AGAIN: return headed("✅", camText("{0} is heard again", {who}));
+    case CAM_EVENT_LOW_BATTERY: return headed("🔋", camText("{0}: low battery", {who}), camText("Replace or charge it soon."));
+    case CAM_EVENT_BATTERY_RUNNING_OUT: return headed("🔋", camText("{0}: battery running out", {who}), camText("It will run out within a week."));
+    case CAM_EVENT_WEAK_SIGNAL:
+      return headed("📶", camText("{0}: weak signal", {who}), camText("Its alerts may not get through. Move it or the hub closer."));
+    case CAM_EVENT_SIGNAL_DROPPED:
+      return headed("📶", camText("{0}: signal dropped", {who}),
+                    camText("Far weaker for hours than over its past week: something may be in the way, or it was moved. Its alerts may not get "
+                            "through."));
+    case CAM_EVENT_NOT_DELIVERED:
+      return headed("⚠️", delayed ? camText("Delayed alert not delivered: {0}", {who}) : camText("Alert not delivered: {0}", {who}),
+                    camText("The NVR was not listening, so it did not record it."));
+    case CAM_EVENT_NVR_GONE:
+      return headed("⚠️", camText("The NVR is not listening"), camText("Alerts are not reaching it, so it records nothing for them."));
+    case CAM_EVENT_NVR_BACK: return headed("✅", camText("The NVR is listening again"));
     case CAM_EVENT_HUB_STARTED: {
       size_t now = detail.find(START_NOW);  // the firmware it runs now, after why: see camStartDetail
       std::string reason = detail.substr(0, now);
@@ -103,90 +130,67 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
       if (now == std::string::npos && !version.empty()) why.clear();  // only the version, as both were too long
       if (!version.empty()) why += (why.empty() ? "" : ", ") + camText("now {0}", {version});
       if (why.empty()) why = camText("unknown");
-      return known ? camText("{0} started ({1}), after being off for up to {2}", {who, why, camDurationText(offS)})
-                   : camText("{0} started ({1})", {who, why});
+      std::string body = camText("Why: {0}.", {why});
+      if (known) body += "\n" + camText("Off for up to {0}.", {camDurationText(offS)});
+      return headed("🔄", camText("The hub started"), body);
     }
     case CAM_EVENT_NETWORK_LOST:
-      return camText("{0} was off its Wi-Fi network for up to {1}; alerts in that time reach the NVR as past events once it is back",
-                     {who, known ? camDurationText(offS) : std::string(camText("an unknown time"))});
-    case CAM_EVENT_ARMED: return detail.empty() ? camText("{0} was armed", {who}) : camText("{0} was armed from {1}", {who, fromText(detail)});
+      return headed("📡", camText("The hub was off its Wi-Fi"),
+                    camText("For up to {0}. Alerts in that time reach the NVR as past events.",
+                            {known ? camDurationText(offS) : std::string(camText("an unknown time"))}));
+    case CAM_EVENT_ARMED: return headed("🔒", camText("Armed away"), from.empty() ? std::string() : from.substr(1));
+    case CAM_EVENT_ARMED_HOME: return headed("🏠", camText("Armed home"), camText("Interior sensors are logged but not sent to the NVR.") + from);
+    case CAM_EVENT_DISARMED: return headed("🔓", camText("Disarmed"), camText("Alerts are logged but not sent to the NVR.") + from);
     case CAM_EVENT_RESTART_LOOP:
-      return camText("{0} has restarted by itself {1} times in an hour: something keeps stopping it, so alerts may be missed",
-                     {who, std::to_string(leadingNumber(detail))});
+      return headed("⚠️", camText("The hub keeps restarting"),
+                    camText("{0} times in an hour: something keeps stopping it, so alerts may be missed.", {std::to_string(leadingNumber(detail))}));
     case CAM_EVENT_NODE_FAULT:
-      return camText("{0}: the node restarted by a fault, such as a brownout from a weak battery or a bad wire; see the Nodes and pairing page",
-                     {who});
-    case CAM_EVENT_BATTERY_RUNNING_OUT: return camText("{0}: the battery will run out within a week", {who});
-    case CAM_EVENT_NODE_UPDATED: return camText("{0}: the node runs the firmware the hub offered it now", {who});
+      return headed("⚠️", camText("{0}: node restarted by a fault", {who}),
+                    camText("Such as a brownout from a weak battery or a bad wire. See the Nodes and pairing page."));
+    case CAM_EVENT_NODE_UPDATED: return headed("✅", camText("{0}: node updated", {who}));
     case CAM_EVENT_NODE_UPDATE_STOPPED:
-      return camText(
-          "{0}: the node stopped fetching its firmware update before the end. It tries again after a later report; see the Nodes and pairing page",
-          {who});
+      return headed("⚠️", camText("{0}: node update stopped", {who}),
+                    camText("It stopped fetching its firmware before the end, and tries again after a later report."));
     case CAM_EVENT_NODE_UPDATE_UNDONE:
-      return camText(
-          "{0}: the node's firmware update was undone, as the new firmware did not start or could not reach the hub. The node runs the firmware it "
-          "had, "
-          "and is not offered that update again",
-          {who});
-    case CAM_EVENT_SIGNAL_DROPPED:
-      return camText(
-          "{0}: its signal has been far weaker for hours than over its past week, so something may be in the way, or the node was moved. "
-          "Its alerts may not get through; see the node's page",
-          {who});
+      return headed("⚠️", camText("{0}: node update undone", {who}),
+                    camText("The new firmware did not start or could not reach the hub, so the node runs its old firmware and is not offered "
+                            "that update again."));
     case CAM_EVENT_NODE_ALERTS_LOST:
-      return camText(
-          "{0}: the node lost power holding alerts the hub never got, so something it saw was not recorded. A weak battery or a loose wire is "
-          "the usual cause; see the node's page",
-          {who});
+      return headed("⚠️", camText("{0}: node lost alerts", {who}),
+                    camText("It lost power holding alerts the hub never got, so something it saw was not recorded. Check its battery and "
+                            "wiring."));
     case CAM_EVENT_JAMMING:
-      return camText(
-          "{0}: {1} nodes stopped reporting at the same time. Batteries fail one at a time, so something may be blocking the radio, such as a "
-          "jammer",
-          {who, std::to_string(leadingNumber(detail))});
-    case CAM_EVENT_BACKUP_NETWORK:
-      return delayed  // here: not the backup but the main network again
-                 ? camText("{0} is back on its main Wi-Fi network, {1}", {who, detail})
-                 : camText(
-                       "{0} has joined its backup Wi-Fi network, {1}, as its main one is not answering: the NVR gets its alerts only if it is on "
-                       "that network too",
-                       {who, detail});
-    case CAM_EVENT_NETWORKS_SWAPPED:
-      return camText("{0} made {1} its main Wi-Fi network, as the NVR's address is on it and not on the main one before, which is now the backup",
-                     {who, detail});
-    case CAM_EVENT_WAITING_CLEARED:
-      return camText("{0}: {1} alerts waiting for the NVR were cleared on the web page, so it will not record them",
-                     {who, std::to_string(leadingNumber(detail))});
+      return headed("🚨", camText("Possible jamming"),
+                    camText("{0} nodes stopped reporting at the same time. Batteries fail one at a time, so something may be blocking the "
+                            "radio, such as a jammer.",
+                            {std::to_string(leadingNumber(detail))}));
+    case CAM_EVENT_BUSY_SENSOR:
+      return headed(
+          "⚠️", camText("{0} fires often", {who}),
+          camText("{0} times within an hour. Every alert still goes to the NVR; check its aim and wiring.", {std::to_string(CAM_BUSY_ALERTS)}));
     case CAM_EVENT_TIME_REFUSED: {
       char* end = nullptr;
       long long step = strtoll(detail.c_str(), &end, 10);  // "+10800 s"
       if (end == detail.c_str()) step = 0;                 // no number: said as no time, never a wrong one
       std::string by = camDurationText((uint32_t)(step < 0 ? -step : step));
-      return step < 0 ? camText(
-                            "{0}: an NTP reading would have put the clock back by {1}, so it was refused. Someone may be faking the "
-                            "time; if the clock is wrong, save the Time page to take the next reading",
-                            {who, by})
-                      : camText(
-                            "{0}: an NTP reading would have put the clock forward by {1}, so it was refused. Someone may be faking the "
-                            "time; if the clock is wrong, save the Time page to take the next reading",
-                            {who, by});
+      return headed("⚠️", camText("Clock change refused"),
+                    (step < 0 ? camText("An NTP reading would have put the clock back by {0}.", {by})
+                              : camText("An NTP reading would have put the clock forward by {0}.", {by})) +
+                        " " + camText("Someone may be faking the time; if the clock is wrong, save the Time page to take the next reading."));
     }
-    case CAM_EVENT_BUSY_SENSOR:
-      return camText("{0}: fired {1} times within an hour. Every alert still goes to the NVR, but check the sensor's aim and wiring",
-                     {who, std::to_string(CAM_BUSY_ALERTS)});
-    case CAM_EVENT_ARMED_HOME:
-      return detail.empty() ? camText("{0} was armed home: interior sensors are logged but not sent to the NVR", {who})
-                            : camText("{0} was armed home from {1}: interior sensors are logged but not sent to the NVR", {who, fromText(detail)});
-    case CAM_EVENT_DISARMED:
-      return detail.empty() ? camText("{0} was disarmed: alerts are logged but not sent to the NVR", {who})
-                            : camText("{0} was disarmed from {1}: alerts are logged but not sent to the NVR", {who, fromText(detail)});
+    case CAM_EVENT_WAITING_CLEARED:
+      return headed("🗑️", camText("Waiting alerts cleared"),
+                    camText("{0} alerts waiting for the NVR were cleared on the web page, so it will not record them.",
+                            {std::to_string(leadingNumber(detail))}));
+    case CAM_EVENT_BACKUP_NETWORK:
+      return delayed  // here: not the backup but the main network again
+                 ? headed("✅", camText("The hub is back on its main Wi-Fi"), detail)
+                 : headed("📡", camText("The hub is on its backup Wi-Fi"),
+                          camText("{0}, as the main one is not answering. The NVR gets alerts only if it is on that network too.", {detail}));
+    case CAM_EVENT_NETWORKS_SWAPPED:
+      return headed("📡", camText("Wi-Fi networks swapped"), camText("{0} is now the main network, as the NVR is on it.", {detail}));
     default: return camText("{0}: {1}", {who, camText(camEventName(kind, true, delayed))});
   }
-}
-
-static std::string joined(const std::vector<std::string>& items) {
-  std::string out;
-  for (size_t i = 0; i < items.size(); i++) out += (i ? ", " : "") + items[i];
-  return out;
 }
 
 static const char* modeText(const std::string& mode) {
@@ -196,55 +200,74 @@ static const char* modeText(const std::string& mode) {
 // The last test alert, and a word to send one when it is over a month old, or none is known.
 static std::string testText(long long agoS, bool remind) {
   if (agoS < 0)
-    return remind ? camText("no test alert in the last month: send one from the hub's Overview, to see that the NVR still records")
-                  : camText("no test alert this week");
+    return remind ? camText("No test alert in the last month: send one from the hub's Overview, to see that the NVR still records.")
+                  : camText("No test alert this week.");
   if (remind && agoS > CAM_TEST_REMIND_AFTER_S)
-    return camText("last test alert {0} ago, over a month: send one from the hub's Overview, to see that the NVR still records",
+    return camText("Last test alert {0} ago, over a month: send one from the hub's Overview, to see that the NVR still records.",
                    {camDurationText((uint32_t)agoS)});
-  return camText("last test alert {0} ago", {camDurationText((uint32_t)agoS)});
+  return camText("Last test alert {0} ago.", {camDurationText((uint32_t)agoS)});
+}
+
+// "• Gate: silent", a line each.
+static std::string bullets(const std::vector<std::string>& items) {
+  std::string out;
+  for (const std::string& i : items) out += "\n• " + i;
+  return out;
+}
+
+static std::string capital(const char* text) {
+  std::string s(text);
+  if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = (char)(s[0] - 'a' + 'A');
+  return s;
+}
+
+// "Armed away · the NVR is listening"
+static std::string stateLine(const std::string& mode, bool nvrListening) {
+  return capital(modeText(mode)) + " · " + camText(nvrListening ? "the NVR is listening" : "the NVR is NOT listening");
+}
+
+static std::string alertsLine(int alerts, int notDelivered, bool allCounted, bool week) {
+  std::string n = std::to_string(alerts);
+  std::string m = week ? (allCounted ? camText("Alerts: {0} in the last 7 days", {n}) : camText("Alerts: at least {0} in the last 7 days", {n}))
+                       : (allCounted ? camText("Alerts: {0} in the last day", {n}) : camText("Alerts: at least {0} in the last day", {n}));
+  if (notDelivered)
+    m += ", " + camText("{0} not delivered to the NVR", {std::to_string(notDelivered)});
+  else if (alerts)
+    m += std::string(", ") + camText("all delivered to the NVR");
+  return m;
 }
 
 std::string camDailyMessage(const CamDailyCheck& d) {
-  std::string m = camText("{0} daily check: {1} of {2} nodes heard in the last day", {d.hub, std::to_string(d.heard), std::to_string(d.nodes)});
-  m += "; " + (d.problems.empty() ? std::string(camText("no problems")) : camText("problems: {0}", {joined(d.problems)}));
-  m += "; " + (d.allCounted ? camCount(d.alerts, "{0} alert in the last day", "{0} alerts in the last day")
-                            : camCount(d.alerts, "at least {0} alert in the last day", "at least {0} alerts in the last day"));
-  if (d.notDelivered)
-    m += ", " + camText("{0} not delivered to the NVR", {std::to_string(d.notDelivered)});
-  else if (d.alerts)
-    m += std::string(", ") + camText("all delivered to the NVR");
-  m += std::string("; ") + camText(d.nvrListening ? "the NVR is listening" : "the NVR is NOT listening");
-  m += std::string("; ") + modeText(d.mode);
-  m += "; " + testText(d.testAgoS, true);
+  std::string m = "📋 " + camText("Daily check, {0}", {d.hub});
+  m += "\n" + camText("Nodes: {0} of {1} heard in the last day", {std::to_string(d.heard), std::to_string(d.nodes)});
+  m += "\n" + alertsLine(d.alerts, d.notDelivered, d.allCounted, false);
+  m += "\n" + stateLine(d.mode, d.nvrListening);
+  m += "\n" + testText(d.testAgoS, true);
+  m += "\n\n" + (d.problems.empty() ? std::string(camText("No problems with the sensors.")) : camText("Problems:") + bullets(d.problems));
   // Told only when low, as a figure every day would be read past; the JSON has it every day.
   if (d.memoryLow && d.memoryLow < CAM_MEMORY_LOW_WARN)
-    m += "; " + camText("free memory fell to {0} KB, which risks dropped work: see Device info", {std::to_string(d.memoryLow / 1024)});
-  if (!d.backupNetwork.empty()) m += "; " + camText("on its backup Wi-Fi network, {0}, as its main one is not answering", {d.backupNetwork});
+    m += "\n⚠️ " + camText("Free memory fell to {0} KB, which risks dropped work: see Device info.", {std::to_string(d.memoryLow / 1024)});
+  if (!d.backupNetwork.empty()) m += "\n📡 " + camText("On its backup Wi-Fi network, {0}, as its main one is not answering.", {d.backupNetwork});
   // Every day while it stays so, as the least since the start cannot come back up; a stack overflow restarts the hub.
   if (d.stackLeast && d.stackLeast < CAM_STACK_LOW_WARN)
-    m += "; " + camText("the main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info",
-                        {std::to_string(d.stackLeast)});
-  if (!d.nvr.empty()) m += "; " + d.nvr;
+    m += "\n⚠️ " + camText("The main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info.",
+                          {std::to_string(d.stackLeast)});
+  if (!d.nvr.empty()) m += "\n\n" + d.nvr;
   return m;
 }
 
 std::string camWeeklyMessage(const CamWeeklySummary& w) {
-  std::string m = camText("{0} weekly summary", {w.hub}) + ": " +
-                  (w.allCounted ? camCount(w.alerts, "{0} alert in the last 7 days", "{0} alerts in the last 7 days")
-                                : camCount(w.alerts, "at least {0} alert in the last 7 days", "at least {0} alerts in the last 7 days"));
-  if (w.notDelivered)
-    m += ", " + camText("{0} not delivered to the NVR", {std::to_string(w.notDelivered)});
-  else if (w.alerts)
-    m += std::string(", ") + camText("all delivered to the NVR");
-  if (w.busiestAlerts) m += "; " + camText("most from {0} ({1})", {w.busiest, std::to_string(w.busiestAlerts)});
-  if (w.held) m += "; " + camText("{0} more only logged, while disarmed, armed home or in quiet hours", {std::to_string(w.held)});
-  m += "; " + camCount(w.problems, "{0} problem reported", "{0} problems reported");
-  if (!w.batteries.empty()) m += "; " + camText("batteries running low: {0}", {joined(w.batteries)});
-  m += "; " + (w.nowProblems.empty() ? std::string(camText("no problems now")) : camText("problems now: {0}", {joined(w.nowProblems)}));
-  m += std::string("; ") + camText(w.nvrListening ? "the NVR is listening" : "the NVR is NOT listening");
-  m += std::string("; ") + modeText(w.mode);
-  m += "; " + testText(w.testAgoS, false);
-  if (!w.nvr.empty()) m += "; " + w.nvr;
+  std::string m = "📊 " + camText("Weekly summary, {0}", {w.hub});
+  m += "\n" + alertsLine(w.alerts, w.notDelivered, w.allCounted, true);
+  if (w.busiestAlerts) m += "\n" + camText("Most from {0} ({1})", {w.busiest, std::to_string(w.busiestAlerts)});
+  if (w.held) m += "\n" + camText("{0} more only logged, while disarmed, armed home or in quiet hours", {std::to_string(w.held)});
+  m += "\n" + camCount(w.problems, "{0} problem reported", "{0} problems reported");
+  m += "\n" + stateLine(w.mode, w.nvrListening);
+  m += "\n" + testText(w.testAgoS, false);
+  if (!w.batteries.empty()) m += "\n\n" + std::string(camText("Batteries running low:")) + bullets(w.batteries);
+  m += "\n\n" +
+       (w.nowProblems.empty() ? std::string(camText("No problems with the sensors now.")) : camText("Problems now:") + bullets(w.nowProblems));
+  if (!w.nvr.empty()) m += "\n\n" + w.nvr;
   return m;
 }
 

@@ -209,6 +209,7 @@ class CamWeb {
   void postNewkeys(const ApiRequest& r);
   void postNodeSettings(const ApiRequest& r);
   void postNodeHardware(const ApiRequest& r);
+  void postNodeHardwareKeep(const ApiRequest& r);
   void postNvr(const ApiRequest& r);
   void postNvrRecorded(const ApiRequest& r);
   void postNvrVideoLoss(const ApiRequest& r);

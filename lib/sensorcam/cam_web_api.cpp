@@ -94,6 +94,7 @@ const CamWeb::Route* CamWeb::routes(size_t& count) {
       {"POST", "/api/sensor-settings", &CamWeb::postSensorSettings, LOGIN},
       {"POST", "/api/node-settings", &CamWeb::postNodeSettings, LOGIN},
       {"POST", "/api/node-hardware", &CamWeb::postNodeHardware, LOGIN},
+      {"POST", "/api/node-hardware/keep", &CamWeb::postNodeHardwareKeep, LOGIN},
       {"POST", "/api/walk-test", &CamWeb::postWalkTest, LOGIN},
       {"POST", "/api/place-node", &CamWeb::postPlaceNode, LOGIN},
       {"POST", "/api/find-node", &CamWeb::postFindNode, LOGIN},

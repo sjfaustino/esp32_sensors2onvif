@@ -92,6 +92,7 @@ std::string CamWeb::treeJson() {
     j.num("chip", info && info->chip != S2O_CHIP_UNKNOWN, info ? info->chip : 0);
     j.str("hwSet", node.hwSet ? camHardwareText(node.hw) : std::string());
     j.str("hwRuns", info && info->hasHardware ? camHardwareText(info->hardware) : std::string());
+    j.flag("hwOk", node.hwOk);
     j.num("longRange", node.longRange)
         .flag("inLongRange", info && info->longRange)
         .flag("takesMore", info && info->takesMore);  // as set here; as the node says it sends

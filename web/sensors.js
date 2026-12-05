@@ -589,19 +589,30 @@ function hardwarePanel(s) {
     cell = choice(CELLS, shown ? shown.cell : 0, tr("The battery")),
     sensor2 = choice([[0, tr("None")]].concat(SENSOR_KINDS), shown ? shown.sensor2 : 0, tr("Second sensor")),
     sensor2Pin = pinChoice(pins.wake, shown ? shown.sensor2Pin : 255, tr("The second sensor's pin"), true);
+  const builtIn = !!runs && !set && runs.number == 0,
+    kindName = (k) => (SENSOR_KINDS.find((x) => x[0] == k) || [0, ""])[1],
+    watches = runs
+      ? tr("It watches an {sensor} on GPIO {pin}.", { sensor: kindName(runs.sensor), pin: runs.sensorPin })
+      : "";
   const state = !runs
     ? tr("This node's firmware is from before hardware settings: update it, and it can take them from here.")
-    : !set && runs.number == 0
-      ? tr(
-          "Never chosen: the node runs its built-in settings, which may not be what is wired to it. Choose its sensor and pins, and save.",
-        )
-      : !set
-        ? tr("Set on the node itself; save here to set it from the hub.")
-        : set.number == runs.number
-          ? tr("The node runs these settings.")
-          : runs.number > set.number
-            ? tr("The node runs newer settings than these.")
-            : tr("Saved; the node takes them after its next report.");
+    : builtIn && s.hwOk
+      ? watches +
+        " " +
+        tr("Its sensor has fired on these built-in settings, or you kept them, so they are what is wired.")
+      : builtIn
+        ? watches +
+          " " +
+          tr(
+            "These are its built-in settings, which may not be what is wired to it. Keep them if they are; once its sensor fires on them, the hub takes them as right by itself.",
+          )
+        : !set
+          ? tr("Set on the node itself; save here to set it from the hub.")
+          : set.number == runs.number
+            ? tr("The node runs these settings.")
+            : runs.number > set.number
+              ? tr("The node runs newer settings than these.")
+              : tr("Saved; the node takes them after its next report.");
   const advice = el("p", { className: "hint" });
   const showAdvice = () => (advice.textContent = SENSOR_ADVICE[sensor.value] || "");
   sensor.onchange = showAdvice;
@@ -621,6 +632,18 @@ function hardwarePanel(s) {
         (!runs ? tr(" (firmware too old)") : set && set.number != runs.number ? tr(" (waiting for the node)") : ""),
     }),
     el("p", { className: "note" }, state),
+    builtIn && !s.hwOk
+      ? el(
+          "div",
+          { className: "acts" },
+          el("button", {
+            className: "primary",
+            textContent: tr("Keep this"),
+            onclick: () =>
+              act(() => call("POST", "/api/node-hardware/keep?path=" + s.mac, "x=1"), tr("Kept: the hub stops asking")),
+          }),
+        )
+      : "",
     el("label", { className: "netRow" }, el("span", { textContent: tr("Sensor") }), sensor),
     advice,
     el("label", { className: "netRow" }, el("span", { textContent: tr("Sensor's pin") }), sensorPin),

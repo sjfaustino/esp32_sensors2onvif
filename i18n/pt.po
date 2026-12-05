@@ -3407,80 +3407,12 @@ msgid "{0}: {1}"
 msgstr "{0}: {1}"
 
 msgctxt "message"
-msgid "{0}: {1}, because the NVR is not listening"
-msgstr "{0}: {1}, porque o NVR não está a ouvir"
-
-msgctxt "message"
-msgid "The NVR is not listening to {0}: alerts are not reaching it"
-msgstr "O NVR não está a ouvir {0}: os alertas não lhe chegam"
-
-msgctxt "message"
-msgid "The NVR is listening to {0} again"
-msgstr "O NVR está a ouvir {0} outra vez"
-
-msgctxt "message"
-msgid "{0} started ({1})"
-msgstr "{0} arrancou ({1})"
-
-msgctxt "message"
-msgid "{0} started ({1}), after being off for up to {2}"
-msgstr "{0} arrancou ({1}), depois de desligada até {2}"
-
-msgctxt "message"
-msgid "{0} was off its Wi-Fi network for up to {1}; alerts in that time reach the NVR as past events once it is back"
-msgstr "{0} esteve fora da rede Wi-Fi até {1}; os alertas desse período chegam ao NVR como eventos passados quando voltar"
-
-msgctxt "message"
 msgid "an unknown time"
 msgstr "um tempo desconhecido"
 
 msgctxt "message"
 msgid "unknown"
 msgstr "desconhecido"
-
-msgctxt "message"
-msgid "{0} was armed"
-msgstr "{0} foi armada"
-
-msgctxt "message"
-msgid "{0} was armed from {1}"
-msgstr "{0} foi armada a partir de {1}"
-
-msgctxt "message"
-msgid "{0} was armed home: interior sensors are logged but not sent to the NVR"
-msgstr "{0} foi armada em casa: os sensores interiores ficam registados mas não são enviados ao NVR"
-
-msgctxt "message"
-msgid "{0} was armed home from {1}: interior sensors are logged but not sent to the NVR"
-msgstr "{0} foi armada em casa a partir de {1}: os sensores interiores ficam registados mas não são enviados ao NVR"
-
-msgctxt "message"
-msgid "{0} was disarmed: alerts are logged but not sent to the NVR"
-msgstr "{0} foi desarmada: os alertas ficam registados mas não são enviados ao NVR"
-
-msgctxt "message"
-msgid "{0} was disarmed from {1}: alerts are logged but not sent to the NVR"
-msgstr "{0} foi desarmada a partir de {1}: os alertas ficam registados mas não são enviados ao NVR"
-
-msgctxt "message"
-msgid "{0} has restarted by itself {1} times in an hour: something keeps stopping it, so alerts may be missed"
-msgstr "{0} reiniciou sozinha {1} vezes numa hora: algo a está a parar, por isso podem perder-se alertas"
-
-msgctxt "message"
-msgid "{0}: the node restarted by a fault, such as a brownout from a weak battery or a bad wire; see the Nodes and pairing page"
-msgstr "{0}: o nó reiniciou por uma falha, como uma quebra de tensão por bateria fraca ou um fio com mau contacto; veja a página Nós e emparelhamento"
-
-msgctxt "message"
-msgid "{0}: the battery will run out within a week"
-msgstr "{0}: a bateria vai acabar dentro de uma semana"
-
-msgctxt "message"
-msgid "{0}: {1} nodes stopped reporting at the same time. Batteries fail one at a time, so something may be blocking the radio, such as a jammer"
-msgstr "{0}: {1} nós deixaram de comunicar ao mesmo tempo. As baterias falham uma de cada vez, por isso algo pode estar a bloquear o rádio, como um bloqueador"
-
-msgctxt "message"
-msgid "{0}: fired {1} times within an hour. Every alert still goes to the NVR, but check the sensor's aim and wiring"
-msgstr "{0}: disparou {1} vezes numa hora. Todos os alertas continuam a ir para o NVR, mas verifique a orientação e as ligações do sensor"
 
 msgctxt "message"
 msgid "Test from {0}"
@@ -3705,30 +3637,6 @@ msgid "Memory cut into small pieces"
 msgstr "memória partida em pedaços pequenos"
 
 msgctxt "message"
-msgid "{0} daily check: {1} of {2} nodes heard in the last day"
-msgstr "{0} verificação diária: {1} de {2} nós ouvidos no último dia"
-
-msgctxt "message"
-msgid "no problems"
-msgstr "sem problemas"
-
-msgctxt "message"
-msgid "problems: {0}"
-msgstr "problemas: {0}"
-
-msgctxt "message"
-msgid "{0} alert in the last day"
-msgid_plural "{0} alerts in the last day"
-msgstr[0] "{0} alerta no último dia"
-msgstr[1] "{0} alertas no último dia"
-
-msgctxt "message"
-msgid "at least {0} alert in the last day"
-msgid_plural "at least {0} alerts in the last day"
-msgstr[0] "pelo menos {0} alerta no último dia"
-msgstr[1] "pelo menos {0} alertas no último dia"
-
-msgctxt "message"
 msgid "{0} not delivered to the NVR"
 msgstr "{0} não entregues ao NVR"
 
@@ -3757,38 +3665,6 @@ msgid "armed home"
 msgstr "armada em casa"
 
 msgctxt "message"
-msgid "last test alert {0} ago"
-msgstr "último alerta de teste há {0}"
-
-msgctxt "message"
-msgid "last test alert {0} ago, over a month: send one from the hub's Overview, to see that the NVR still records"
-msgstr "último alerta de teste há {0}, mais de um mês: envie um no Resumo da central, para ver que o NVR continua a gravar"
-
-msgctxt "message"
-msgid "no test alert in the last month: send one from the hub's Overview, to see that the NVR still records"
-msgstr "nenhum alerta de teste no último mês: envie um no Resumo da central, para ver que o NVR continua a gravar"
-
-msgctxt "message"
-msgid "{0} weekly summary"
-msgstr "{0} resumo semanal"
-
-msgctxt "message"
-msgid "{0} alert in the last 7 days"
-msgid_plural "{0} alerts in the last 7 days"
-msgstr[0] "{0} alerta nos últimos 7 dias"
-msgstr[1] "{0} alertas nos últimos 7 dias"
-
-msgctxt "message"
-msgid "at least {0} alert in the last 7 days"
-msgid_plural "at least {0} alerts in the last 7 days"
-msgstr[0] "pelo menos {0} alerta nos últimos 7 dias"
-msgstr[1] "pelo menos {0} alertas nos últimos 7 dias"
-
-msgctxt "message"
-msgid "most from {0} ({1})"
-msgstr "mais de {0} ({1})"
-
-msgctxt "message"
 msgid "{0} more only logged, while disarmed, armed home or in quiet hours"
 msgstr "mais {0} só registados, com a central desarmada, armada em casa ou em horas de silêncio"
 
@@ -3799,26 +3675,10 @@ msgstr[0] "{0} problema comunicado"
 msgstr[1] "{0} problemas comunicados"
 
 msgctxt "message"
-msgid "batteries running low: {0}"
-msgstr "baterias a acabar: {0}"
-
-msgctxt "message"
 msgid "{0}: about {1} day"
 msgid_plural "{0}: about {1} days"
 msgstr[0] "{0}: cerca de {1} dia"
 msgstr[1] "{0}: cerca de {1} dias"
-
-msgctxt "message"
-msgid "no problems now"
-msgstr "sem problemas agora"
-
-msgctxt "message"
-msgid "problems now: {0}"
-msgstr "problemas agora: {0}"
-
-msgctxt "message"
-msgid "no test alert this week"
-msgstr "nenhum alerta de teste esta semana"
 
 #. a battery: none, as Portuguese makes it feminine
 msgctxt "battery"
@@ -3834,14 +3694,6 @@ msgstr "a central já tem o seu limite de {n} sensores; apague um primeiro"
 
 msgid "the hub has no such language"
 msgstr "a central não tem esse idioma"
-
-msgctxt "message"
-msgid "free memory fell to {0} KB, which risks dropped work: see Device info"
-msgstr "a memória livre desceu a {0} KB, o que arrisca trabalho perdido: veja a Informação do aparelho"
-
-msgctxt "message"
-msgid "the main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info"
-msgstr "a pilha do ciclo principal ficou a {0} bytes de se esgotar, o que reiniciaria a central: veja a Informação do aparelho"
 
 msgid "{n} KB at {time}, with {web} web and {video} video connections open"
 msgstr "{n} KB às {time}, com {web} ligações web e {video} de vídeo abertas"
@@ -4027,18 +3879,6 @@ msgctxt "message"
 msgid "back on main network"
 msgstr "de volta à rede principal"
 
-msgctxt "message"
-msgid "on its backup Wi-Fi network, {0}, as its main one is not answering"
-msgstr "na rede Wi-Fi de reserva, {0}, porque a principal não responde"
-
-msgctxt "message"
-msgid "{0} has joined its backup Wi-Fi network, {1}, as its main one is not answering: the NVR gets its alerts only if it is on that network too"
-msgstr "{0} entrou na rede Wi-Fi de reserva, {1}, porque a principal não responde: o NVR só recebe os alertas se também estiver nessa rede"
-
-msgctxt "message"
-msgid "{0} is back on its main Wi-Fi network, {1}"
-msgstr "{0} voltou à rede Wi-Fi principal, {1}"
-
 msgid "on its backup Wi-Fi network, {name}"
 msgstr "na rede Wi-Fi de reserva, {name}"
 
@@ -4053,10 +3893,6 @@ msgstr "A central mudou entre a rede Wi-Fi principal e a de reserva. Na de reser
 
 msgid "While it is on the backup, check that the NVR still listens: alerts reach it only if it is on that network too."
 msgstr "Enquanto estiver na de reserva, confirme que o NVR continua a ouvir: os alertas só lhe chegam se também estiver nessa rede."
-
-msgctxt "message"
-msgid "{0}: {1} alerts waiting for the NVR were cleared on the web page, so it will not record them"
-msgstr "{0}: {1} alertas à espera do NVR foram apagados na página web, por isso não os gravará"
 
 msgid "Choose an image, or a GIF or a short video for a moving picture. Any shape or size is fine."
 msgstr "Escolha uma imagem, ou um GIF ou um vídeo curto para uma imagem animada. Qualquer forma ou tamanho serve."
@@ -4123,14 +3959,6 @@ msgstr "Os alertas que esperavam pelo NVR foram apagados de propósito, por isso
 
 msgid "If nobody here cleared them, change the hub password: whoever did could also disarm the hub."
 msgstr "Se ninguém aqui os apagou, mude a palavra-passe da central: quem o fez também poderia desarmá-la."
-
-msgctxt "message"
-msgid "{0}: an NTP reading would have put the clock back by {1}, so it was refused. Someone may be faking the time; if the clock is wrong, save the Time page to take the next reading"
-msgstr "{0}: uma leitura NTP teria atrasado o relógio {1}, por isso foi recusada. Alguém pode estar a falsificar a hora; se o relógio estiver errado, guarde a página Hora para aceitar a leitura seguinte"
-
-msgctxt "message"
-msgid "{0}: an NTP reading would have put the clock forward by {1}, so it was refused. Someone may be faking the time; if the clock is wrong, save the Time page to take the next reading"
-msgstr "{0}: uma leitura NTP teria adiantado o relógio {1}, por isso foi recusada. Alguém pode estar a falsificar a hora; se o relógio estiver errado, guarde a página Hora para aceitar a leitura seguinte"
 
 msgid "Setting up the NVR"
 msgstr "Configurar o NVR"
@@ -4219,9 +4047,6 @@ msgstr "Mantenha-o a pelo menos 10 cm da antena da placa, virado para o lado opo
 msgid "Later"
 msgstr "Mais tarde"
 
-msgid "Never chosen: the node runs its built-in settings, which may not be what is wired to it. Choose its sensor and pins, and save."
-msgstr "Nunca escolhido: o nó usa as definições de origem, que podem não corresponder ao que tem ligado. Escolha o sensor e os pinos, e guarde."
-
 msgid "Now choose its sensor and pins"
 msgstr "Agora escolha o sensor e os pinos"
 
@@ -4294,9 +4119,6 @@ msgstr "Abrir a página de instalação do nó"
 
 msgid "Silent, last heard {ago}"
 msgstr "Em silêncio, ouvido pela última vez {ago}"
-
-msgid "Until then it watches the pin its firmware was built with, which may report nothing. Choose its sensor and the pins you wired."
-msgstr "Até lá vigia o pino com que o seu firmware foi compilado, e pode não comunicar nada. Escolha o seu sensor e os pinos que ligou."
 
 msgid "Write the node's firmware to it over USB, from the node's install page in Chrome or Edge on a computer: choose its board and press Flash, then read its fingerprint and print its label."
 msgstr "Grave o firmware do nó por USB, a partir da página de instalação do nó, no Chrome ou no Edge num computador: escolha a placa e carregue em Flash, depois leia a impressão digital e imprima a etiqueta."
@@ -4398,18 +4220,6 @@ msgstr "atualização do nó desfeita"
 msgctxt "message"
 msgid "node updated"
 msgstr "nó atualizado"
-
-msgctxt "message"
-msgid "{0}: the node runs the firmware the hub offered it now"
-msgstr "{0}: o nó corre agora o firmware que o hub lhe ofereceu"
-
-msgctxt "message"
-msgid "{0}: the node stopped fetching its firmware update before the end. It tries again after a later report; see the Nodes and pairing page"
-msgstr "{0}: o nó deixou de obter a atualização de firmware antes do fim. Tenta de novo depois de um relatório seguinte; veja a página Nós e emparelhamento"
-
-msgctxt "message"
-msgid "{0}: the node's firmware update was undone, as the new firmware did not start or could not reach the hub. The node runs the firmware it had, and is not offered that update again"
-msgstr "{0}: a atualização de firmware do nó foi desfeita, porque o novo firmware não arrancou ou não conseguiu chegar ao hub. O nó corre o firmware que tinha, e essa atualização não lhe é oferecida de novo"
 
 msgid "Find it: its light blinks red and green for 15 seconds at its next report."
 msgstr "Encontrá-lo: a luz pisca a vermelho e verde durante 15 segundos no próximo relatório."
@@ -4532,10 +4342,6 @@ msgctxt "message"
 msgid "node lost alerts"
 msgstr "nó perdeu alertas"
 
-msgctxt "message"
-msgid "{0}: the node lost power holding alerts the hub never got, so something it saw was not recorded. A weak battery or a loose wire is the usual cause; see the node's page"
-msgstr "{0}: o nó perdeu a alimentação com alertas que o hub nunca recebeu, por isso algo que viu não foi gravado. Uma bateria fraca ou um fio solto são a causa habitual; veja a página do nó"
-
 msgid "Always"
 msgstr "Sempre"
 
@@ -4584,33 +4390,17 @@ msgctxt "message"
 msgid "now {0}"
 msgstr "agora {0}"
 
-msgctxt "message"
-msgid "; it ran {0} before"
-msgstr "; antes corria {0}"
-
-msgctxt "message"
-msgid "; {0} notifications waiting to be sent were lost with the restart"
-msgstr "; perderam-se com o reinício {0} notificações que esperavam ser enviadas"
-
 msgid "{reason}: {version}"
 msgstr "{reason}: {version}"
 
 msgid "now {version}"
 msgstr "agora {version}"
 
-msgctxt "message"
-msgid "{0} made {1} its main Wi-Fi network, as the NVR's address is on it and not on the main one before, which is now the backup"
-msgstr "{0} fez de {1} a sua rede Wi-Fi principal, porque o endereço do NVR está nela e não na principal anterior, que passa a ser a de reserva"
-
 msgid "The NVR's address was not on the hub's main Wi-Fi network but on its backup, so the hub made the backup its main network, and the main one its backup. It goes to the NVR's network first from now on."
 msgstr "O endereço do NVR não estava na rede Wi-Fi principal do hub mas na de reserva, por isso o hub fez da reserva a sua rede principal, e da principal a de reserva. A partir de agora vai primeiro à rede do NVR."
 
 msgid "Nothing to do if that is where the NVR is. If the hub was moved on purpose, check the networks on the Wi-Fi page."
 msgstr "Nada a fazer se é aí que o NVR está. Se o hub foi mudado de propósito, verifique as redes na página Wi-Fi."
-
-msgctxt "message"
-msgid "{0}: its signal has been far weaker for hours than over its past week, so something may be in the way, or the node was moved. Its alerts may not get through; see the node's page"
-msgstr "{0}: há horas que o sinal está muito mais fraco do que na última semana, por isso algo pode estar no caminho, ou o nó foi mudado de lugar. Os alertas podem não chegar; veja a página do nó"
 
 msgid "Ask it for a test alert"
 msgstr "Pedir-lhe um alerta de teste"
@@ -4962,64 +4752,12 @@ msgid "Saved the report. Open it in a browser to read or print it."
 msgstr "Relatório guardado. Abra-o num navegador para o ler ou imprimir."
 
 msgctxt "message"
-msgid "NVR: {0}"
-msgstr "NVR: {0}"
-
-msgctxt "message"
 msgid "and {0} more"
 msgstr "e mais {0}"
 
 msgctxt "message"
 msgid "channel {0}"
 msgstr "canal {0}"
-
-msgctxt "message"
-msgid "could not be read: {0}"
-msgstr "não foi possível ler: {0}"
-
-msgctxt "message"
-msgid "covered: {0}"
-msgstr "tapadas: {0}"
-
-msgctxt "message"
-msgid "disk {0}% free"
-msgstr "disco {0}% livre"
-
-msgctxt "message"
-msgid "its disk reports an error"
-msgstr "o disco tem um erro"
-
-msgctxt "message"
-msgid "its disk was cleared"
-msgstr "o disco foi apagado"
-
-msgctxt "message"
-msgid "its log was too long to read whole"
-msgstr "o registo era longo demais para ler todo"
-
-msgctxt "message"
-msgid "motion: {0}"
-msgstr "movimento: {0}"
-
-msgctxt "message"
-msgid "no disk, so it records nothing"
-msgstr "sem disco, por isso não grava nada"
-
-msgctxt "message"
-msgid "no motion logged by the cameras"
-msgstr "nenhum movimento registado pelas câmaras"
-
-msgctxt "message"
-msgid "no video now: {0}"
-msgstr "sem vídeo agora: {0}"
-
-msgctxt "message"
-msgid "not recording: {0}"
-msgstr "sem gravar: {0}"
-
-msgctxt "message"
-msgid "video lost: {0}"
-msgstr "vídeo perdido: {0}"
 
 msgctxt "message"
 msgid "could not reach the NVR"
@@ -5054,19 +4792,438 @@ msgid "the NVR took too long to answer"
 msgstr "o NVR demorou demasiado a responder"
 
 msgctxt "message"
-msgid "{0}: {1} time, {2} in all"
-msgid_plural "{0}: {1} times, {2} in all"
-msgstr[0] "{0}: {1} vez, {2} no total"
-msgstr[1] "{0}: {1} vezes, {2} no total"
-
-msgctxt "message"
-msgid "restarted {0} time"
-msgid_plural "restarted {0} times"
-msgstr[0] "reiniciou {0} vez"
-msgstr[1] "reiniciou {0} vezes"
-
-msgctxt "message"
 msgid "recordings for the last {0} day"
 msgid_plural "recordings for the last {0} days"
 msgstr[0] "gravações do último {0} dia"
 msgstr[1] "gravações dos últimos {0} dias"
+
+
+msgctxt "message"
+msgid "Alert in quiet hours: {0}"
+msgstr "Alerta em horas de silêncio: {0}"
+
+msgctxt "message"
+msgid "Alert not delivered: {0}"
+msgstr "Alerta não entregue: {0}"
+
+msgctxt "message"
+msgid "Alert while armed home: {0}"
+msgstr "Alerta com armado em casa: {0}"
+
+msgctxt "message"
+msgid "Alert while disarmed: {0}"
+msgstr "Alerta com desarmado: {0}"
+
+msgctxt "message"
+msgid "Alert: {0}"
+msgstr "Alerta: {0}"
+
+msgctxt "message"
+msgid "Alerts are logged but not sent to the NVR."
+msgstr "Os alertas ficam registados mas não são enviados ao NVR."
+
+msgctxt "message"
+msgid "Alerts are not reaching it, so it records nothing for them."
+msgstr "Os alertas não lhe chegam, por isso não grava nada por eles."
+
+msgctxt "message"
+msgid "Alerts: at least {0} in the last 7 days"
+msgstr "Alertas: pelo menos {0} nos últimos 7 dias"
+
+msgctxt "message"
+msgid "Alerts: at least {0} in the last day"
+msgstr "Alertas: pelo menos {0} no último dia"
+
+msgctxt "message"
+msgid "Alerts: {0} in the last 7 days"
+msgstr "Alertas: {0} nos últimos 7 dias"
+
+msgctxt "message"
+msgid "Alerts: {0} in the last day"
+msgstr "Alertas: {0} no último dia"
+
+msgctxt "message"
+msgid "An NTP reading would have put the clock back by {0}."
+msgstr "Uma leitura de NTP teria atrasado o relógio {0}."
+
+msgctxt "message"
+msgid "An NTP reading would have put the clock forward by {0}."
+msgstr "Uma leitura de NTP teria adiantado o relógio {0}."
+
+msgctxt "message"
+msgid "Armed away"
+msgstr "Armada ausente"
+
+msgctxt "message"
+msgid "Armed home"
+msgstr "Armada em casa"
+
+msgctxt "message"
+msgid "Batteries running low:"
+msgstr "Baterias a acabar:"
+
+msgctxt "message"
+msgid "Camera: {0}"
+msgstr "Câmara: {0}"
+
+msgctxt "message"
+msgid "Clock change refused"
+msgstr "Mudança de relógio recusada"
+
+msgctxt "message"
+msgid "Daily check, {0}"
+msgstr "Verificação diária, {0}"
+
+msgctxt "message"
+msgid "Delayed alert not delivered: {0}"
+msgstr "Alerta atrasado não entregue: {0}"
+
+msgctxt "message"
+msgid "Delayed alert: {0}"
+msgstr "Alerta atrasado: {0}"
+
+msgctxt "message"
+msgid "Disarmed"
+msgstr "Desarmada"
+
+msgctxt "message"
+msgid "Disk {0}% free"
+msgstr "Disco {0}% livre"
+
+msgctxt "message"
+msgid "Far weaker for hours than over its past week: something may be in the way, or it was moved. Its alerts may not get through."
+msgstr "Muito mais fraco há horas do que na última semana: algo pode estar no caminho, ou foi mudado de sítio. Os seus alertas podem não chegar."
+
+msgctxt "message"
+msgid "For up to {0}. Alerts in that time reach the NVR as past events."
+msgstr "Até {0}. Os alertas desse período chegam ao NVR como eventos passados."
+
+msgctxt "message"
+msgid "Free memory fell to {0} KB, which risks dropped work: see Device info."
+msgstr "A memória livre desceu a {0} KB, o que arrisca trabalho perdido: veja Informação do dispositivo."
+
+msgctxt "message"
+msgid "If the NVR recorded it, all is working."
+msgstr "Se o NVR o gravou, está tudo a funcionar."
+
+msgctxt "message"
+msgid "Interior sensors are logged but not sent to the NVR."
+msgstr "Os sensores interiores ficam registados mas não são enviados ao NVR."
+
+msgctxt "message"
+msgid "It lost power holding alerts the hub never got, so something it saw was not recorded. Check its battery and wiring."
+msgstr "Ficou sem energia com alertas que o hub nunca recebeu, por isso algo que viu não foi gravado. Verifique a bateria e os fios."
+
+msgctxt "message"
+msgid "It stopped fetching its firmware before the end, and tries again after a later report."
+msgstr "Parou de buscar o firmware antes do fim, e tenta outra vez depois de um próximo relatório."
+
+msgctxt "message"
+msgid "It will run out within a week."
+msgstr "Acaba dentro de uma semana."
+
+msgctxt "message"
+msgid "Its alerts may not get through. Move it or the hub closer."
+msgstr "Os seus alertas podem não chegar. Aproxime-o do hub, ou o hub dele."
+
+msgctxt "message"
+msgid "Its disk reports an error"
+msgstr "O disco tem um erro"
+
+msgctxt "message"
+msgid "Its disk was cleared"
+msgstr "O disco foi apagado"
+
+msgctxt "message"
+msgid "Its log was too long to read whole"
+msgstr "O registo era longo demais para ler todo"
+
+msgctxt "message"
+msgid "Last test alert {0} ago, over a month: send one from the hub's Overview, to see that the NVR still records."
+msgstr "Último alerta de teste há {0}, mais de um mês: envie um na Visão geral do hub, para ver que o NVR ainda grava."
+
+msgctxt "message"
+msgid "Last test alert {0} ago."
+msgstr "Último alerta de teste há {0}."
+
+msgctxt "message"
+msgid "Logged only, not sent to the NVR."
+msgstr "Só registado, não enviado ao NVR."
+
+msgctxt "message"
+msgid "Most from {0} ({1})"
+msgstr "A maioria de {0} ({1})"
+
+msgctxt "message"
+msgid "Motion: {0}"
+msgstr "Movimento: {0}"
+
+msgctxt "message"
+msgid "NVR"
+msgstr "NVR"
+
+msgctxt "message"
+msgid "NVR: no problems"
+msgstr "NVR: sem problemas"
+
+msgctxt "message"
+msgid "No disk, so it records nothing"
+msgstr "Sem disco, por isso não grava nada"
+
+msgctxt "message"
+msgid "No motion logged by the cameras"
+msgstr "Nenhum movimento registado pelas câmaras"
+
+msgctxt "message"
+msgid "No problems with the sensors now."
+msgstr "Sem problemas nos sensores agora."
+
+msgctxt "message"
+msgid "No problems with the sensors."
+msgstr "Sem problemas nos sensores."
+
+msgctxt "message"
+msgid "No test alert in the last month: send one from the hub's Overview, to see that the NVR still records."
+msgstr "Nenhum alerta de teste no último mês: envie um na Visão geral do hub, para ver que o NVR ainda grava."
+
+msgctxt "message"
+msgid "No test alert this week."
+msgstr "Nenhum alerta de teste esta semana."
+
+msgctxt "message"
+msgid "No video now: {0}"
+msgstr "Sem vídeo agora: {0}"
+
+msgctxt "message"
+msgid "Nodes: {0} of {1} heard in the last day"
+msgstr "Nós: {0} de {1} ouvidos no último dia"
+
+msgctxt "message"
+msgid "Not heard for a while. Check its battery, or whether it was moved."
+msgstr "Não é ouvido há algum tempo. Verifique a bateria, ou se foi mudado de sítio."
+
+msgctxt "message"
+msgid "Not recording: {0}"
+msgstr "Sem gravar: {0}"
+
+msgctxt "message"
+msgid "Off for up to {0}."
+msgstr "Desligada até {0}."
+
+msgctxt "message"
+msgid "On its backup Wi-Fi network, {0}, as its main one is not answering."
+msgstr "Na rede Wi-Fi de reserva, {0}, porque a principal não responde."
+
+msgctxt "message"
+msgid "Possible jamming"
+msgstr "Possível interferência"
+
+msgctxt "message"
+msgid "Problems now:"
+msgstr "Problemas agora:"
+
+msgctxt "message"
+msgid "Problems:"
+msgstr "Problemas:"
+
+msgctxt "message"
+msgid "Replace or charge it soon."
+msgstr "Substitua-a ou carregue-a em breve."
+
+msgctxt "message"
+msgid "Set from {0}."
+msgstr "Feito a partir de {0}."
+
+msgctxt "message"
+msgid "Someone may be faking the time; if the clock is wrong, save the Time page to take the next reading."
+msgstr "Alguém pode estar a falsificar a hora; se o relógio estiver errado, guarde a página Hora para aceitar a próxima leitura."
+
+msgctxt "message"
+msgid "Such as a brownout from a weak battery or a bad wire. See the Nodes and pairing page."
+msgstr "Como uma quebra de tensão por bateria fraca ou um fio mal ligado. Veja a página Nós e emparelhamento."
+
+msgctxt "message"
+msgid "Test alert: {0}"
+msgstr "Alerta de teste: {0}"
+
+msgctxt "message"
+msgid "The NVR could not be read: {0}"
+msgstr "Não foi possível ler o NVR: {0}"
+
+msgctxt "message"
+msgid "The NVR is listening again"
+msgstr "O NVR está a ouvir outra vez"
+
+msgctxt "message"
+msgid "The NVR is not listening"
+msgstr "O NVR não está a ouvir"
+
+msgctxt "message"
+msgid "The NVR was not listening, so it did not record it."
+msgstr "O NVR não estava a ouvir, por isso não o gravou."
+
+msgctxt "message"
+msgid "The hub is back on its main Wi-Fi"
+msgstr "O hub voltou à rede Wi-Fi principal"
+
+msgctxt "message"
+msgid "The hub is on its backup Wi-Fi"
+msgstr "O hub está na rede Wi-Fi de reserva"
+
+msgctxt "message"
+msgid "The hub keeps restarting"
+msgstr "O hub está sempre a reiniciar"
+
+msgctxt "message"
+msgid "The hub started"
+msgstr "O hub arrancou"
+
+msgctxt "message"
+msgid "The hub was off its Wi-Fi"
+msgstr "O hub esteve fora da rede Wi-Fi"
+
+msgctxt "message"
+msgid "The main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info."
+msgstr "A pilha do ciclo principal ficou a {0} bytes de se esgotar, o que reiniciaria o hub: veja Informação do dispositivo."
+
+msgctxt "message"
+msgid "The new firmware did not start or could not reach the hub, so the node runs its old firmware and is not offered that update again."
+msgstr "O novo firmware não arrancou ou não chegou ao hub, por isso o nó corre o firmware antigo e essa atualização não lhe é oferecida outra vez."
+
+msgctxt "message"
+msgid "The node sent it late, as it could not reach the hub at first."
+msgstr "O nó enviou-o mais tarde, porque não chegou logo ao hub."
+
+msgctxt "message"
+msgid "Waiting alerts cleared"
+msgstr "Alertas em espera apagados"
+
+msgctxt "message"
+msgid "Weekly summary, {0}"
+msgstr "Resumo semanal, {0}"
+
+msgctxt "message"
+msgid "Why: {0}."
+msgstr "Porquê: {0}."
+
+msgctxt "message"
+msgid "Wi-Fi networks swapped"
+msgstr "Redes Wi-Fi trocadas"
+
+msgctxt "message"
+msgid "{0} alerts waiting for the NVR were cleared on the web page, so it will not record them."
+msgstr "{0} alertas à espera do NVR foram apagados na página web, por isso não os vai gravar."
+
+msgctxt "message"
+msgid "{0} fires often"
+msgstr "{0} dispara muitas vezes"
+
+msgctxt "message"
+msgid "{0} is heard again"
+msgstr "{0} voltou a ser ouvido"
+
+msgctxt "message"
+msgid "{0} is now the main network, as the NVR is on it."
+msgstr "{0} é agora a rede principal, porque o NVR está nela."
+
+msgctxt "message"
+msgid "{0} nodes stopped reporting at the same time. Batteries fail one at a time, so something may be blocking the radio, such as a jammer."
+msgstr "{0} nós deixaram de comunicar ao mesmo tempo. As baterias falham uma de cada vez, por isso algo pode estar a bloquear o rádio, como um inibidor."
+
+msgctxt "message"
+msgid "{0} times in an hour: something keeps stopping it, so alerts may be missed."
+msgstr "{0} vezes numa hora: algo o está sempre a parar, por isso podem perder-se alertas."
+
+msgctxt "message"
+msgid "{0} times within an hour. Every alert still goes to the NVR; check its aim and wiring."
+msgstr "{0} vezes numa hora. Todos os alertas continuam a ir para o NVR; verifique a orientação e os fios."
+
+msgctxt "message"
+msgid "{0} went silent"
+msgstr "{0} ficou em silêncio"
+
+msgctxt "message"
+msgid "{0}, as the main one is not answering. The NVR gets alerts only if it is on that network too."
+msgstr "{0}, porque a principal não responde. O NVR só recebe alertas se também estiver nessa rede."
+
+msgctxt "message"
+msgid "{0}, when {1} fired"
+msgstr "{0}, quando {1} disparou"
+
+msgctxt "message"
+msgid "{0}: battery running out"
+msgstr "{0}: bateria a acabar"
+
+msgctxt "message"
+msgid "{0}: low battery"
+msgstr "{0}: bateria fraca"
+
+msgctxt "message"
+msgid "{0}: node lost alerts"
+msgstr "{0}: o nó perdeu alertas"
+
+msgctxt "message"
+msgid "{0}: node restarted by a fault"
+msgstr "{0}: o nó reiniciou por uma falha"
+
+msgctxt "message"
+msgid "{0}: node update stopped"
+msgstr "{0}: atualização do nó parada"
+
+msgctxt "message"
+msgid "{0}: node update undone"
+msgstr "{0}: atualização do nó desfeita"
+
+msgctxt "message"
+msgid "{0}: node updated"
+msgstr "{0}: nó atualizado"
+
+msgctxt "message"
+msgid "{0}: signal dropped"
+msgstr "{0}: o sinal caiu"
+
+msgctxt "message"
+msgid "{0}: weak signal"
+msgstr "{0}: sinal fraco"
+
+msgctxt "message"
+msgid "{0}, {1} time, {2} in all"
+msgid_plural "{0}, {1} times, {2} in all"
+msgstr[0] "{0}, {1} vez, {2} no total"
+msgstr[1] "{0}, {1} vezes, {2} no total"
+
+msgctxt "message"
+msgid "Restarted {0} time"
+msgid_plural "Restarted {0} times"
+msgstr[0] "Reiniciou {0} vez"
+msgstr[1] "Reiniciou {0} vezes"
+
+msgctxt "message"
+msgid "It ran {0} before."
+msgstr "Antes corria {0}."
+
+msgctxt "message"
+msgid "{0} notifications waiting to be sent were lost with the restart."
+msgstr "{0} notificações à espera de envio perderam-se com o reinício."
+
+
+msgid "It watches an {sensor} on GPIO {pin}."
+msgstr "Vigia um {sensor} no GPIO {pin}."
+
+msgid "Its sensor has fired on these built-in settings, or you kept them, so they are what is wired."
+msgstr "O sensor já disparou com estas definições de origem, ou manteve-as, por isso são as que estão ligadas."
+
+msgid "Keep this"
+msgstr "Manter isto"
+
+msgid "Kept: the hub stops asking"
+msgstr "Mantido: o hub deixa de perguntar"
+
+msgid "These are its built-in settings, which may not be what is wired to it. Keep them if they are; once its sensor fires on them, the hub takes them as right by itself."
+msgstr "Estas são as definições de origem, que podem não ser as que estão ligadas. Mantenha-as se forem; assim que o sensor disparar com elas, o hub dá-as como certas sozinho."
+
+msgid "Until then it watches the pin its firmware was built with. If that is where its sensor is, keep it, or just set the sensor off: once it fires, the hub takes it as right."
+msgstr "Até lá vigia o pino com que o firmware foi feito. Se o sensor estiver nesse pino, mantenha-o, ou faça-o disparar: assim que disparar, o hub dá-o como certo."
+
+msgid "Its sensor fired on the settings it was built with, so they are what is wired."
+msgstr "O sensor disparou com as definições de origem, por isso são as que estão ligadas."

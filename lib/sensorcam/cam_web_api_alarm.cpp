@@ -159,6 +159,7 @@ void CamWeb::postNodeSettings(const ApiRequest& r) {
     CamNodeFile f = camReadNodeFile(storage_, path);
     s.hwSet = f.settings.hwSet;
     s.hw = f.settings.hw;
+    s.hwOk = f.settings.hwOk;
     f.settings = s;
     bool ok = camWriteNodeFile(storage_, path, f);
     alarm_.rescan();
@@ -217,6 +218,21 @@ void CamWeb::postNodeHardware(const ApiRequest& r) {
     alarm_.rescan();
     c.out = saved(ok, "could not save the setting; storage may be full");
   }
+}
+
+// The node's built-in hardware kept as what is wired, as the page's Keep this: nothing is sent to the node.
+void CamWeb::postNodeHardwareKeep(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  std::string path = queryParam(r.target, "path");
+  if (camClassifyPath(path) != CAM_PATH_NODE || !storage_.exists(path)) {
+    c.out = jsonFail(404, "no such node");
+    return;
+  }
+  CamNodeFile f = camReadNodeFile(storage_, path);
+  f.settings.hwOk = true;
+  bool ok = camWriteNodeFile(storage_, path, f);
+  alarm_.rescan();
+  c.out = saved(ok, "could not save the setting; storage may be full");
 }
 
 void CamWeb::postWalkTest(const ApiRequest& r) {

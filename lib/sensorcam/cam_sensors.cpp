@@ -328,6 +328,7 @@ bool camParseNodeSettings(const std::string& text, CamNodeSettings& out) {
   CamNodeSettings s;
   bool ok = camKeyLines(text, [&](const std::string& key, const std::string& value) {
     if (key == "hw") return s.hwSet = camParseHardware(value, s.hw);
+    if (key == "hwok") return s.hwOk = value == "1";
     if (value.empty() || value.size() > 6) return false;
     for (char ch : value)
       if (ch < '0' || ch > '9') return false;
@@ -353,7 +354,8 @@ bool camParseNodeSettings(const std::string& text, CamNodeSettings& out) {
 std::string camNodeSettingsText(const CamNodeSettings& s) {
   auto line = [](const char* key, uint32_t v) { return v ? std::string(key) + "=" + std::to_string(v) + "\n" : std::string(); };
   return line("late", s.lateS) + line("silent", s.silentS) + line("every", s.everyS) + line("repeat", s.repeatS) +
-         (s.hwSet ? "hw=" + camHardwareText(s.hw) + "\n" : std::string()) + (s.longRange ? "lr=" + std::to_string(s.longRange) + "\n" : "");
+         (s.hwSet ? "hw=" + camHardwareText(s.hw) + "\n" : std::string()) + (s.hwOk ? "hwok=1\n" : "") +
+         (s.longRange ? "lr=" + std::to_string(s.longRange) + "\n" : "");
 }
 
 bool camQuiet(const CamSensorSettings& s, int minute) {

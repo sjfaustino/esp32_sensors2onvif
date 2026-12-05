@@ -21,9 +21,10 @@ void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
   try {
     std::string event = camEventName(kind, true, delayed);
     std::string sensor = table_.slotName(id), name = table_.slotOf(id).name;
-    std::string message = camEventMessage(kind, name.empty() ? sensor : name + " (" + sensor + ")", "", S2O_AGE_UNKNOWN, delayed);
+    // By its name alone, as people know it; the node and input are in the JSON.
+    std::string message = camEventMessage(kind, name.empty() ? sensor : name, "", S2O_AGE_UNKNOWN, delayed);
     const std::string& camera = table_.slotOf(id).settings.camera;
-    if (!camera.empty()) message += "; look at " + camera;
+    if (!camera.empty()) message += "\n" + camText("Camera: {0}", {camera});
     int priority = kind == CAM_EVENT_REPORT || kind == CAM_EVENT_NOT_DELIVERED ? 5 : kind == CAM_EVENT_TEST_ALERT ? 3 : 4;
     uint8_t battery = table_.healthOf(id).battery;
     time_t now = chip_->wallTime();
@@ -88,17 +89,24 @@ static std::string headerText(const std::string& s) {
 // Queued as 't' (text) or 'j' (JSON), its header lines, a zero byte and the body, so a settings change does not touch it.
 void CamWebhookSender::queue(const std::string& title, int priority, const std::string& message, const std::string& json) {
   const CamWebhook& w = settings_;
-  std::string full = cfg_.hostName + ": " + title;
-  if (telegramOn()) tg_.add(camTelegramMessage(w.telegramChat, full + "\n" + message, priority <= 2), priority);
+  // The message's first line is its heading, and the title where the format has one; title, the event's English name,
+  // stays in the JSON, which automations match.
+  (void)title;
+  if (telegramOn()) tg_.add(camTelegramMessage(w.telegramChat, message, priority <= 2), priority);
   if (w.url.empty()) return;
+  size_t line = message.find('\n');
+  std::string heading = message.substr(0, line), body = line == std::string::npos ? heading : message.substr(line + 1);
   if (w.format == CAM_HOOK_NTFY) {
     static const char* const TAGS[] = {"", "information_source", "information_source", "white_check_mark", "warning", "rotating_light"};
-    std::string head = "Title: " + headerText(full) + "\r\nPriority: " + std::to_string(priority) + "\r\nTags: " + TAGS[priority] + "\r\n";
+    // ntfy shows its tag's icon before the title, so the heading's own goes.
+    size_t space = heading.find(' ');
+    std::string bare = space != std::string::npos && space <= 8 && (unsigned char)heading[0] >= 0x80 ? heading.substr(space + 1) : heading;
+    std::string head = "Title: " + headerText(bare) + "\r\nPriority: " + std::to_string(priority) + "\r\nTags: " + TAGS[priority] + "\r\n";
     if (!w.token.empty()) head += "Authorization: Bearer " + w.token + "\r\n";
-    hooks_.add('t' + head + '\0' + message, priority);
+    hooks_.add('t' + head + '\0' + body, priority);
   } else if (w.format == CAM_HOOK_GOTIFY) {
     std::string head = w.token.empty() ? std::string() : "X-Gotify-Key: " + w.token + "\r\n";
-    hooks_.add('j' + head + '\0' + jsonObject([&](CamJson& j) { j.str("title", full).str("message", message).num("priority", priority * 2); }),
+    hooks_.add('j' + head + '\0' + jsonObject([&](CamJson& j) { j.str("title", heading).str("message", body).num("priority", priority * 2); }),
                priority);
   } else {
     hooks_.add(std::string(w.format == CAM_HOOK_TEXT ? "t" : "j") + '\0' + (w.format == CAM_HOOK_TEXT ? message : json), priority);

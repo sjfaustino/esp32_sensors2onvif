@@ -792,7 +792,7 @@ class PretendNetIpNvr:
                         reply = {'Name': 'OPTimeQuery', 'Ret': 100, 'OPTimeQuery': me.clock_text(time.time())}
                     elif msg == 1440:
                         files = me.recordings.get(body['OPFileQuery']['Channel'] + 1, [])
-                        reply = {'Name': 'OPFileQuery', 'Ret': 100, 'OPFileQuery': files} if files else {'Name': 'OPFileQuery', 'Ret': 119}
+                        reply = {'Name': 'OPFileQuery', 'Ret': 100, 'OPFileQuery': files} if files else {'Name': '', 'Ret': 119}  # as the real one: no name
                     elif msg == 1442:  # 128 at most an answer, from the position asked, as the real one
                         q = body['OPLogQuery']
                         page = [dict(e, Position=i, User='System') for i, e in enumerate(me.log)
@@ -993,9 +993,9 @@ def a_photo_follows_each_alert(s):
         got = wait_until(lambda: tg.photos(), timeout=15)
         photo = tg.photos()[0] if got else {}
         check("the camera's picture follows the alert's message", tg.sent()[before:] and photo.get('photo') == JPEG and photo.get('chat_id') == '111'
-              and 'alert' in photo.get('caption', '') and 'Gate' in photo.get('caption', ''), {k: v for k, v in photo.items() if k != 'photo'})
+              and photo.get('caption', '').startswith('📷 Gate, when '), {k: v for k, v in photo.items() if k != 'photo'})
         first_photo = next(i for i, (p, _) in enumerate(tg.asked) if p.endswith('/sendPhoto'))
-        first_alert = next(i for i, (p, b) in enumerate(tg.asked) if p.endswith('/sendMessage') and 'alert' in b.get('text', ''))
+        first_alert = next(i for i, (p, b) in enumerate(tg.asked) if p.endswith('/sendMessage') and 'Alert' in b.get('text', ''))
         check('after the message, which never waits for it', first_alert < first_photo, [p for p, _ in tg.asked])
         clear(1)
         control('end-alerts')
@@ -1129,29 +1129,29 @@ def the_nvr_in_the_daily_check_and_weekly_summary(s):
         api('POST', '/api/webhook', f'url={hook.url}&format=json&alerts=1&problems=1&daily={t.tm_hour * 60 + t.tm_min}')
         daily = wait_until(lambda: sent('daily check'), timeout=30)
         said = daily[0].get('nvr', '') if daily else ''
-        check("the daily check says what is wrong at the NVR", said.startswith('NVR: ') and 'not recording: Garden' in said
-              and 'video lost: Gate: 1 time, 20 min in all' in said and 'covered: Garden: 1 time, 1 min in all' in said
-              and 'restarted 1 time' in said and said in daily[0]['message'], daily)
+        check("the daily check says what is wrong at the NVR", said.startswith('📹 NVR\n') and '• Not recording: Garden' in said
+              and 'Gate, 1 time, 20 min in all' in said and '• Covered: Garden, 1 time, 1 min in all' in said
+              and '• Restarted 1 time' in said and said in daily[0]['message'], daily)
         check("reading the NVR's log a page at a time, its disk and its channels, and nothing that changes it",
               set(nvr.ids) <= {1000, 1452, 1442, 1440, 1020} and nvr.ids.count(1442) == 2 and nvr.ids.count(1020) == 2, nvr.ids)
         check('and where video was lost twice with no "back" between, the recordings between, to see when it came back',
-              nvr.ids.count(1440) == 1 and 'Garden: 2' not in said, nvr.ids)
+              nvr.ids.count(1440) == 1 and 'Garden, 2' not in said, nvr.ids)
         api('POST', '/api/webhook', f'url={hook.url}&format=json&alerts=1&problems=1')
         count = len(sent('weekly summary'))
         check('a weekly summary can be sent now', api('POST', '/api/webhook/weekly', 'x=1')[0] == 200)
         weekly = wait_until(lambda: sent('weekly summary')[count:], timeout=30)
         said = weekly[0].get('nvr', '') if weekly else ''
         check('the weekly summary gives the disk, how far back it records, and motion by camera, not the hub',
-              said.startswith('NVR: disk 40% free, recordings for the last ') and 'motion: Gate (1)' in said
-              and 'Hub (' not in said and 'video lost: Gate' in said, said)
-        check('Garden lost its video twice, 5 minutes and then 2, as its recordings show', 'Garden: 2 times, 7 min in all' in said, said)
+              said.startswith('📹 NVR\n• Disk 40% free, recordings for the last ') and '• Motion: Gate (1)' in said
+              and 'Hub (' not in said and 'Video lost' in said, said)
+        check('Garden lost its video twice, 5 minutes and then 2, as its recordings show', 'Garden, 2 times, 7 min in all' in said, said)
         nvr.ids.clear()
         nvr.close()  # the NVR gone: the summary says it could not be read, and still goes
         count = len(sent('weekly summary'))
         api('POST', '/api/webhook/weekly', 'x=1')
         later = wait_until(lambda: sent('weekly summary')[count:], timeout=60)
         check('with the NVR away, the summary still goes, and says it could not be read',
-              later and later[0].get('nvr', '') == 'NVR: could not be read: could not reach the NVR', later)
+              later and later[0].get('nvr', '') == '📹 The NVR could not be read: could not reach the NVR', later)
     finally:
         api('POST', '/api/webhook', 'url=&alerts=1&problems=1')
         api('POST', '/api/nvr', 'ip=')

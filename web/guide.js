@@ -21,7 +21,7 @@
     const waiting = pairing.waiting || [],
       paired = !!(node && node.paired),
       heard = paired || waiting.length > 0;
-    const hwDone = node && node.hwSet && node.hwSet == node.hwRuns,
+    const hwDone = node && ((node.hwSet && node.hwSet == node.hwRuns) || node.hwOk),
       named = node && node.sensors.length && node.sensors.every((s) => s.name),
       onPlan = node && node.sensors.every((s) => plan[node.mac + "/" + s.input]),
       alerted = node && events.some((e) => e.sensor.startsWith(node.mac + "/") && e.kind == 0);
@@ -68,11 +68,13 @@
           ? tr(
               "This node's firmware is from before hardware settings: update it first, and it can take them from the hub.",
             )
-          : node && node.hwSet
-            ? tr("Saved: the node takes them after its next report and restarts into them.")
-            : tr(
-                "Until then it watches the pin its firmware was built with, which may report nothing. Choose its sensor and the pins you wired.",
-              ),
+          : node && node.hwOk
+            ? tr("Its sensor fired on the settings it was built with, so they are what is wired.")
+            : node && node.hwSet
+              ? tr("Saved: the node takes them after its next report and restarts into them.")
+              : tr(
+                  "Until then it watches the pin its firmware was built with. If that is where its sensor is, keep it, or just set the sensor off: once it fires, the hub takes it as right.",
+                ),
         node &&
           button(tr("Choose its hardware"), () => {
             window.openHardwareFor = node.mac; // opened, and brought into view, on the Sensors page

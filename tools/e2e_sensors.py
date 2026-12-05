@@ -224,7 +224,7 @@ def webhook(s):
         check('the page shows how the last message went', hook_state['last'] == 'HTTP 200' and hook_state['waiting'] == 0, hook_state)
         api('POST', '/api/webhook', f'url={hook.url}&format=text&alerts=1&problems=0')
         get(f'/sensor?{sid(1)}')
-        check('plain text is sent when chosen', hook.wait_for(3) and hook.received[2][0].startswith('text/plain') and hook.received[2][1].decode().endswith(': alert'), hook.received[2:])
+        check('plain text is sent when chosen', hook.wait_for(3) and hook.received[2][0].startswith('text/plain') and hook.received[2][1].decode().startswith('🚨 Alert: '), hook.received[2:])
         clear(1)
         control('radio-low')
         time.sleep(0.5)  # time for a message to be wrongly sent
@@ -237,7 +237,7 @@ def webhook(s):
         before = len(hook.received)
         get(f'/sensor?{sid(1)}')
         said = json.loads(hook.received[before][1]) if hook.wait_for(before + 1) else {}
-        check('an alert is then worded in Portuguese', said.get('message', '').endswith(': alerta') and said.get('event') == 'alert', said)
+        check('an alert is then worded in Portuguese', said.get('message', '').startswith('🚨 Alerta: ') and said.get('event') == 'alert', said)
         clear(1)
         check('and the language is kept when not given', api('POST', '/api/webhook', f'url={hook.url}&alerts=1')[0] == 200
               and get_json('/api/webhook')['language'] == 'pt')
@@ -342,11 +342,11 @@ def telegram(s):
         check('the page shows it was sent', poll(tele, lambda t: t['last'] == 'sent')['last'] == 'sent')
         get(f'/sensor?{sid(1)}')
         alert = tg.sent()[1] if tg.wait_for(2) else {}
-        check('an alert reaches the chat, with a sound', 'alert: Front "gate"' in alert.get('text', '') and alert.get('disable_notification') is False, alert)
+        check('an alert reaches the chat, with a sound', alert.get('text', '') == '🚨 Alert: Front "gate"' and alert.get('disable_notification') is False, alert)
         clear(1)
         api('POST', '/api/arm', 'mode=home')
         news = tg.sent()[-1] if tg.wait_for(3) else {}
-        check('arming is news, sent without a sound', 'armed home' in news.get('text', '') and news.get('disable_notification') is True, news)
+        check('arming is news, sent without a sound', news.get('text', '').startswith('🏠 Armed home\n') and news.get('disable_notification') is True, news)
         api('POST', '/api/arm', 'mode=away')
         tg.wait_for(4)
 
@@ -455,7 +455,7 @@ def webhook_formats(s):
         count = len(hook.received)
         get(f'/sensor?{sid(1)}')
         check('plain text from a sensor named like JSON is still sent as text', hook.wait_for(count + 1) and hook.received[count][0].startswith('text/plain')
-              and hook.received[count][1].decode().startswith('{Gate}'), hook.received[count:])
+              and hook.received[count][1].decode() == '🚨 Alert: {Gate}', hook.received[count:])
         clear(1)
         api('POST', f'/api/sensor-settings?path={path}', 'name=' + urllib.parse.quote(SENSOR_1_NAME))
 
@@ -472,7 +472,7 @@ def webhook_formats(s):
         count = len(hook.received)
         get(f'/sensor?{sid(1)}')
         alert = json.loads(hook.received[count][1]) if hook.wait_for(count + 1) else {}
-        check('an alert names its camera to the webhook', alert.get('camera') == 'Camera 3, gate' and alert.get('message', '').endswith('; look at Camera 3, gate'),
+        check('an alert names its camera to the webhook', alert.get('camera') == 'Camera 3, gate' and alert.get('message', '').endswith('\nCamera: Camera 3, gate'),
               alert)
         newest = [e for e in json.loads(get('/events')[1]) if e['sensor'] == path][0]
         check('and on the Events page', newest.get('camera') == 'Camera 3, gate', newest)
@@ -492,8 +492,8 @@ def webhook_formats(s):
         if hook.wait_for(count + 1):
             where, h = hook.heads[count]
             body = hook.received[count][1].decode()
-            check('an alert goes to the ntfy topic as text', where == '/hub' and hook.received[count][0].startswith('text/plain') and body.endswith(': alert'), (where, body))
-            check('with a title, an urgent priority and a tag', h.get('Title', '').endswith(': alert: Front "gate"') and h.get('Priority') == '5'
+            check('an alert goes to the ntfy topic as text', where == '/hub' and hook.received[count][0].startswith('text/plain') and body == '🚨 Alert: Front "gate"', (where, body))
+            check('with a title, an urgent priority and a tag', h.get('Title', '') == 'Alert: Front "gate"'  # its icon left to the tag's and h.get('Priority') == '5'
                   and h.get('Tags') == 'rotating_light', h)
             check('and the access token', h.get('Authorization') == 'Bearer tk_secret1', h)
         else:
@@ -519,7 +519,7 @@ def webhook_formats(s):
             where, h = hook.heads[count]
             message = json.loads(hook.received[count][1])
             check('an alert goes to Gotify as its message', where == '/message' and set(message) == {'title', 'message', 'priority'}
-                  and message['priority'] == 10 and message['title'].endswith(': alert: Front "gate"'), message)
+                  and message['priority'] == 10 and message['title'] == '🚨 Alert: Front "gate"', message)
             check("with the application's token", h.get('X-Gotify-Key') == 'AppToken.1', h)
         else:
             check('an alert reaches Gotify', False)
@@ -534,7 +534,7 @@ def webhook_formats(s):
         check('one can be sent now', api('POST', '/api/webhook/weekly', 'x=1')[0] == 200)
         weekly = json.loads(hook.received[count][1]) if hook.wait_for(count + 1) else {}
         check('the weekly summary counts the week', weekly.get('event') == 'weekly summary' and weekly.get('alerts', 0) >= 3
-              and weekly.get('busiest') and ' weekly summary: ' in weekly.get('message', ''), weekly)
+              and weekly.get('busiest') and weekly.get('message', '').startswith('📊 Weekly summary, '), weekly)
         if time.gmtime().tm_sec > 54:
             time.sleep(7)  # not at the end of a minute, which would be over before the hub looks
         now = time.gmtime()
@@ -575,11 +575,11 @@ def trouble_reports(s):
         check('the daily check time is saved', api('POST', '/api/webhook', f'url={hook.url}&alerts=1&problems=1&daily={minute}')[0] == 200
               and get_json('/api/webhook')['daily'] == minute)
         daily = wait_until(lambda: sent('daily check'), timeout=5)
-        check('the daily check arrives at its time', len(daily) == 1 and daily[0]['nodes'] >= 2 and ' daily check: ' in daily[0]['message']
+        check('the daily check arrives at its time', len(daily) == 1 and daily[0]['nodes'] >= 2 and daily[0]['message'].startswith('📋 Daily check, ')
               and 'nvrListening' in daily[0], daily)
         check("it tells the day's least free memory, and what was open then",
               daily and daily[0].get('memoryLow_kb') == 30 and daily[0].get('memoryLowWeb') == 3 and daily[0].get('memoryLowVideo') == 1, daily)
-        check('and says so in words when it was low', daily and 'free memory fell to 30 KB' in daily[0]['message'], daily)
+        check('and says so in words when it was low', daily and '⚠️ Free memory fell to 30 KB' in daily[0]['message'], daily)
         time.sleep(1)  # time for a second one to be wrongly sent
         check('and only once', len(sent('daily check')) == 1)
         api('POST', '/api/webhook', f'url={hook.url}&alerts=1&problems=1')

@@ -72,8 +72,13 @@ static void the_daily_check_says_what_matters() {
   d.heard = 3;
   d.nvrListening = true;
   TEST_ASSERT_EQUAL_STRING(
-      "esp-alarmhub daily check: 3 of 3 nodes heard in the last day; no problems; 0 alerts in the last day; the NVR is listening; armed away; no "
-      "test alert in the last month: send one from the hub's Overview, to see that the NVR still records",
+      "📋 Daily check, esp-alarmhub\n"
+      "Nodes: 3 of 3 heard in the last day\n"
+      "Alerts: 0 in the last day\n"
+      "Armed away · the NVR is listening\n"
+      "No test alert in the last month: send one from the hub's Overview, to see that the NVR still records.\n"
+      "\n"
+      "No problems with the sensors.",
       camDailyMessage(d).c_str());
   d.heard = 2;
   d.problems = {"Gate: silent", "Shed: low battery"};
@@ -83,27 +88,38 @@ static void the_daily_check_says_what_matters() {
   d.nvrListening = false;
   d.mode = "disarmed";
   d.testAgoS = 3 * 86400;
+  d.nvr = "📹 NVR: no problems";
   TEST_ASSERT_EQUAL_STRING(
-      "esp-alarmhub daily check: 2 of 3 nodes heard in the last day; problems: Gate: silent, Shed: low battery; at least 1 alert in the last day, 1 "
-      "not delivered to the NVR; the NVR is NOT listening; disarmed; last test alert 3 days 0 h ago",
+      "📋 Daily check, esp-alarmhub\n"
+      "Nodes: 2 of 3 heard in the last day\n"
+      "Alerts: at least 1 in the last day, 1 not delivered to the NVR\n"
+      "Disarmed · the NVR is NOT listening\n"
+      "Last test alert 3 days 0 h ago.\n"
+      "\n"
+      "Problems:\n"
+      "• Gate: silent\n"
+      "• Shed: low battery\n"
+      "\n"
+      "📹 NVR: no problems",
       camDailyMessage(d).c_str());
+  d.nvr.clear();
   d.notDelivered = 0;
   d.alerts = 4;
-  TEST_ASSERT_TRUE(camDailyMessage(d).find("at least 4 alerts in the last day, all delivered to the NVR") != std::string::npos);
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("Alerts: at least 4 in the last day, all delivered to the NVR") != std::string::npos);
   // The main loop's stack, told only when it came close to running out.
   d.stackLeast = 2400;
   TEST_ASSERT_TRUE(camDailyMessage(d).find("stack") == std::string::npos);
   d.stackLeast = 700;
-  TEST_ASSERT_TRUE(camDailyMessage(d).find("the main loop's stack came within 700 bytes of running out") != std::string::npos);
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("⚠️ The main loop's stack came within 700 bytes of running out") != std::string::npos);
   d.stackLeast = 0;  // not known
   // On the backup network, the NVR may not be there: said every day while it lasts.
   d.backupNetwork = "Fabrica";
-  TEST_ASSERT_TRUE(camDailyMessage(d).find("on its backup Wi-Fi network, Fabrica, as its main one is not answering") != std::string::npos);
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("On its backup Wi-Fi network, Fabrica, as its main one is not answering") != std::string::npos);
   d.backupNetwork.clear();
   TEST_ASSERT_TRUE(camDailyMessage(d).find("backup") == std::string::npos);
   // Over a month since the last test alert, the daily check asks for one, so the reminder reaches the phone.
   d.testAgoS = 31LL * 86400;
-  TEST_ASSERT_TRUE(camDailyMessage(d).find("last test alert 31 days 0 h ago, over a month: send one from the hub's Overview") != std::string::npos);
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("Last test alert 31 days 0 h ago, over a month: send one from the hub's Overview") != std::string::npos);
   d.testAgoS = 29LL * 86400;
   TEST_ASSERT_TRUE(camDailyMessage(d).find("over a month") == std::string::npos);
 }
@@ -122,25 +138,31 @@ static void messages_can_be_in_portuguese() {
   d.nvrListening = true;
   d.testAgoS = 3 * 86400;
   TEST_ASSERT_EQUAL_STRING(
-      "central verificação diária: 2 de 3 nós ouvidos no último dia; problemas: Portão: em silêncio; 1 alerta no último dia, todos "
-      "entregues ao NVR; o NVR está a ouvir; armada em casa; último alerta de teste há 3 dias 0 h",
+      "📋 Verificação diária, central\n"
+      "Nós: 2 de 3 ouvidos no último dia\n"
+      "Alertas: 1 no último dia, todos entregues ao NVR\n"
+      "Armada em casa · o NVR está a ouvir\n"
+      "Último alerta de teste há 3 dias 0 h.\n"
+      "\n"
+      "Problemas:\n"
+      "• Portão: em silêncio",
       camDailyMessage(d).c_str());
-  TEST_ASSERT_EQUAL_STRING("Portão (X/1): alerta", camEventMessage(CAM_EVENT_REPORT, "Portão (X/1)", "", S2O_AGE_UNKNOWN, false).c_str());
-  TEST_ASSERT_EQUAL_STRING("central foi desarmada a partir de a página web, durante 1 h: os alertas ficam registados mas não são enviados ao NVR",
+  TEST_ASSERT_EQUAL_STRING("🚨 Alerta: Portão", camEventMessage(CAM_EVENT_REPORT, "Portão", "", S2O_AGE_UNKNOWN, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("🔓 Desarmada\nOs alertas ficam registados mas não são enviados ao NVR.\nFeito a partir de a página web, durante 1 h.",
                            camEventMessage(CAM_EVENT_DISARMED, "central", "the web page, for 1 h", S2O_AGE_UNKNOWN, false).c_str());
-  TEST_ASSERT_EQUAL_STRING("central arrancou (ligação à corrente ou botão de reinício), depois de desligada até 2 h 0 min",
+  TEST_ASSERT_EQUAL_STRING("🔄 O hub arrancou\nPorquê: ligação à corrente ou botão de reinício.\nDesligada até 2 h 0 min.",
                            camEventMessage(CAM_EVENT_HUB_STARTED, "central", "Power on or reset button", 7200, false).c_str());
   TEST_ASSERT_EQUAL_STRING(
-      "central: 3 nós deixaram de comunicar ao mesmo tempo. As baterias falham uma de cada vez, por isso algo pode estar a "
-      "bloquear o rádio, como um bloqueador",
+      "🚨 Possível interferência\n3 nós deixaram de comunicar ao mesmo tempo. As baterias falham uma de cada vez, por isso algo pode estar a "
+      "bloquear o rádio, como um inibidor.",
       camEventMessage(CAM_EVENT_JAMMING, "central", "3 nodes", S2O_AGE_UNKNOWN, false).c_str());
   TEST_ASSERT_EQUAL_STRING(
-      "central: uma leitura NTP teria atrasado o relógio 3 h 0 min, por isso foi recusada. Alguém pode estar a falsificar a hora; se o "
-      "relógio estiver errado, guarde a página Hora para aceitar a leitura seguinte",
+      "⚠️ Mudança de relógio recusada\nUma leitura de NTP teria atrasado o relógio 3 h 0 min. Alguém pode estar a falsificar a hora; se o "
+      "relógio estiver errado, guarde a página Hora para aceitar a próxima leitura.",
       camEventMessage(CAM_EVENT_TIME_REFUSED, "central", "-10800 s", S2O_AGE_UNKNOWN, false).c_str());
   TEST_ASSERT_EQUAL_STRING("5 dias 2 h", camDurationText(5 * 86400 + 2 * 3600).c_str());
   camSetTextLanguage("en");
-  TEST_ASSERT_EQUAL_STRING("Gate (X/1): alert", camEventMessage(CAM_EVENT_REPORT, "Gate (X/1)", "", S2O_AGE_UNKNOWN, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("🚨 Alert: Gate", camEventMessage(CAM_EVENT_REPORT, "Gate", "", S2O_AGE_UNKNOWN, false).c_str());
 }
 
 // Each language the build put in, from i18n/*.po: every event's name is in it, so no message is half English, and a
@@ -168,8 +190,13 @@ static void the_weekly_summary_says_what_matters() {
   w.mode = "away";
   w.nvrListening = true;
   TEST_ASSERT_EQUAL_STRING(
-      "esp-alarmhub weekly summary: 0 alerts in the last 7 days; 0 problems reported; no problems now; the NVR is listening; armed away; no test "
-      "alert this week",
+      "📊 Weekly summary, esp-alarmhub\n"
+      "Alerts: 0 in the last 7 days\n"
+      "0 problems reported\n"
+      "Armed away · the NVR is listening\n"
+      "No test alert this week.\n"
+      "\n"
+      "No problems with the sensors now.",
       camWeeklyMessage(w).c_str());
   w.alerts = 12;
   w.busiest = "Gate";
@@ -180,13 +207,23 @@ static void the_weekly_summary_says_what_matters() {
   w.nowProblems = {"Shed: low battery"};
   w.testAgoS = 2 * 86400;
   TEST_ASSERT_EQUAL_STRING(
-      "esp-alarmhub weekly summary: 12 alerts in the last 7 days, all delivered to the NVR; most from Gate (7); 2 more only logged, while "
-      "disarmed, armed home or in quiet hours; 1 problem reported; batteries running low: Shed: about 12 days; problems now: Shed: low battery; "
-      "the NVR is listening; armed away; last test alert 2 days 0 h ago",
+      "📊 Weekly summary, esp-alarmhub\n"
+      "Alerts: 12 in the last 7 days, all delivered to the NVR\n"
+      "Most from Gate (7)\n"
+      "2 more only logged, while disarmed, armed home or in quiet hours\n"
+      "1 problem reported\n"
+      "Armed away · the NVR is listening\n"
+      "Last test alert 2 days 0 h ago.\n"
+      "\n"
+      "Batteries running low:\n"
+      "• Shed: about 12 days\n"
+      "\n"
+      "Problems now:\n"
+      "• Shed: low battery",
       camWeeklyMessage(w).c_str());
   w.notDelivered = 3;
   w.allCounted = false;
-  TEST_ASSERT_TRUE(camWeeklyMessage(w).find("at least 12 alerts in the last 7 days, 3 not delivered to the NVR") != std::string::npos);
+  TEST_ASSERT_TRUE(camWeeklyMessage(w).find("Alerts: at least 12 in the last 7 days, 3 not delivered to the NVR") != std::string::npos);
 }
 
 static void long_names_are_cut_between_characters() {
@@ -213,11 +250,14 @@ static void durations_read_as_people_say_them() {
 }
 
 static void each_notification_has_one_wording() {
-  TEST_ASSERT_EQUAL_STRING("Gate (X/1): alert", camEventMessage(CAM_EVENT_REPORT, "Gate (X/1)", "", S2O_AGE_UNKNOWN, false).c_str());
-  TEST_ASSERT_EQUAL_STRING("Gate (X/1): delayed alert not delivered, because the NVR is not listening",
-                           camEventMessage(CAM_EVENT_NOT_DELIVERED, "Gate (X/1)", "", S2O_AGE_UNKNOWN, true).c_str());
-  TEST_ASSERT_EQUAL_STRING("hub.local started (Power on), after being off for up to 2 h 0 min",
+  TEST_ASSERT_EQUAL_STRING("🚨 Alert: Gate", camEventMessage(CAM_EVENT_REPORT, "Gate", "", S2O_AGE_UNKNOWN, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("⚠️ Delayed alert not delivered: Gate\nThe NVR was not listening, so it did not record it.",
+                           camEventMessage(CAM_EVENT_NOT_DELIVERED, "Gate", "", S2O_AGE_UNKNOWN, true).c_str());
+  TEST_ASSERT_EQUAL_STRING("🔄 The hub started\nWhy: Power on.\nOff for up to 2 h 0 min.",
                            camEventMessage(CAM_EVENT_HUB_STARTED, "hub.local", "Power on", 7200, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("🔇 Gate went silent\nNot heard for a while. Check its battery, or whether it was moved.",
+                           camEventMessage(CAM_EVENT_SILENT, "Gate", "", S2O_AGE_UNKNOWN, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("🔒 Armed away", camEventMessage(CAM_EVENT_ARMED, "hub.local", "", S2O_AGE_UNKNOWN, false).c_str());
 }
 
 static void json_writer_places_commas_and_brackets() {
@@ -419,6 +459,7 @@ static void the_nvrs_clock_recordings_and_log_are_read() {
   TEST_ASSERT_EQUAL(19, (int)(recs[0].end - recs[0].begin));
   TEST_ASSERT_TRUE(camNvrRecordings("{\"Name\":\"OPFileQuery\",\"Ret\":119,\"SessionID\":\"0x205\"}", recs) && recs.empty());  // none
   TEST_ASSERT_FALSE(camNvrRecordings("{\"Name\":\"OPLogQuery\",\"Ret\":100}", recs));
+  TEST_ASSERT_TRUE(camNvrRecordings("{\"Name\":\"\",\"Ret\":119,\"SessionID\":\"0x262\"}", recs) && recs.empty());  // as the real one
   std::vector<CamNvrMotion> motion;
   size_t entries = 0;
   long long last = -1;
@@ -526,13 +567,18 @@ static void the_nvrs_week_is_counted_and_worded() {
   r.nameOf = [](int c) { return c == 5 ? std::string("Workshop") : c == 6 ? std::string("Gate") : "camera " + std::to_string(c); };
   std::string day = camNvrDailyText(r), week = camNvrWeeklyText(r);
   TEST_ASSERT_EQUAL_STRING(
-      "NVR: not recording: camera 2, Workshop; no video now: Workshop; video lost: Workshop: 3 times, 1 h 30 min in all; "
-      "covered: Gate: 1 time, 1 min in all; restarted 1 time; its disk was cleared",
+      "📹 NVR\n"
+      "• Not recording: camera 2, Workshop\n"
+      "• No video now: Workshop\n"
+      "• Video lost: Workshop, 3 times, 1 h 30 min in all\n"
+      "• Covered: Gate, 1 time, 1 min in all\n"
+      "• Restarted 1 time\n"
+      "• Its disk was cleared",
       day.c_str());
-  TEST_ASSERT_TRUE(week.find("NVR: disk 40% free, recordings for the last 2 days; ") == 0);
-  TEST_ASSERT_TRUE(week.find("motion: camera 9 (1)") != std::string::npos);  // the hub's own channel is not a camera's motion
+  TEST_ASSERT_TRUE(week.find("📹 NVR\n• Disk 40% free, recordings for the last 2 days\n") == 0);
+  TEST_ASSERT_TRUE(week.find("• Motion: camera 9 (1)") != std::string::npos);  // the hub's own channel is not a camera's motion
   r.why = "could not reach the NVR";
-  TEST_ASSERT_EQUAL_STRING("NVR: could not be read: could not reach the NVR", camNvrDailyText(r).c_str());
+  TEST_ASSERT_EQUAL_STRING("📹 The NVR could not be read: could not reach the NVR", camNvrDailyText(r).c_str());
   CamNvrStats fine;
   fine.stateRead = true;
   fine.recording = {1, 2};
@@ -540,12 +586,16 @@ static void the_nvrs_week_is_counted_and_worded() {
   ok.stats = &fine;
   ok.cameras = {1, 2};
   ok.nameOf = [](int c) { return std::to_string(c); };
-  TEST_ASSERT_EQUAL_STRING("NVR: no problems", camNvrDailyText(ok).c_str());
+  TEST_ASSERT_EQUAL_STRING("📹 NVR: no problems", camNvrDailyText(ok).c_str());
   // A loss of under 10 minutes in the day is not worth the daily check; the week names it.
   fine.channel(1).lossCount = 1;
   fine.channel(1).lossS = 120;
-  TEST_ASSERT_EQUAL_STRING("NVR: no problems", camNvrDailyText(ok).c_str());
-  TEST_ASSERT_TRUE(camNvrWeeklyText(ok).find("video lost: 1: 1 time, 2 min in all") != std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("📹 NVR: no problems", camNvrDailyText(ok).c_str());
+  TEST_ASSERT_TRUE(camNvrWeeklyText(ok).find("• Video lost: 1, 1 time, 2 min in all") != std::string::npos);
+  // Several cameras: a line each, under the heading.
+  fine.channel(2).lossCount = 2;
+  fine.channel(2).lossS = 7200;
+  TEST_ASSERT_TRUE(camNvrWeeklyText(ok).find("• Video lost:\n   ◦ 2, 2 times, 2 h 0 min in all\n   ◦ 1, 1 time, 2 min in all") != std::string::npos);
 }
 
 static void the_nvrs_cameras_are_read_from_its_settings() {

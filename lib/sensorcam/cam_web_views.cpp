@@ -137,7 +137,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
       if (!table_.slotOf(id).used) continue;
       // Until its hardware is chosen, a node runs its built-in default, which may not match what is wired.
       const CamSensorTable::Node& node = table_.nodeOf(id);
-      bool unchosen = node.info.hasHardware && node.info.hardware.number == 0 && !node.settings.hwSet;
+      bool unchosen = node.info.hasHardware && node.info.hardware.number == 0 && !node.settings.hwSet && !node.settings.hwOk;
       const char* problem = h.silent       ? "silent"
                             : h.lowBattery ? "low battery"
                             : h.weak       ? "weak signal"

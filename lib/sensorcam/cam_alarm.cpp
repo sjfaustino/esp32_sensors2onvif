@@ -333,9 +333,9 @@ void CamAlarm::noteHubStart(uint32_t now) {
   std::string reason = cfg_.startReason.empty() ? std::string("unknown") : cfg_.startReason;
   if (cfg_.firmwareChanged && !cfg_.firmwareVersion.empty()) reason = camStartDetail(reason, cfg_.firmwareVersion);
   std::string message = camEventMessage(CAM_EVENT_HUB_STARTED, cfg_.hostName, reason, off, false);
-  if (cfg_.firmwareChanged && !cfg_.firmwareBefore.empty()) message += camText("; it ran {0} before", {cfg_.firmwareBefore});
+  if (cfg_.firmwareChanged && !cfg_.firmwareBefore.empty()) message += "\n" + camText("It ran {0} before.", {cfg_.firmwareBefore});
   if (cfg_.notificationsLost)
-    message += camText("; {0} notifications waiting to be sent were lost with the restart", {std::to_string(cfg_.notificationsLost)});
+    message += "\n⚠️ " + camText("{0} notifications waiting to be sent were lost with the restart.", {std::to_string(cfg_.notificationsLost)});
   hubEvent(CAM_EVENT_HUB_STARTED, reason, off, message, !cfg_.startPlanned);
   // A crash loop otherwise shows only as brief gaps. Counted from the history, so it needs the clock.
   if (cfg_.startPlanned || !clockOk) return;
@@ -426,6 +426,14 @@ bool CamAlarm::applyReport(int id, const S2oReport& r, uint32_t now, bool presen
       back.battery = r.battery;
       logEvent(id, back, false, CAM_EVENT_HEARD_AGAIN);
     }
+  }
+  // A sensor firing on the node's built-in hardware shows that is what is wired: the hub stops asking for it. Not the
+  // tamper switch, input 2, which says nothing of the sensor.
+  CamSensorTable::Node& node = table_.nodeOf(id);
+  if (present && r.active && table_.slotOf(id).input != 2 && node.info.hasHardware && node.info.hardware.number == 0 && !node.settings.hwSet &&
+      !node.settings.hwOk) {
+    node.settings.hwOk = true;
+    camWriteNodeFile(storage_, camMacText(table_.slotOf(id).mac), CamNodeFile{node.settings, node.info});
   }
   bool batteryWentLow = false;
   if (present && r.battery != S2O_BATTERY_UNKNOWN) {  // a report without a reading must not erase the last one
