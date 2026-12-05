@@ -1,5 +1,6 @@
 // CamWebhookSender: messages to a web address of the user's choosing, such as Home Assistant, Node-RED or ntfy.
 #include "cam_webhook.h"
+#include "cam_nvr_report.h"
 #include "cam_timing.h"
 #include <string.h>
 #include <time.h>
@@ -253,15 +254,20 @@ std::string CamWebhookSender::pageJson() {
 }
 
 // At the set local minute: the nodes, alerts and NVR in one message. Needs the clock; its absence is itself a sign.
+// What the hub knows is taken now; the NVR's own log and disk are read next, and the message goes once they are.
 void CamWebhookSender::dailyCheck(uint32_t now) {
   const CamWebhook& w = settings_;
   if (!sending() || w.dailyMinute < 0 || chip_->localMinute() != w.dailyMinute) return;
   if (dailySent_ && now - dailySentAt_ < CAM_DAILY_ONCE_MS) return;  // once in the minute it is due
   dailySent_ = true;
   dailySentAt_ = now;
+  if (daily_) return;  // the last is still reading the NVR
   time_t t = chip_->wallTime();
   try {
-    CamDailyCheck d;
+    daily_.reset(new DailyWork());
+    DailyWork& work = *daily_;
+    work.t = t;
+    CamDailyCheck& d = work.d;
     d.hub = cfg_.hostName;
     d.mode = camArmModeName(alarm_.armMode());
     d.nvrListening = events_.nvrListening(now);
@@ -286,30 +292,104 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
       d.notDelivered += e.kind == CAM_EVENT_NOT_DELIVERED;
     }
     if (alarm_.log().count() < CamEventLog::RECENT) d.allCounted = true;  // nothing has been dropped from memory yet
-    CamHealth health;
-    chip_->health(health);
-    d.memoryLow = health.lowFree;
-    d.stackLeast = health.stackLeast;
+    chip_->health(work.health);
+    d.memoryLow = work.health.lowFree;
+    d.stackLeast = work.health.stackLeast;
     uint32_t backupS = 0;
     if (!cfg_.radio || !cfg_.radio->onBackupNetwork(d.backupNetwork, backupS)) d.backupNetwork.clear();
     // The last test as the hub keeps it, too, which outlasts the events kept in memory, so a reminder is not sent early.
     time_t kept = alarm_.lastTestAt();
     if (kept >= CAM_CLOCK_VALID_AFTER && kept <= t && (d.testAgoS < 0 || (long long)(t - kept) < d.testAgoS)) d.testAgoS = (long long)(t - kept);
-    std::string message = camDailyMessage(d);
-    queue("daily check", 2, message, jsonObject([&](CamJson& j) {
-            j.str("event", "daily check").str("sensor", "hub").str("name", "").str("time", iso(t)).str("hub", cfg_.hostName);
-            j.num("nodes", d.nodes).num("heard", d.heard).array("problems");
-            for (const std::string& p : d.problems) j.str(p);
-            j.end().num("alerts", d.alerts).flag("allCounted", d.allCounted).num("notDelivered", d.notDelivered);
-            j.flag("nvrListening", d.nvrListening).str("mode", d.mode).num("testAgo_s", d.testAgoS >= 0, d.testAgoS);
-            j.num("memoryLow_kb", d.memoryLow != 0, d.memoryLow / 1024).num("memoryLowWeb", health.lowWeb).num("memoryLowVideo", health.lowVideo);
-            j.num("stackLeast", d.stackLeast != 0, d.stackLeast).str("backupNetwork", !d.backupNetwork.empty(), d.backupNetwork);
-            j.str("message", message);
-          }));
-    chip_->healthDayStart();  // told: the next daily check tells the low from here
+    work.askNvr = nvrWanted() && t >= CAM_CLOCK_VALID_AFTER;
+    work.nvr.from = t - 86400;
+    work.nvr.to = t;
+    work.nvr.since = now;
+    if (!work.askNvr) {
+      dailyFinish(work);
+      daily_.reset();
+    }
+  } catch (const std::bad_alloc&) {
+    daily_.reset();
+    droppedForMemory();
+  }
+}
+
+void CamWebhookSender::dailyStep(uint32_t now) {
+  if (!daily_ || !nvrStep(daily_->nvr, now)) return;
+  try {
+    daily_->d.nvr = camNvrDailyText(nvrReport(daily_->nvr));
+    dailyFinish(*daily_);
   } catch (const std::bad_alloc&) {
     droppedForMemory();
   }
+  daily_.reset();
+}
+
+void CamWebhookSender::dailyFinish(DailyWork& work) {
+  const CamDailyCheck& d = work.d;
+  const CamHealth& health = work.health;
+  time_t t = work.t;
+  std::string message = camDailyMessage(d);
+  queue("daily check", 2, message, jsonObject([&](CamJson& j) {
+          j.str("event", "daily check").str("sensor", "hub").str("name", "").str("time", iso(t)).str("hub", cfg_.hostName);
+          j.num("nodes", d.nodes).num("heard", d.heard).array("problems");
+          for (const std::string& p : d.problems) j.str(p);
+          j.end().num("alerts", d.alerts).flag("allCounted", d.allCounted).num("notDelivered", d.notDelivered);
+          j.flag("nvrListening", d.nvrListening).str("mode", d.mode).num("testAgo_s", d.testAgoS >= 0, d.testAgoS);
+          j.num("memoryLow_kb", d.memoryLow != 0, d.memoryLow / 1024).num("memoryLowWeb", health.lowWeb).num("memoryLowVideo", health.lowVideo);
+          j.num("stackLeast", d.stackLeast != 0, d.stackLeast).str("backupNetwork", !d.backupNetwork.empty(), d.backupNetwork);
+          j.str("nvr", !d.nvr.empty(), d.nvr).str("message", message);
+        }));
+  chip_->healthDayStart();  // told: the next daily check tells the low from here
+}
+
+// ---- the NVR's own log and disk, for the daily check and the weekly summary ----
+
+// Only once the cameras were brought in from the NVR, which is when the hub has its login.
+bool CamWebhookSender::nvrWanted() const { return cameras_ && !events_.nvrIp().empty() && (!cameras_->list().empty() || cameras_->hubChannel()); }
+
+bool CamWebhookSender::nvrStep(NvrAsk& a, uint32_t now) {
+  if (!a.started) {
+    if (nvrUser_ && nvrUser_ != &a && cameras_->statsResult() == "looking") {  // the other message's reading
+      if (now - a.since < NVR_START_WAIT_MS) return false;
+    } else if (cameras_->startNvrStats(events_.nvrIp(), a.from, a.to, now)) {
+      a.started = true;
+      nvrUser_ = &a;
+      a.since = now;
+      return false;
+    } else if (now - a.since < NVR_START_WAIT_MS) {
+      return false;  // a photo or a test under way
+    }
+    a.why = "the NVR's connection was busy";
+    return true;
+  }
+  const std::string& result = cameras_->statsResult();
+  if (result == "looking") {
+    if (now - a.since < NVR_READ_WAIT_MS) return false;
+    a.why = "the NVR took too long to answer";
+  } else {
+    a.why = result == "found" ? std::string() : result;
+  }
+  if (nvrUser_ == &a) nvrUser_ = nullptr;
+  return true;
+}
+
+CamNvrReport CamWebhookSender::nvrReport(const NvrAsk& a) const {
+  CamNvrReport r;
+  r.why = a.why;
+  if (a.why.empty()) r.stats = &cameras_->nvrStats();
+  r.hubChannel = cameras_->hubChannel();
+  for (const CamCamera& c : cameras_->list()) r.cameras.push_back(c.channel);
+  const CamCameras* cams = cameras_;
+  std::string hub = cfg_.hostName;
+  int hubChannel = r.hubChannel;
+  r.nameOf = [cams, hub, hubChannel](int channel) {
+    const CamCamera* c = cams->find(channel);
+    if (c && !c->name.empty()) return c->name;
+    if (channel == hubChannel) return hub;
+    return camText("channel {0}", {std::to_string(channel)});
+  };
+  return r;
 }
 
 // Who a node is in a message: its first sensor's name, or its address.
@@ -351,6 +431,17 @@ void CamWebhookSender::weeklyStep(uint32_t now) {
       CAM_EVENT_BUSY_SENSOR,   CAM_EVENT_TIME_REFUSED, CAM_EVENT_NODE_UPDATE_STOPPED, CAM_EVENT_NODE_UPDATE_UNDONE,  CAM_EVENT_NODE_ALERTS_LOST,
       CAM_EVENT_SIGNAL_DROPPED};
   WeeklyWork& w = *weekly_;
+  if (w.scanned) {  // the history read: now the NVR's, then it goes
+    if (w.askNvr && !nvrStep(w.nvr, now)) return;
+    try {
+      if (w.askNvr) w.s.nvr = camNvrWeeklyText(nvrReport(w.nvr));
+      weeklyFinish(w, now);
+    } catch (const std::bad_alloc&) {
+      droppedForMemory();
+    }
+    weekly_.reset();
+    return;
+  }
   try {
     bool over = alarm_.log().scanStep(w.scan, 32, [&](const CamEvent& e) {
       CamWeeklySummary& s = w.s;
@@ -367,7 +458,14 @@ void CamWebhookSender::weeklyStep(uint32_t now) {
       }
       for (uint8_t k : PROBLEMS) s.problems += e.kind == k;
     });
-    if (over) weeklyFinish(w, now);
+    if (over) {
+      w.scanned = true;
+      w.askNvr = nvrWanted();
+      w.nvr.from = w.t - 7 * 86400;
+      w.nvr.to = w.t;
+      w.nvr.since = now;
+      return;
+    }
   } catch (const std::bad_alloc&) {  // the summary is given up, counted as a dropped message
     droppedForMemory();
     w.scan.part = 3;
@@ -403,6 +501,6 @@ void CamWebhookSender::weeklyFinish(WeeklyWork& w, uint32_t now) {
           j.end().array("problemsNow");
           for (const std::string& p : s.nowProblems) j.str(p);
           j.end().flag("nvrListening", s.nvrListening).str("mode", s.mode).num("testAgo_s", s.testAgoS >= 0, s.testAgoS);
-          j.str("message", message);
+          j.str("nvr", !s.nvr.empty(), s.nvr).str("message", message);
         }));
 }

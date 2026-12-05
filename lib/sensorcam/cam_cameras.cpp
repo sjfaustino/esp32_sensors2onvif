@@ -115,7 +115,7 @@ std::string CamCameras::randomText(int bytes) {
 }
 
 void CamCameras::watch(fd_set& rd, fd_set& wr, int& maxFd) const {
-  if (job_ == IMPORT || job_ == LOOK) x_.watch(rd, wr, maxFd);
+  if (job_ == IMPORT || job_ == LOOK || job_ == STATS) x_.watch(rd, wr, maxFd);
   if (job_ == TEST || job_ == PHOTO) fetch_.watch(rd, wr, maxFd);
 }
 
@@ -327,6 +327,127 @@ void CamCameras::lookStep(fd_set& rd, fd_set& wr, uint32_t now) {
   }
   uint16_t ask = step_ == CLOCK ? CAM_NETIP_TIME_GET : step_ == RECORDINGS ? CAM_NETIP_FILES_GET : CAM_NETIP_LOG_GET;
   x_.again(camNetIpMessage(session_, ++seq_, ask, lookAsk()), now, NVR_WAIT_MS);
+}
+
+// ---- the NVR's week, for the daily check and the weekly summary ----
+
+bool CamCameras::startNvrStats(const std::string& nvrIp, time_t from, time_t to, uint32_t now) {
+  if (job_ != NONE) return false;
+  stats_ = CamNvrStats();
+  statsFrom_ = from;
+  statsTo_ = to;
+  statsOffset_ = 0;
+  statsLast_ = -1;
+  statsPages_ = 0;
+  statsDoubt_ = 0;
+  statsResult_ = "looking";
+  job_ = STATS;
+  if (!startNvr(nvrIp, now)) finishStats("the hub had no connection free; try again");
+  return true;
+}
+
+void CamCameras::finishStats(const std::string& result) {
+  x_.close();
+  if (result == "found") camNvrStatsEnd(stats_);
+  statsResult_ = result;
+  job_ = NONE;
+}
+
+std::string CamCameras::statsAsk() const {
+  std::string ask;
+  CamJson j(ask);
+  if (step_ == CLOCK) {
+    j.object().str("Name", "OPTimeQuery");
+  } else if (step_ == RECORDINGS) {
+    const CamNvrDoubt& d = stats_.doubts[statsDoubt_];
+    j.object().str("Name", "OPFileQuery").object("OPFileQuery").str("BeginTime", camNvrTimeText(d.lost)).str("EndTime", camNvrTimeText(d.again));
+    j.num("Channel", d.channel - 1).str("DriverTypeMask", "0x0000FFFF").str("Event", "*").str("StreamType", "0x00000000").str("Type", "h264").end();
+  } else if (step_ == LOG) {
+    j.object().str("Name", "OPLogQuery").object("OPLogQuery").str("BeginTime", camNvrTimeText(stats_.from));
+    j.str("EndTime", camNvrTimeText(stats_.to)).num("LogPosition", statsLast_ + 1).str("Type", "LogAll").end();  // measured: no other type gives any
+  } else {
+    j.object().str("Name", step_ == STORAGE ? "StorageInfo" : "WorkState");
+  }
+  j.str("SessionID", sessionId_).end();
+  return ask;
+}
+
+// Login, the NVR's clock, its log a page at a time, its disk, then its channels' state, on one connection.
+void CamCameras::statsStep(fd_set& rd, fd_set& wr, uint32_t now) {
+  int fd = x_.fd();
+  CamExchange::State s = x_.service(fd >= 0 && FD_ISSET(fd, &rd), fd >= 0 && FD_ISSET(fd, &wr), now, camNetIpComplete);
+  if (s == CamExchange::FAILED) {
+    if (step_ == LOGIN)
+      finishStats("could not reach the NVR");
+    else
+      finishStats("the NVR stopped answering");
+    return;
+  }
+  if (s != CamExchange::DONE) return;
+  uint16_t id = 0;
+  std::string json;
+  CamJsonValue v;
+  camNetIpRead(x_.answer(), id, json);
+  if (step_ == LOGIN) {
+    camJsonParse(json, v);
+    if (!loggedIn(v)) {
+      finishStats("the NVR refused the login: bring the cameras in again with its user and password");
+      return;
+    }
+    step_ = CLOCK;
+  } else if (step_ == CLOCK) {
+    camJsonParse(json, v);
+    time_t nvr = 0, hub = chip_.wallTime();
+    if (!camNvrTimeRead(v.get("OPTimeQuery").text, nvr)) {
+      finishStats("the NVR's answer could not be read");
+      return;
+    }
+    if (hub < CAM_CLOCK_VALID_AFTER) {
+      finishStats("the hub's clock is not set yet");
+      return;
+    }
+    statsOffset_ = (long long)hub - (long long)nvr;
+    stats_.from = statsFrom_ - (time_t)statsOffset_;
+    stats_.to = statsTo_ - (time_t)statsOffset_;
+    step_ = LOG;
+  } else if (step_ == LOG) {
+    size_t entries = 0;
+    if (!camNvrLogStats(json, stats_, entries, statsLast_)) {
+      finishStats("the NVR's answer could not be read");
+      return;
+    }
+    bool full = entries >= 128;
+    if (!full || ++statsPages_ >= STATS_LOG_PAGES) {
+      stats_.logCut = full;
+      step_ = stats_.doubts.empty() ? STORAGE : RECORDINGS;
+    }
+  } else if (step_ == RECORDINGS) {
+    std::vector<CamNvrRecording> found;
+    if (!camNvrRecordings(json, found)) {
+      finishStats("the NVR's answer could not be read");
+      return;
+    }
+    camNvrStatsBack(stats_, stats_.doubts[statsDoubt_], found);
+    if (++statsDoubt_ >= stats_.doubts.size()) step_ = STORAGE;
+  } else if (step_ == STORAGE) {
+    if (!camNvrStorage(json, stats_)) {
+      finishStats("the NVR's answer could not be read");
+      return;
+    }
+    step_ = WORK_STATE;
+  } else {
+    if (!camNvrWorkState(json, stats_)) {
+      finishStats("the NVR's answer could not be read");
+      return;
+    }
+    finishStats("found");
+    return;
+  }
+  uint16_t ask = step_ == CLOCK        ? CAM_NETIP_TIME_GET
+                 : step_ == LOG        ? CAM_NETIP_LOG_GET
+                 : step_ == RECORDINGS ? CAM_NETIP_FILES_GET
+                                       : CAM_NETIP_INFO_GET;
+  x_.again(camNetIpMessage(session_, ++seq_, ask, statsAsk()), now, NVR_WAIT_MS);
 }
 
 std::string CamCameras::nvrLookJson() const {
@@ -567,6 +688,8 @@ void CamCameras::service(fd_set& rd, fd_set& wr, uint32_t now) {
     photoStep(rd, wr, now);
   else if (job_ == LOOK)
     lookStep(rd, wr, now);
+  else if (job_ == STATS)
+    statsStep(rd, wr, now);
 }
 
 std::string CamCameras::pageJson() const {

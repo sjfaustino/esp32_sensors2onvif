@@ -224,6 +224,7 @@ std::string camDailyMessage(const CamDailyCheck& d) {
   if (d.stackLeast && d.stackLeast < CAM_STACK_LOW_WARN)
     m += "; " + camText("the main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info",
                         {std::to_string(d.stackLeast)});
+  if (!d.nvr.empty()) m += "; " + d.nvr;
   return m;
 }
 
@@ -243,6 +244,7 @@ std::string camWeeklyMessage(const CamWeeklySummary& w) {
   m += std::string("; ") + camText(w.nvrListening ? "the NVR is listening" : "the NVR is NOT listening");
   m += std::string("; ") + modeText(w.mode);
   m += "; " + testText(w.testAgoS, false);
+  if (!w.nvr.empty()) m += "; " + w.nvr;
   return m;
 }
 

@@ -3,6 +3,7 @@
 #include "cam_json_read.h"
 #include "cam_telegram.h"
 #include "cam_fetch.h"
+#include "cam_nvr_report.h"
 #include "cam_number.h"
 #include "cam_text.h"
 
@@ -438,6 +439,115 @@ static void the_nvrs_clock_recordings_and_log_are_read() {
   TEST_ASSERT_FALSE(camNvrLog("{\"Name\":\"OPFileQuery\"}", motion, entries, last));
 }
 
+static void the_nvrs_week_is_counted_and_worded() {
+  CamNvrStats s;
+  TEST_ASSERT_TRUE(camNvrTimeRead("2026-12-04 00:00:00", s.from) && camNvrTimeRead("2026-12-05 00:00:00", s.to));
+  size_t entries = 0;
+  long long last = -1;
+  // Oldest first, as the NVR gives it: channel 5 lost from before the span until 00:10, then twice more, the last still
+  // on at the end; 6 covered for 30 s; motion on 9 and on the hub's 16; a restart and a disk cleared.
+  TEST_ASSERT_TRUE(
+      camNvrLogStats("{\"Name\":\"OPLogQuery\",\"OPLogQuery\":["
+                     "{\"Data\":\"LossDetect,5\",\"Position\":1,\"Time\":\"2026-12-04 00:10:00\",\"Type\":\"EventStop\"},"
+                     "{\"Data\":\"LossDetect,5\",\"Position\":2,\"Time\":\"2026-12-04 01:00:00\",\"Type\":\"EventStart\"},"
+                     "{\"Data\":\"LossDetect,5\",\"Position\":3,\"Time\":\"2026-12-04 01:20:00\",\"Type\":\"EventStop\"},"
+                     "{\"Data\":\"BlindDetect,6\",\"Position\":4,\"Time\":\"2026-12-04 02:00:00\",\"Type\":\"EventStart\"},"
+                     "{\"Data\":\"BlindDetect,6\",\"Position\":5,\"Time\":\"2026-12-04 02:00:30\",\"Type\":\"EventStop\"},"
+                     "{\"Data\":\"MotionDetect,9\",\"Position\":6,\"Time\":\"2026-12-04 03:00:00\",\"Type\":\"EventStart\"},"
+                     "{\"Data\":\"MotionDetect,9\",\"Position\":7,\"Time\":\"2026-12-04 03:00:05\",\"Type\":\"EventStop\"},"
+                     "{\"Data\":\"MotionDetect,16\",\"Position\":8,\"Time\":\"2026-12-04 03:00:06\",\"Type\":\"EventStart\"},"
+                     "{\"Data\":\"2026-12-04 04:00:00\",\"Position\":9,\"Time\":\"2026-12-04 04:01:00\",\"Type\":\"Reboot\"},"
+                     "{\"Data\":\"/mnt/idea0\",\"Position\":10,\"Time\":\"2026-12-04 05:00:00\",\"Type\":\"ClearDriver\"},"
+                     "{\"Data\":\"LossDetect,5\",\"Position\":11,\"Time\":\"2026-12-04 23:00:00\",\"Type\":\"EventStart\"},"
+                     "{\"Data\":\"\",\"Position\":12,\"Time\":\"2026-12-04 23:30:00\",\"Type\":\"LogIn\"}],\"Ret\":100}",
+                     s, entries, last));
+  TEST_ASSERT_EQUAL(12, (int)entries);
+  TEST_ASSERT_EQUAL(12, (int)last);
+  camNvrStatsEnd(s);
+  CamNvrChannelStats& five = s.channel(5);
+  TEST_ASSERT_EQUAL(3, (int)five.lossCount);
+  TEST_ASSERT_EQUAL(600 + 1200 + 3600, (int)five.lossS);  // from the span's start, a whole one, and up to its end
+  TEST_ASSERT_TRUE(s.channel(6).blindCount == 1 && s.channel(6).blindS == 30);
+  TEST_ASSERT_TRUE(s.channel(9).motionCount == 1 && s.channel(16).motionCount == 1);
+  TEST_ASSERT_TRUE(s.restarts == 1 && s.diskCleared == 1);
+  TEST_ASSERT_FALSE(camNvrLogStats("{\"Name\":\"OPFileQuery\"}", s, entries, last));
+
+  // Video lost twice with no "back" between, as around the NVR's restart: the recordings tell whether it came back.
+  for (bool cameBack : {true, false}) {
+    CamNvrStats twice;
+    camNvrTimeRead("2026-12-04 00:00:00", twice.from);
+    camNvrTimeRead("2026-12-05 00:00:00", twice.to);
+    TEST_ASSERT_TRUE(
+        camNvrLogStats("{\"Name\":\"OPLogQuery\",\"OPLogQuery\":["
+                       "{\"Data\":\"LossDetect,7\",\"Position\":1,\"Time\":\"2026-12-04 01:00:00\",\"Type\":\"EventStart\"},"
+                       "{\"Data\":\"LossDetect,7\",\"Position\":2,\"Time\":\"2026-12-04 02:00:00\",\"Type\":\"EventStart\"},"
+                       "{\"Data\":\"LossDetect,7\",\"Position\":3,\"Time\":\"2026-12-04 03:00:00\",\"Type\":\"EventStop\"}],\"Ret\":100}",
+                       twice, entries, last));
+    TEST_ASSERT_EQUAL(1, (int)twice.doubts.size());
+    TEST_ASSERT_EQUAL(7, twice.doubts[0].channel);
+    TEST_ASSERT_EQUAL(3600, (int)(twice.doubts[0].again - twice.doubts[0].lost));
+    std::vector<CamNvrRecording> recs;
+    CamNvrRecording cut, back;  // the file the loss cut short, and, when it came back, one from 01:30
+    cut.begin = twice.doubts[0].lost - 60;
+    cut.end = twice.doubts[0].lost + 3;
+    back.begin = twice.doubts[0].lost + 1800;
+    back.end = twice.doubts[0].again;
+    recs.push_back(cut);
+    if (cameBack) recs.push_back(back);
+    camNvrStatsBack(twice, twice.doubts[0], recs);
+    camNvrStatsEnd(twice);
+    CamNvrChannelStats& seven = twice.channel(7);
+    TEST_ASSERT_EQUAL(cameBack ? 2 : 1, (int)seven.lossCount);
+    TEST_ASSERT_EQUAL(cameBack ? 1800 + 3600 : 7200, (int)seven.lossS);
+  }
+
+  // The disk in MB as hexadecimal text, its oldest recording; an empty slot and a time of "2000-00-00" count for nothing.
+  TEST_ASSERT_TRUE(camNvrStorage(
+      "{\"Name\":\"StorageInfo\",\"StorageInfo\":[{\"PartNumber\":1,\"Partition\":["
+      "{\"NewStartTime\":\"2026-12-02 13:00:57\",\"OldStartTime\":\"2000-00-00 00:00:00\",\"RemainSpace\":\"0x00000190\",\"Status\":0,"
+      "\"TotalSpace\":\"0x000003E8\"},"
+      "{\"NewStartTime\":\"0000-00-00 00:00:00\",\"RemainSpace\":\"0x00000000\",\"Status\":0,\"TotalSpace\":\"0x00000000\"}]}],\"Ret\":100}",
+      s));
+  TEST_ASSERT_TRUE(s.storageRead && s.disks == 1 && s.diskErrors == 0 && s.totalMb == 1000 && s.freeMb == 400);
+  TEST_ASSERT_EQUAL_STRING("2026-12-02 13:00:57", camNvrTimeText(s.oldest).c_str());
+  // Which channels record, and the video lost now as a mask of channels.
+  TEST_ASSERT_TRUE(
+      camNvrWorkState("{\"Name\":\"WorkState\",\"WorkState\":{\"AlarmState\":{\"VideoLoss\":16},\"ChannelState\":["
+                      "{\"Bitrate\":4734,\"Record\":true},{\"Bitrate\":0,\"Record\":false},{\"Bitrate\":266,\"Record\":true},"
+                      "{\"Bitrate\":0,\"Record\":false},{\"Bitrate\":0,\"Record\":false}]},\"Ret\":100}",
+                      s));
+  TEST_ASSERT_TRUE(s.stateRead && s.recording.size() == 2 && s.recording[1] == 3);
+  TEST_ASSERT_TRUE(s.lossNow.size() == 1 && s.lossNow[0] == 5);
+
+  CamNvrReport r;
+  r.stats = &s;
+  r.cameras = {1, 2, 5};
+  r.hubChannel = 16;
+  r.nameOf = [](int c) { return c == 5 ? std::string("Workshop") : c == 6 ? std::string("Gate") : "camera " + std::to_string(c); };
+  std::string day = camNvrDailyText(r), week = camNvrWeeklyText(r);
+  TEST_ASSERT_EQUAL_STRING(
+      "NVR: not recording: camera 2, Workshop; no video now: Workshop; video lost: Workshop: 3 times, 1 h 30 min in all; "
+      "covered: Gate: 1 time, 1 min in all; restarted 1 time; its disk was cleared",
+      day.c_str());
+  TEST_ASSERT_TRUE(week.find("NVR: disk 40% free, recordings for the last 2 days; ") == 0);
+  TEST_ASSERT_TRUE(week.find("motion: camera 9 (1)") != std::string::npos);  // the hub's own channel is not a camera's motion
+  r.why = "could not reach the NVR";
+  TEST_ASSERT_EQUAL_STRING("NVR: could not be read: could not reach the NVR", camNvrDailyText(r).c_str());
+  CamNvrStats fine;
+  fine.stateRead = true;
+  fine.recording = {1, 2};
+  CamNvrReport ok;
+  ok.stats = &fine;
+  ok.cameras = {1, 2};
+  ok.nameOf = [](int c) { return std::to_string(c); };
+  TEST_ASSERT_EQUAL_STRING("NVR: no problems", camNvrDailyText(ok).c_str());
+  // A loss of under 10 minutes in the day is not worth the daily check; the week names it.
+  fine.channel(1).lossCount = 1;
+  fine.channel(1).lossS = 120;
+  TEST_ASSERT_EQUAL_STRING("NVR: no problems", camNvrDailyText(ok).c_str());
+  TEST_ASSERT_TRUE(camNvrWeeklyText(ok).find("video lost: 1: 1 time, 2 min in all") != std::string::npos);
+}
+
 static void the_nvrs_cameras_are_read_from_its_settings() {
   const char* devices =
       "{\"Name\":\"NetWork.RemoteDeviceV3\",\"NetWork.RemoteDeviceV3\":["
@@ -515,6 +625,7 @@ void runTextTests() {
   RUN_TEST(netip_messages_are_built_and_read_and_only_reading_ones_sent);
   RUN_TEST(the_nvrs_clock_recordings_and_log_are_read);
   RUN_TEST(an_answers_header_ends_at_its_first_empty_line);
+  RUN_TEST(the_nvrs_week_is_counted_and_worded);
   RUN_TEST(the_nvrs_cameras_are_read_from_its_settings);
   RUN_TEST(a_cameras_login_is_answered);
   RUN_TEST(onvif_answers_give_the_picture_address);

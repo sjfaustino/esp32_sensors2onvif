@@ -30,6 +30,7 @@ SensorCamServer::SensorCamServer(const CamConfig& cfg, std::function<std::string
 
 bool SensorCamServer::begin() {
   netInit();
+  webhook_.setCameras(&cameras_);
   cameras_.onPhoto = [this](const std::string& caption, const std::string& jpeg) { webhook_.queuePhoto(caption, jpeg); };
   bool webOk = web_.begin();
   bool videoOk = video_.begin(netListen(cfg_.rtspPort, cfg_.loopbackOnly));
@@ -74,6 +75,7 @@ void SensorCamServer::poll(int maxWaitMs) {
 void SensorCamServer::housekeeping(uint32_t now) {
   alarm_.tick(now);
   webhook_.dailyCheck(now);
+  webhook_.dailyStep(now);
   webhook_.weeklySummary(now, false);
   webhook_.weeklyStep(now);
   events_.subs().expire(now);

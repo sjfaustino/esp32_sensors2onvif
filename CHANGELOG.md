@@ -29,6 +29,12 @@ before that, a new minor version may change settings or the messages.
 - On the Timeline, a sensor that did not fire is a small grey dot, so the path stands out, ringed in amber and named
   under the plan when it was silent during the incident and so could not have seen anything (never one that fired in it). For that the hub logs
   a new event, **heard again**, when a sensor that had gone silent reports again.
+- The daily check and the weekly summary say what the NVR itself knows, read from its log, disk and channels over
+  NetIP, reading only. The daily check names only what is wrong over the day: a camera without video for 10 minutes or
+  more, one covered, one not recording, a disk error, a restart or a cleared disk. The weekly summary also gives the
+  disk's free space and how many days of recordings it holds, every camera that lost video, and the motion each camera
+  logged. The NVR's StorageInfo and WorkState are read with message 1020, which only reads. Where the log has video
+  lost twice with no "back" between, the camera's recordings between the two tell when it came back.
 - **Save report** on the Timeline saves the incident as a page of its own, for the police or an insurer: the plan with
   the whole path, each step with what the NVR has then, the sensors silent during it, and the recordings to export from
   the NVR before it records over them. It needs nothing from the hub and prints to PDF from a browser.

@@ -400,6 +400,24 @@ gives the least free memory since the last daily check, and how many web and vid
 the system works; if it stops arriving, the hub is off, cut off from the network, or its clock is not set. Leave the time
 empty for none.
 
+Once the cameras are brought in from the NVR, the daily check and the weekly summary also say what the NVR itself
+knows, as `nvr`, read from its log, disk and channels over NetIP with its saved login, reading only. The daily check says
+only what is wrong over the last day:
+- a camera that lost its video for 10 minutes or more in all, with how often and for how long;
+- one covered, as the NVR's **Video Blind** alarm notes it;
+- one not recording, or without video now;
+- a disk error, or no disk;
+- an NVR restart, or its disk cleared.
+
+With nothing wrong it says "NVR: no problems". The weekly summary also gives the disk's free space and how many days of
+recordings it holds, every camera that lost video, however briefly, and the motion each camera's own detection logged
+(the hub's channel left out, as its motion is the hub's alerts). A camera that lost its video is a gap in the recordings,
+so check its cable and power. Where the NVR logged video lost twice with no "back" between, as it can around its own
+restart, the hub asks for that camera's recordings between the two: one that starts in between is when the video came
+back, as a camera without video records nothing. The NVR notes video lost and covered only for the channels its alarms are turned on for,
+under Alarm > Video Loss and Video Blind. Reading the NVR takes a few seconds and the message waits for it; when the NVR
+cannot be read, it goes anyway and says why.
+
 **Language of the messages** words every notification, the daily check, the weekly summary and Home Assistant's
 `message` in English or in Portuguese (European). The event's name, such as `alert` or `daily check`, stays English
 in either, as automations match it.

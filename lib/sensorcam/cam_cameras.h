@@ -51,6 +51,15 @@ class CamCameras {
   static const int LOOK_LOG_PAGES = 8;            // of 128 entries each; measured: the NVR gives at most 128 an answer
   int hubChannel() const { return hubChannel_; }  // the NVR's channel for the hub, found by the import; 0 if none
 
+  // What the NVR's log says of a span of the hub's clock, its disk, and which channels record now, for the daily check
+  // and the weekly summary: read over NetIP (reading only) with the saved login. False while another job runs.
+  // statsResult: "" before any, "looking", "found", or why not, in English.
+  bool startNvrStats(const std::string& nvrIp, time_t from, time_t to, uint32_t now);
+  const CamNvrStats& nvrStats() const { return stats_; }
+  const std::string& statsResult() const { return statsResult_; }
+  long long statsOffset() const { return statsOffset_; }  // the hub's clock less the NVR's
+  static const int STATS_LOG_PAGES = 60;                  // a busy week's log is about 13
+
   void watch(fd_set& rd, fd_set& wr, int& maxFd) const;
   void service(fd_set& rd, fd_set& wr, uint32_t now);
   bool busy() const { return job_ != NONE; }  // a socket in use, counted with the hub's
@@ -65,13 +74,16 @@ class CamCameras {
   bool restore(const std::string& text);
 
  private:
-  enum Job : uint8_t { NONE, IMPORT, TEST, PHOTO, LOOK };
-  enum Step : uint8_t { LOGIN, DEVICES, TITLES, CAPABILITIES, PROFILES, SNAPSHOT_URI, PICTURE, CLOCK, RECORDINGS, LOG };
+  enum Job : uint8_t { NONE, IMPORT, TEST, PHOTO, LOOK, STATS };
+  enum Step : uint8_t { LOGIN, DEVICES, TITLES, CAPABILITIES, PROFILES, SNAPSHOT_URI, PICTURE, CLOCK, RECORDINGS, LOG, STORAGE, WORK_STATE };
   bool startNvr(const std::string& nvrIp, uint32_t now);  // the login, on a new connection; false with no socket
   bool loggedIn(const CamJsonValue& answer);              // the login's answer: its session, if it was let in
   void importStep(fd_set& rd, fd_set& wr, uint32_t now);
   void lookStep(fd_set& rd, fd_set& wr, uint32_t now);
   void finishLook(const std::string& result);
+  void statsStep(fd_set& rd, fd_set& wr, uint32_t now);
+  void finishStats(const std::string& result);
+  std::string statsAsk() const;
   std::string lookAsk() const;  // the request for the look's step_
   void importDone(const std::string& titles);
   void finishImport(const std::string& result);
@@ -108,6 +120,12 @@ class CamCameras {
     std::string result;   // "" before any, "looking", "found", or why not, in English
   };
   Look look_;
+  CamNvrStats stats_;
+  std::string statsResult_;
+  time_t statsFrom_ = 0, statsTo_ = 0;  // the hub's clock
+  long long statsOffset_ = 0, statsLast_ = -1;
+  int statsPages_ = 0;
+  size_t statsDoubt_ = 0;     // the doubt whose recordings are being asked for
   std::string importResult_;  // "" before any, "looking", "found", or why not, in English
   int found_ = 0;
   int testing_ = 0;  // the camera under test

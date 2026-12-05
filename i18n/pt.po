@@ -4960,3 +4960,113 @@ msgstr "Feito em {time}. As horas estão no fuso horário {zone}."
 
 msgid "Saved the report. Open it in a browser to read or print it."
 msgstr "Relatório guardado. Abra-o num navegador para o ler ou imprimir."
+
+msgctxt "message"
+msgid "NVR: {0}"
+msgstr "NVR: {0}"
+
+msgctxt "message"
+msgid "and {0} more"
+msgstr "e mais {0}"
+
+msgctxt "message"
+msgid "channel {0}"
+msgstr "canal {0}"
+
+msgctxt "message"
+msgid "could not be read: {0}"
+msgstr "não foi possível ler: {0}"
+
+msgctxt "message"
+msgid "covered: {0}"
+msgstr "tapadas: {0}"
+
+msgctxt "message"
+msgid "disk {0}% free"
+msgstr "disco {0}% livre"
+
+msgctxt "message"
+msgid "its disk reports an error"
+msgstr "o disco tem um erro"
+
+msgctxt "message"
+msgid "its disk was cleared"
+msgstr "o disco foi apagado"
+
+msgctxt "message"
+msgid "its log was too long to read whole"
+msgstr "o registo era longo demais para ler todo"
+
+msgctxt "message"
+msgid "motion: {0}"
+msgstr "movimento: {0}"
+
+msgctxt "message"
+msgid "no disk, so it records nothing"
+msgstr "sem disco, por isso não grava nada"
+
+msgctxt "message"
+msgid "no motion logged by the cameras"
+msgstr "nenhum movimento registado pelas câmaras"
+
+msgctxt "message"
+msgid "no video now: {0}"
+msgstr "sem vídeo agora: {0}"
+
+msgctxt "message"
+msgid "not recording: {0}"
+msgstr "sem gravar: {0}"
+
+msgctxt "message"
+msgid "video lost: {0}"
+msgstr "vídeo perdido: {0}"
+
+msgctxt "message"
+msgid "could not reach the NVR"
+msgstr "não foi possível chegar ao NVR"
+
+msgctxt "message"
+msgid "the NVR stopped answering"
+msgstr "o NVR deixou de responder"
+
+msgctxt "message"
+msgid "the NVR refused the login: bring the cameras in again with its user and password"
+msgstr "o NVR recusou o login: importe as câmaras outra vez com o utilizador e a palavra-passe dele"
+
+msgctxt "message"
+msgid "the NVR's answer could not be read"
+msgstr "não foi possível ler a resposta do NVR"
+
+msgctxt "message"
+msgid "the hub's clock is not set yet"
+msgstr "o relógio do hub ainda não está acertado"
+
+msgctxt "message"
+msgid "the hub had no connection free; try again"
+msgstr "o hub não tinha nenhuma ligação livre; tente outra vez"
+
+msgctxt "message"
+msgid "the NVR's connection was busy"
+msgstr "a ligação ao NVR estava ocupada"
+
+msgctxt "message"
+msgid "the NVR took too long to answer"
+msgstr "o NVR demorou demasiado a responder"
+
+msgctxt "message"
+msgid "{0}: {1} time, {2} in all"
+msgid_plural "{0}: {1} times, {2} in all"
+msgstr[0] "{0}: {1} vez, {2} no total"
+msgstr[1] "{0}: {1} vezes, {2} no total"
+
+msgctxt "message"
+msgid "restarted {0} time"
+msgid_plural "restarted {0} times"
+msgstr[0] "reiniciou {0} vez"
+msgstr[1] "reiniciou {0} vezes"
+
+msgctxt "message"
+msgid "recordings for the last {0} day"
+msgid_plural "recordings for the last {0} days"
+msgstr[0] "gravações do último {0} dia"
+msgstr[1] "gravações dos últimos {0} dias"

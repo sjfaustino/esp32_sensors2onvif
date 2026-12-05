@@ -8,6 +8,8 @@
 #include <memory>
 #include <string>
 #include "cam_alarm.h"
+#include "cam_cameras.h"
+#include "cam_nvr_report.h"
 #include "cam_config.h"
 #include "cam_hook_queue.h"
 #include "cam_onvif_events.h"
@@ -27,7 +29,14 @@ class CamWebhookSender {
   // To each place set: the webhook in its format, and Telegram. title such as "alert"; priority 1 (news) to 5 (alert),
   // for ntfy and Gotify, and on Telegram 2 and under come without a sound.
   void queue(const std::string& title, int priority, const std::string& message, const std::string& json);
-  void dailyCheck(uint32_t now);  // queued at the minute the settings give
+  // Begun at the minute the settings give; dailyStep sends it once the NVR has been read, or could not be.
+  void dailyCheck(uint32_t now);
+  void dailyStep(uint32_t now);
+  // The NVR's cameras, through which the daily check and the weekly summary read the NVR's log and disk. Left unset,
+  // they say nothing of the NVR's own state.
+  void setCameras(CamCameras* cameras) { cameras_ = cameras; }
+  static const uint32_t NVR_START_WAIT_MS = 3 * 60 * 1000;  // for the NVR's connection to be free, as for a photo
+  static const uint32_t NVR_READ_WAIT_MS = 4 * 60 * 1000;   // for the reading itself
   // Begins the week's summary when due or forced; weeklyStep reads the history a little each pass. False without a clock
   // or memory.
   bool weeklySummary(uint32_t now, bool force);
@@ -76,8 +85,31 @@ class CamWebhookSender {
   uint32_t dailySentAt_ = 0;
   bool weeklySent_ = false;
   uint32_t weeklySentAt_ = 0;
+  // Reading the NVR for a daily check or a weekly summary: one at a time, as the NVR's connection is one.
+  struct NvrAsk {
+    time_t from = 0, to = 0;  // the hub's clock
+    uint32_t since = 0;       // when it was wanted
+    bool started = false;
+    std::string why;  // when done: empty when read, else why not, in English
+  };
+  bool nvrWanted() const;
+  bool nvrStep(NvrAsk& a, uint32_t now);  // true once read, or given up
+  CamNvrReport nvrReport(const NvrAsk& a) const;
+  CamCameras* cameras_ = nullptr;
+  const NvrAsk* nvrUser_ = nullptr;  // whose reading the cameras' last one is
+  struct DailyWork {
+    CamDailyCheck d;
+    CamHealth health;
+    time_t t = 0;
+    bool askNvr = false;
+    NvrAsk nvr;
+  };
+  std::unique_ptr<DailyWork> daily_;
+  void dailyFinish(DailyWork& w);
   struct WeeklyWork {  // a summary under way
     CamWeeklySummary s;
+    bool scanned = false, askNvr = false;
+    NvrAsk nvr;
     CamHistoryScan scan;
     std::map<std::string, int> perSensor;
     std::map<std::string, std::string> names;

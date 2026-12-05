@@ -69,6 +69,7 @@ struct CamDailyCheck {
   uint32_t memoryLow = 0;     // the least free memory since the last daily check, in bytes; 0 when not known
   uint32_t stackLeast = 0;    // the least the main loop's stack has had free since the start, in bytes; 0 when not known
   std::string backupNetwork;  // the backup Wi-Fi network the hub is on; empty on the main one
+  std::string nvr;            // what the NVR's own log and disk say, worded (camNvrDailyText); empty when not read
 };
 std::string camDailyMessage(const CamDailyCheck& d);
 
@@ -86,6 +87,7 @@ struct CamWeeklySummary {
   std::vector<std::string> nowProblems;  // as the daily check's
   bool nvrListening = false;
   long long testAgoS = -1;  // since the last test alert; -1 when there was none in the week
+  std::string nvr;          // what the NVR's own log and disk say of the week, worded (camNvrWeeklyText); empty when not read
 };
 std::string camWeeklyMessage(const CamWeeklySummary& w);
 

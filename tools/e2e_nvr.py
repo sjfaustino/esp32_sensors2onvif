@@ -1,6 +1,6 @@
 """What the NVR sees: logins, subscriptions, motion events, the live page, past events, and restarts."""
 from e2e_common import *  # noqa: F401,F403  (the helpers every part shares)
-from e2e_sensors import node_entry, radio
+from e2e_sensors import HookCatcher, node_entry, radio
 
 DEVICE_SERVICE = '/onvif/device_service'
 
@@ -768,6 +768,10 @@ class PretendNetIpNvr:
         # Its clock, as far ahead of the PC's as clock_ahead; each channel's recordings ({"BeginTime", "EndTime",
         # "FileName"}, by that clock), its log (each {"Time", "Type", "Data"}, given positions here), and the bodies asked.
         self.clock_ahead, self.recordings, self.log, self.bodies = clock_ahead, {}, [], []
+        # Its disk and its channels' state, as StorageInfo and WorkState (1020) give them: sizes in MB as hexadecimal.
+        self.storage = [{'PartNumber': 1, 'Partition': [{'NewStartTime': '2026-12-02 13:00:57', 'OldStartTime': '2000-00-00 00:00:00',
+                                                         'RemainSpace': '0x00000190', 'Status': 0, 'TotalSpace': '0x000003E8'}]}]
+        self.work = {'AlarmState': {'VideoLoss': 0}, 'ChannelState': [{'Record': True}, {'Record': True}]}
         me = self
 
         def sofia(pw):
@@ -794,6 +798,9 @@ class PretendNetIpNvr:
                         page = [dict(e, Position=i, User='System') for i, e in enumerate(me.log)
                                 if i >= q['LogPosition'] and q['BeginTime'] <= e['Time'] <= q['EndTime']][:128]
                         reply = {'Name': 'OPLogQuery', 'Ret': 100, 'OPLogQuery': page}
+                    elif msg == 1020 and body.get('Name') in ('StorageInfo', 'WorkState'):
+                        name = body['Name']
+                        reply = {'Name': name, 'Ret': 100, name: me.storage if name == 'StorageInfo' else me.work}
                     elif msg == 1000:
                         ok = body.get('PassWord') == sofia(me.password)
                         reply = {'Ret': 100 if ok else 203, 'SessionID': '0x0000002A', 'AliveInterval': 21}
@@ -1086,6 +1093,73 @@ def the_timeline(s):
     finally:
         api('POST', '/api/nvr', 'ip=')
         nvr.close()
+
+
+@case(pc=True)
+def the_nvr_in_the_daily_check_and_weekly_summary(s):
+    """The daily check and the weekly summary read the NVR's own log, disk and channels, reading only: a camera that lost
+    its video, one covered, one not recording, the disk, motion by camera, and a restart."""
+    channel = lambda ip: {'Enable': True, 'Decoder': [{'IPAddress': ip, 'Port': 80, 'Protocol': 'ONVIF', 'UserName': 'admin', 'PassWord': 'campass'}]}
+    nvr = PretendNetIpNvr([channel('127.0.0.2'), channel('127.0.0.3'), channel(LOCAL)], clock_ahead=30)  # channel 3 is the hub
+    now = int(time.time())
+    nvr.log = ([{'Time': nvr.clock_text(now - 7000), 'Type': 'LogIn', 'Data': ''}] * 130 +  # more than a page
+               [{'Time': nvr.clock_text(now - 5000), 'Type': 'EventStart', 'Data': 'LossDetect,1'},
+                {'Time': nvr.clock_text(now - 3800), 'Type': 'EventStop', 'Data': 'LossDetect,1'},  # 20 minutes without video
+                {'Time': nvr.clock_text(now - 3000), 'Type': 'EventStart', 'Data': 'BlindDetect,2'},
+                {'Time': nvr.clock_text(now - 2990), 'Type': 'EventStop', 'Data': 'BlindDetect,2'},
+                {'Time': nvr.clock_text(now - 2000), 'Type': 'EventStart', 'Data': 'MotionDetect,1'},
+                {'Time': nvr.clock_text(now - 1990), 'Type': 'EventStart', 'Data': 'MotionDetect,3'},
+                {'Time': nvr.clock_text(now - 1000), 'Type': 'Reboot', 'Data': ''}])
+    # Garden's video lost twice with no "back" logged between; its recordings show it came back after 5 minutes.
+    nvr.log[130:130] = [{'Time': nvr.clock_text(now - 6000), 'Type': 'EventStart', 'Data': 'LossDetect,2'},
+                        {'Time': nvr.clock_text(now - 5400), 'Type': 'EventStart', 'Data': 'LossDetect,2'},
+                        {'Time': nvr.clock_text(now - 5300), 'Type': 'EventStop', 'Data': 'LossDetect,2'}]
+    nvr.recordings = {2: [{'BeginTime': nvr.clock_text(now - 5700), 'EndTime': nvr.clock_text(now - 5400), 'FileName': '/idea0/d/002/a[R][@1][0].h264'}]}
+    nvr.work = {'AlarmState': {'VideoLoss': 0}, 'ChannelState': [{'Record': True}, {'Record': False}, {'Record': True}]}
+    hook = HookCatcher()
+    sent = lambda event: [m for m in (json.loads(b) for _, b in list(hook.received) if b.startswith(b'{')) if m.get('event') == event]
+    api('POST', '/api/nvr', f'ip={LOCAL}')
+    try:
+        api('POST', '/api/cameras/import', 'user=admin&password=nvrpass')
+        poll(lambda: get_json('/api/cameras'), lambda k: k['import'] != 'looking')
+        del nvr.ids[:]
+        if time.gmtime().tm_sec > 50:
+            time.sleep(11)  # not at the end of a minute, which would be over before the hub looks
+        t = time.gmtime()
+        api('POST', '/api/webhook', f'url={hook.url}&format=json&alerts=1&problems=1&daily={t.tm_hour * 60 + t.tm_min}')
+        daily = wait_until(lambda: sent('daily check'), timeout=30)
+        said = daily[0].get('nvr', '') if daily else ''
+        check("the daily check says what is wrong at the NVR", said.startswith('NVR: ') and 'not recording: Garden' in said
+              and 'video lost: Gate: 1 time, 20 min in all' in said and 'covered: Garden: 1 time, 1 min in all' in said
+              and 'restarted 1 time' in said and said in daily[0]['message'], daily)
+        check("reading the NVR's log a page at a time, its disk and its channels, and nothing that changes it",
+              set(nvr.ids) <= {1000, 1452, 1442, 1440, 1020} and nvr.ids.count(1442) == 2 and nvr.ids.count(1020) == 2, nvr.ids)
+        check('and where video was lost twice with no "back" between, the recordings between, to see when it came back',
+              nvr.ids.count(1440) == 1 and 'Garden: 2' not in said, nvr.ids)
+        api('POST', '/api/webhook', f'url={hook.url}&format=json&alerts=1&problems=1')
+        count = len(sent('weekly summary'))
+        check('a weekly summary can be sent now', api('POST', '/api/webhook/weekly', 'x=1')[0] == 200)
+        weekly = wait_until(lambda: sent('weekly summary')[count:], timeout=30)
+        said = weekly[0].get('nvr', '') if weekly else ''
+        check('the weekly summary gives the disk, how far back it records, and motion by camera, not the hub',
+              said.startswith('NVR: disk 40% free, recordings for the last ') and 'motion: Gate (1)' in said
+              and 'Hub (' not in said and 'video lost: Gate' in said, said)
+        check('Garden lost its video twice, 5 minutes and then 2, as its recordings show', 'Garden: 2 times, 7 min in all' in said, said)
+        nvr.ids.clear()
+        nvr.close()  # the NVR gone: the summary says it could not be read, and still goes
+        count = len(sent('weekly summary'))
+        api('POST', '/api/webhook/weekly', 'x=1')
+        later = wait_until(lambda: sent('weekly summary')[count:], timeout=60)
+        check('with the NVR away, the summary still goes, and says it could not be read',
+              later and later[0].get('nvr', '') == 'NVR: could not be read: could not reach the NVR', later)
+    finally:
+        api('POST', '/api/webhook', 'url=&alerts=1&problems=1')
+        api('POST', '/api/nvr', 'ip=')
+        try:
+            nvr.close()
+        except Exception:
+            pass
+        hook.server.shutdown()
 
 
 @case(pc=True)

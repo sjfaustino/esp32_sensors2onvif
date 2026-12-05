@@ -1,6 +1,7 @@
 #include "cam_fetch.h"
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "cam_auth.h"
 #include "cam_json_read.h"
@@ -262,8 +263,8 @@ static void put32(std::string& s, uint32_t v) {
 }
 
 std::string camNetIpMessage(uint32_t session, uint32_t seq, uint16_t id, const std::string& json) {
-  if (id != CAM_NETIP_LOGIN && id != CAM_NETIP_CONFIG_GET && id != CAM_NETIP_TITLES_GET && id != CAM_NETIP_FILES_GET && id != CAM_NETIP_LOG_GET &&
-      id != CAM_NETIP_TIME_GET)
+  if (id != CAM_NETIP_LOGIN && id != CAM_NETIP_INFO_GET && id != CAM_NETIP_CONFIG_GET && id != CAM_NETIP_TITLES_GET && id != CAM_NETIP_FILES_GET &&
+      id != CAM_NETIP_LOG_GET && id != CAM_NETIP_TIME_GET)
     return std::string();  // reading only: never anything that changes the NVR
   std::string m;
   m += (char)0xFF;
@@ -389,6 +390,138 @@ bool camNvrLog(const std::string& answer, std::vector<CamNvrMotion>& out, size_t
     m.start = type == "EventStart";
     out.push_back(m);
   }
+  return true;
+}
+
+CamNvrChannelStats& CamNvrStats::channel(int n) {
+  for (CamNvrChannelStats& c : channels)
+    if (c.channel == n) return c;
+  channels.push_back(CamNvrChannelStats());
+  channels.back().channel = n;
+  return channels.back();
+}
+
+// A start opens, its stop adds the time between; a stop with no start read began before the span, so counts from it.
+static void statsEdge(time_t at, bool start, time_t from, uint32_t& count, uint32_t& secs, time_t& open, bool& seen) {
+  if (start) {
+    if (!open) count++;
+    if (!open) open = at;
+  } else if (open) {
+    if (at > open) secs += (uint32_t)(at - open);
+    open = 0;
+  } else if (!seen && at > from) {
+    count++;
+    secs += (uint32_t)(at - from);
+  }
+  seen = true;
+}
+
+bool camNvrLogStats(const std::string& answer, CamNvrStats& s, size_t& entries, long long& last) {
+  CamJsonValue v;
+  entries = 0;
+  if (!camJsonParse(answer, v) || v.get("Name").text != "OPLogQuery") return false;
+  for (const CamJsonValue& e : v.get("OPLogQuery").items) {
+    entries++;
+    if (e.get("Position").type == CamJsonValue::NUMBER && e.get("Position").number > last) last = e.get("Position").number;
+    const std::string& type = e.get("Type").text;
+    time_t at = 0;
+    if (!camNvrTimeRead(e.get("Time").text, at)) continue;
+    if (type == "Reboot") s.restarts++;
+    if (type == "ClearDriver") s.diskCleared++;
+    if (type != "EventStart" && type != "EventStop") continue;
+    const std::string& data = e.get("Data").text;
+    size_t comma = data.find(',');
+    int n = 0;
+    if (comma == std::string::npos || !camNumber(data.substr(comma + 1), n) || n < 1 || n > 64) continue;
+    std::string kind = data.substr(0, comma);
+    bool start = type == "EventStart";
+    if (kind == "LossDetect" || kind == "VideoLoss") {
+      CamNvrChannelStats& c = s.channel(n);
+      if (start && c.lossOpen && s.doubts.size() < CamNvrStats::DOUBTS_MOST) {
+        CamNvrDoubt d;
+        d.channel = n;
+        d.lost = c.lossLast;
+        d.again = at;
+        s.doubts.push_back(d);
+      }
+      if (start) c.lossLast = at;
+      statsEdge(at, start, s.from, c.lossCount, c.lossS, c.lossOpen, c.lossSeen);
+    } else if (kind == "BlindDetect" || kind == "VideoBlind") {
+      CamNvrChannelStats& c = s.channel(n);
+      statsEdge(at, start, s.from, c.blindCount, c.blindS, c.blindOpen, c.blindSeen);
+    } else if (kind == "MotionDetect" && start) {
+      s.channel(n).motionCount++;
+    }
+  }
+  return true;
+}
+
+void camNvrStatsEnd(CamNvrStats& s) {
+  for (CamNvrChannelStats& c : s.channels) {
+    if (c.lossOpen && s.to > c.lossOpen) c.lossS += (uint32_t)(s.to - c.lossOpen);
+    if (c.blindOpen && s.to > c.blindOpen) c.blindS += (uint32_t)(s.to - c.blindOpen);
+  }
+}
+
+void camNvrStatsBack(CamNvrStats& s, const CamNvrDoubt& d, const std::vector<CamNvrRecording>& recordings) {
+  // The file the loss cut short ends a few seconds after it began; one beginning later is the video back.
+  time_t back = 0;
+  for (const CamNvrRecording& r : recordings)
+    if (r.begin > d.lost + 5 && r.begin <= d.again && (!back || r.begin < back)) back = r.begin;
+  if (!back) return;
+  CamNvrChannelStats& c = s.channel(d.channel);
+  uint32_t notLost = (uint32_t)(d.again - back);
+  c.lossS = c.lossS > notLost ? c.lossS - notLost : 0;
+  c.lossCount++;
+}
+
+// "0x001D1C11": the NVR gives sizes in MB as hexadecimal text.
+static long long hexText(const std::string& t) {
+  return t.size() > 2 && t[0] == '0' && (t[1] == 'x' || t[1] == 'X') ? strtoll(t.c_str() + 2, nullptr, 16) : 0;
+}
+
+bool camNvrStorage(const std::string& answer, CamNvrStats& s) {
+  CamJsonValue v;
+  if (!camJsonParse(answer, v) || v.get("Name").text != "StorageInfo") return false;
+  s.storageRead = true;
+  s.totalMb = s.freeMb = 0;
+  s.oldest = 0;
+  s.disks = s.diskErrors = 0;
+  for (const CamJsonValue& disk : v.get("StorageInfo").items) {
+    bool any = false;
+    for (const CamJsonValue& p : disk.get("Partition").items) {
+      long long total = hexText(p.get("TotalSpace").text);
+      if (total <= 0) continue;
+      any = true;
+      s.totalMb += total;
+      s.freeMb += hexText(p.get("RemainSpace").text);
+      if (p.get("Status").type == CamJsonValue::NUMBER && p.get("Status").number != 0) s.diskErrors++;
+      for (const char* k : {"OldStartTime", "NewStartTime"}) {
+        time_t t = 0;  // "2000-00-00 00:00:00" and the like read as no time
+        if (camNvrTimeRead(p.get(k).text, t) && t > 1577836800 && (!s.oldest || t < s.oldest)) s.oldest = t;
+      }
+    }
+    s.disks += any;
+  }
+  return true;
+}
+
+bool camNvrWorkState(const std::string& answer, CamNvrStats& s) {
+  CamJsonValue v;
+  if (!camJsonParse(answer, v) || v.get("Name").text != "WorkState") return false;
+  const CamJsonValue& w = v.get("WorkState");
+  s.stateRead = true;
+  s.recording.clear();
+  s.lossNow.clear();
+  int n = 0;
+  for (const CamJsonValue& c : w.get("ChannelState").items) {
+    n++;
+    if (c.get("Record").flag) s.recording.push_back(n);
+  }
+  const CamJsonValue& loss = w.get("AlarmState").get("VideoLoss");
+  uint32_t bits = loss.type == CamJsonValue::NUMBER ? (uint32_t)loss.number : (uint32_t)hexText(loss.text);
+  for (int b = 0; b < 32; b++)
+    if (bits & (1u << b)) s.lossNow.push_back(b + 1);
   return true;
 }
 
