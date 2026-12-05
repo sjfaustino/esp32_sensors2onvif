@@ -115,6 +115,9 @@ before that, a new minor version may change settings or the messages.
 
 ### Fixed
 
+- While the setup network was open, every page request was sent to the setup page and its Wi-Fi could be saved without
+  the login, from any network. That was harmless while it opened only with the hub off its Wi-Fi, but `setup-test` opens
+  it beside the Wi-Fi: only devices on the setup network itself are treated so now.
 - A camera with no recordings in the span asked for read as an answer that could not be read, as the real NVR then
   answers without its name. The Timeline said the NVR could not be asked, and the weekly summary that the NVR could not
   be read.

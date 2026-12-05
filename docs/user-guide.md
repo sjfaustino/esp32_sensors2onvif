@@ -132,7 +132,8 @@ to the setup network. Networks can also be changed at any time from **Network > 
 
 To try a phone on the setup network without taking the hub off its Wi-Fi, type `setup-test` and Enter in a serial terminal
 on the hub's USB port: the setup network opens beside the Wi-Fi, for 10 minutes and while someone is on it. Join it with
-the hub password and the setup page should open; nothing needs saving there.
+the hub password and the setup page should open; nothing needs saving there. Only devices on the setup network itself get
+the setup page, or can save the Wi-Fi without the login: on the main network the pages go on as ever.
 
 ## Events and alerts
 

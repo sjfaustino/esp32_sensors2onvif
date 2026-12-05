@@ -141,6 +141,9 @@ class CamWeb {
   bool webLoginReady_ = false;  // see readyLogin
   void readyLogin();
   bool knownHost(const std::string& hostHeader) const;
+  // The setup network open, and the request from a device on it: only then is the setup page served without the login,
+  // and its Wi-Fi saved. Open beside the Wi-Fi (setup-test), the main network goes on needing the login.
+  bool onSetupNetwork(const HttpConn& c) const;
   static void sendBody(HttpConn& c, const char* type, const char* data, size_t len, const std::string& extraHeaders = std::string());
   // A built-in page with its ETag, or 304 when the browser has it.
   static void sendPage(const ApiRequest& r, const uint8_t* page, size_t len, const char* tag, const char* type, const char* policy = nullptr);

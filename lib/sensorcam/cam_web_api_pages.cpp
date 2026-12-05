@@ -175,7 +175,7 @@ void CamWeb::postWifi(const ApiRequest& r) {
 }
 
 void CamWeb::getRoot(const ApiRequest& r) {
-  if (radio_->setupActive())
+  if (onSetupNetwork(r.c))
     getSetup(r);
   else
     getFiles(r);

@@ -334,6 +334,18 @@ def wifi_setup(s):
     check('setup network does not expose the files', api('GET', '/api/tree', auth=False)[0] == 401)
     r = fetch('GET', '/generate_204', headers={'Host': 'connectivitycheck.gstatic.com'})
     check('phone connectivity check is sent to the setup page', r.status == 302 and r.getheader('Location') == f'http://{HOST}:{WEB}/setup', r.status)
+    # From another network, as the main one while the setup network is open beside it (setup-test), nothing is sent there.
+    c = http.client.HTTPConnection(HOST, WEB, timeout=5, source_address=('127.0.1.2', 0))
+    c.request('GET', '/generate_204', headers={'Host': 'connectivitycheck.gstatic.com'})
+    elsewhere = c.getresponse().status
+    c.close()
+    check('a request from outside the setup network is not sent to the setup page', elsewhere != 302, elsewhere)
+    # Nor can it save the hub's Wi-Fi without the login, as a phone on the setup network can.
+    c = http.client.HTTPConnection(HOST, WEB, timeout=5, source_address=('127.0.1.2', 0))
+    c.request('POST', '/api/wifi', 'ssid=evil&password=longenough', {'Content-Type': 'application/x-www-form-urlencoded', 'Host': f'{HOST}:{WEB}'})
+    saved = c.getresponse().status
+    c.close()
+    check("nor can it save the hub's Wi-Fi without the login", saved == 401, saved)
     check('ONVIF still answers in setup mode', soap('GetDeviceInformation', '/onvif/device_service')[0] == 200)
     control('setup-off')
     check('file manager is back after setup', b'<title>Alarm hub</title>' in api('GET', '/')[1])

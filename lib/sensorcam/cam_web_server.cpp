@@ -460,6 +460,12 @@ void CamWeb::servicePolls(uint32_t now) {
 // ---- the web pages ----
 
 // See camKnownHost.
+bool CamWeb::onSetupNetwork(const HttpConn& c) const {
+  if (!radio_->setupActive()) return false;
+  uint32_t setupIp = inet_addr(cfg_.setupAddress.substr(0, cfg_.setupAddress.find(':')).c_str());  // the PC build's has a port
+  return setupIp != INADDR_NONE && ((c.peer ^ setupIp) & htonl(0xFFFFFF00)) == 0;
+}
+
 bool CamWeb::knownHost(const std::string& header) const { return camKnownHost(header, localIp_(), cfg_.hostName, cfg_.setupAddress, extraHosts_); }
 
 void CamWeb::setPassword(const std::string& password) {
@@ -615,7 +621,9 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
   bool isOnvif = isSnapshot || (!isApi && !isGet);
   if (isOnvif == c.web) return refuse(404, "not available on this port");
   // Phones and laptops probe a known site on joining a network; sending them here is what opens the setup page by itself.
-  if (c.web && isGet && radio_->setupActive() && headerValue(headers, "host") != cfg_.setupAddress) {
+  // Only those on the setup network itself: open beside the Wi-Fi (setup-test), the pages and sensor reports from the
+  // main network go on as ever.
+  if (c.web && isGet && onSetupNetwork(c) && headerValue(headers, "host") != cfg_.setupAddress) {
     c.out = "HTTP/1.1 302 Found\r\nLocation: http://" + cfg_.setupAddress + "/setup\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     c.answered = true;
     return true;
