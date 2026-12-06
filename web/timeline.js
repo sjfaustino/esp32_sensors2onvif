@@ -453,7 +453,10 @@
         }),
         el("p", {
           className: "muted",
-          textContent: tr("Hub {name}, firmware {version}", { name: info.name || "", version: info.version || "" }),
+          textContent: tr("Hub {name}, firmware {version}", {
+            name: info.name || "",
+            version: versionText(info.version),
+          }),
         }),
       );
       const wrap = $("tlPlan").querySelector(".plan");

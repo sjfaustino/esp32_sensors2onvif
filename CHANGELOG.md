@@ -7,6 +7,8 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- A build's version reads as its release and build, "v0.10.2 build 69", in notifications, the event history, the
+  pages, Home Assistant and the NVR; git's commit, as in "v0.10.2-69-ge70dd2a", is shown only on Device info.
 - **A photo from the main stream or the sub-stream**, chosen in each sensor's Alert settings: the main stream unless the
   sub-stream is chosen. A camera's **Test** now tries every address it may give a picture at, ONVIF's for each profile
   and each make's usual ones (Hikvision's sub-stream, and HiSilicon's `/tmpfs/snap.jpg` and `/tmpfs/auto.jpg` among

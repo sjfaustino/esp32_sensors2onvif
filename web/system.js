@@ -690,7 +690,7 @@
         el("b", {
           textContent: tr("Version {version} is out; this hub runs {runs}.", {
             version: latest.tag,
-            runs: info.version,
+            runs: versionText(info.version),
           }),
         }),
         " ",

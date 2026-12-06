@@ -1,4 +1,5 @@
 #include "cam_soap.h"
+#include "cam_text.h"
 #include "cam_number.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -299,7 +300,7 @@ std::string soapDeviceReply(const std::string& a, const SoapContext& c) {
   if (a == "GetDeviceInformation")
     return "<tds:GetDeviceInformationResponse><tds:Manufacturer>SensorCam</tds:Manufacturer><tds:Model>ESP32</tds:Model>"
            "<tds:FirmwareVersion>" +
-           c.firmwareVersion + "</tds:FirmwareVersion><tds:SerialNumber>" + c.serial +
+           camVersionShort(c.firmwareVersion) + "</tds:FirmwareVersion><tds:SerialNumber>" + c.serial +
            "</tds:SerialNumber><tds:HardwareId>1.0</tds:HardwareId></tds:GetDeviceInformationResponse>";
   if (a == "GetCapabilities")
     return "<tds:GetCapabilitiesResponse><tds:Capabilities><tt:Device><tt:XAddr>" + device + "</tt:XAddr></tt:Device><tt:Media><tt:XAddr>" + media +

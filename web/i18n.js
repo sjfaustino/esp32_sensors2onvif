@@ -99,3 +99,10 @@ function languageOptions(select) {
     ...Object.entries(LANGUAGES).map(([code, name]) => el("option", { value: code, textContent: name })),
   );
 }
+
+// A firmware version as people read it: git's "v0.10.2-69-ge70dd2a" is "v0.10.2 build 69", the release and how many
+// changes after it; the commit is told only on Device info. A release, or anything else, stays as it is.
+function versionText(v) {
+  const m = /^(.+)-(\d+)-g[0-9a-f]+(-modified)?$/.exec(v || "");
+  return m ? tr("{0} build {1}", { 0: m[1], 1: m[2] }) : v || "";
+}

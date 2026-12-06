@@ -132,7 +132,7 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
                             : detail.compare(0, 4, "now ") == 0 ? detail.substr(4)
                                                                 : "";
       if (now == std::string::npos && !version.empty()) why.clear();  // only the version, as both were too long
-      if (!version.empty()) why += (why.empty() ? "" : ", ") + camText("now {0}", {version});
+      if (!version.empty()) why += (why.empty() ? "" : ", ") + camText("now {0}", {camVersionSaid(version)});
       if (why.empty()) why = camText("unknown");
       std::string body = camText("Why: {0}.", {why});
       if (known) body += "\n" + camText("Off for up to {0}.", {camDurationText(offS)});

@@ -218,7 +218,10 @@
       fill("ndFacts", [
         [tr("Address"), mac],
         [tr("Board"), first.chip || tr("Not known yet")],
-        [tr("Firmware"), (first.version || tr("Not known yet")) + (first.update ? ", " + updateText(first) : "")],
+        [
+          tr("Firmware"),
+          (versionText(first.version) || tr("Not known yet")) + (first.update ? ", " + updateText(first) : ""),
+        ],
         [
           tr("Restarts"),
           first.restarts == null

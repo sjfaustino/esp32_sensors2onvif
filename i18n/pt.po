@@ -5348,3 +5348,10 @@ msgstr "fluxo secundário: mais pequena, enviada mais cedo"
 
 msgid "Photo from the camera's {stream}. Test the camera on the NVR page to find both; a camera with only one size sends that one."
 msgstr "Fotografia do {stream} da câmara. Teste a câmara na página do NVR para encontrar ambos; uma câmara com um só tamanho envia esse."
+
+msgctxt "message"
+msgid "{0} build {1}"
+msgstr "{0} compilação {1}"
+
+msgid "{0} build {1}"
+msgstr "{0} compilação {1}"

@@ -337,9 +337,9 @@ void CamAlarm::noteHubStart(uint32_t now) {
   // The detail (English, translated where shown): why, and the new firmware if it changed. The message adds the firmware
   // before and any notifications the restart lost.
   std::string reason = cfg_.startReason.empty() ? std::string("unknown") : cfg_.startReason;
-  if (cfg_.firmwareChanged && !cfg_.firmwareVersion.empty()) reason = camStartDetail(reason, cfg_.firmwareVersion);
+  if (cfg_.firmwareChanged && !cfg_.firmwareVersion.empty()) reason = camStartDetail(reason, camVersionShort(cfg_.firmwareVersion));
   std::string message = camEventMessage(CAM_EVENT_HUB_STARTED, cfg_.hostName, reason, off, false);
-  if (cfg_.firmwareChanged && !cfg_.firmwareBefore.empty()) message += "\n" + camText("It ran {0} before.", {cfg_.firmwareBefore});
+  if (cfg_.firmwareChanged && !cfg_.firmwareBefore.empty()) message += "\n" + camText("It ran {0} before.", {camVersionSaid(cfg_.firmwareBefore)});
   if (cfg_.notificationsLost)
     message += "\n⚠️ " + camText("{0} notifications waiting to be sent were lost with the restart.", {std::to_string(cfg_.notificationsLost)});
   hubEvent(CAM_EVENT_HUB_STARTED, reason, off, message, !cfg_.startPlanned);

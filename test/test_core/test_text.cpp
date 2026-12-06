@@ -131,6 +131,21 @@ static void the_daily_check_says_what_matters() {
 
 // Under Notifications the messages can be in Portuguese: whole sentences, each in its own word order, with the names,
 // numbers and times in them, and the events' names too.
+// A version as people read it: the release and the build after it, never the commit; anything else as it is.
+static void a_version_is_its_release_and_build() {
+  TEST_ASSERT_EQUAL_STRING("v0.10.2 build 69", camVersionShort("v0.10.2-69-ge70dd2a").c_str());
+  TEST_ASSERT_EQUAL_STRING("v0.10.2 build 69", camVersionShort("v0.10.2-69-ge70dd2a-modified").c_str());
+  TEST_ASSERT_EQUAL_STRING("v1.0.0-rc1 build 3", camVersionShort("v1.0.0-rc1-3-g0123abc").c_str());
+  for (const char* same : {"v0.10.3", "c336d03", "c336d03-modified", "unknown", "", "v1-x-gzz", "-3-gabc", "v1--gabc"})
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(same, camVersionShort(same).c_str(), same);
+  camSetTextLanguage("pt");
+  TEST_ASSERT_EQUAL_STRING("v0.10.2 compilação 69", camVersionSaid("v0.10.2-69-ge70dd2a").c_str());
+  TEST_ASSERT_EQUAL_STRING("v0.10.2 compilação 69", camVersionSaid("v0.10.2 build 69").c_str());  // as the history keeps it
+  TEST_ASSERT_EQUAL_STRING("v0.10.3", camVersionSaid("v0.10.3").c_str());
+  camSetTextLanguage("en");
+  TEST_ASSERT_EQUAL_STRING("v0.10.2 build 69", camVersionSaid("v0.10.2 build 69").c_str());
+}
+
 static void messages_can_be_in_portuguese() {
   camSetTextLanguage("pt");
   CamDailyCheck d;
@@ -710,4 +725,5 @@ void runTextTests() {
   RUN_TEST(a_cameras_login_is_answered);
   RUN_TEST(onvif_answers_give_the_picture_address);
   RUN_TEST(a_jpeg_gives_its_size);
+  RUN_TEST(a_version_is_its_release_and_build);
 }

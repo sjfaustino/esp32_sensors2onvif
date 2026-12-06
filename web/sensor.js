@@ -240,7 +240,7 @@
         ],
         [
           tr("Firmware"),
-          (n.version || "-") +
+          (versionText(n.version) || "-") +
             (n.restarts == null
               ? ""
               : ", " + tr("{n} restarts, the last: {why}", { n: n.restarts, why: hubText(n.restart) })),

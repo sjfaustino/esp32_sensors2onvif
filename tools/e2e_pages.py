@@ -885,7 +885,8 @@ def test_a_newer_release_is_offered(page):
     page.goto(URL + '#maintenance')
     page.wait_for_selector('#fwNew', state='visible', timeout=10000)
     text = page.text_content('#fwNew')
-    check('a newer release is offered, saying what the hub runs', 'v0.9.0' in text and get_json('/api/info')['version'] in text, text)
+    check('a newer release is offered, saying what the hub runs, as its release and build', 'v0.9.0' in text
+          and 'this hub runs v0.6.0 build 3.' in text and 'gabcdef0' not in text, text)
     link = page.get_attribute('#fwNew a[href$=".bin"]', 'href')
     check("with the file for this hub's board", link == files + 'esp32s3.bin', link)
     page.reload()

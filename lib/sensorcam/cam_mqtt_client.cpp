@@ -10,6 +10,7 @@
 #include <string.h>
 #include <time.h>
 #include <new>
+#include "cam_text.h"
 #include "cam_mqtt.h"
 #include "cam_number.h"
 #include "cam_net.h"
@@ -424,7 +425,7 @@ bool CamMqttClient::discoveryStep(int step, std::string& out) {
               .str("name", hubName)
               .str("manufacturer", "sensors2onvif")
               .str("model", "ESP32 sensor hub");
-          j.str("sw_version", cfg_.firmwareVersion).str("configuration_url", web).end();
+          j.str("sw_version", camVersionShort(cfg_.firmwareVersion)).str("configuration_url", web).end();
         });
     out = camMqttPublish(std::string("homeassistant/") + COMPONENTS[step] + "/" + cfg_.serial + "/hub_" + part + "/config", payload(json), true, 0);
     return true;

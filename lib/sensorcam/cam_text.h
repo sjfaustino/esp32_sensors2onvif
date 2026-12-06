@@ -36,3 +36,10 @@ std::string camText(const char* en, std::initializer_list<std::string> values);
 std::string camCount(long long n, const char* one, const char* many);
 // The same, with the values given, the count among them where the phrase says, such as "{0}: about {1} days".
 std::string camCount(long long n, const char* one, const char* many, std::initializer_list<std::string> values);
+
+// A firmware version as people read it. Builds are named by git ("v0.10.2-69-ge70dd2a", "-modified" after one with
+// changes not committed): the release, and how many changes after it, "v0.10.2 build 69", in English, as the event
+// history and Home Assistant keep it; the commit is told only on Device info. A release, or anything else, stays as it is.
+std::string camVersionShort(const std::string& version);
+// That, in the language chosen: "v0.10.2 compilação 69".
+std::string camVersionSaid(const std::string& version);

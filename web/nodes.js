@@ -104,7 +104,7 @@
             ),
             fact(tr("Sensor type"), n.sensor || "-"),
             fact(tr("Key"), (n.paired ? tr("its own") : tr("shared")) + (n.sealed ? tr(", sealed") : "")),
-            fact(tr("Firmware"), (n.version || "-") + (n.update ? ", " + updateText(n) : "")),
+            fact(tr("Firmware"), (versionText(n.version) || "-") + (n.update ? ", " + updateText(n) : "")),
             fact(
               tr("Restarts"),
               n.restarts == null
@@ -215,7 +215,7 @@
           return el(
             "tr",
             null,
-            ...[f.name, f.version, Math.round(f.size / 1024) + " KB", rollout(f, nodes)].map((v) =>
+            ...[f.name, versionText(f.version), Math.round(f.size / 1024) + " KB", rollout(f, nodes)].map((v) =>
               el("td", { textContent: v }),
             ),
             el("td", null, pilot),
