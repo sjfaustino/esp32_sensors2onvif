@@ -326,11 +326,93 @@
       location.href = location.protocol + "//" + host + ":" + port + "/" + location.hash;
     }, 10000);
   };
-  (window.viewHooks = window.viewHooks || []).push((view) => {
-    if (view == "wifi") {
-      const n = $("netFrame");
-      if (!n.getAttribute("src")) n.src = "/setup";
+  // The Wi-Fi networks: as the setup page asks them, in the pages' own look. The networks it sees, asked again while it
+  // looks; then which to join, as the main network or the backup, and the hub's password if it has none yet.
+  const onWifi = () => location.hash.slice(1).split(":")[0] == "wifi";
+  let wifiHub = "",
+    wifiNeedPw = false,
+    wifiTimer = 0;
+  async function scanWifi() {
+    clearTimeout(wifiTimer);
+    try {
+      const j = await call("GET", "/api/wifi/scan");
+      wifiHub = j.name || "";
+      wifiNeedPw = !!j.needPassword;
+      $("wfPwBox").hidden = !wifiNeedPw;
+      if (j.scanning) {
+        if (onWifi()) wifiTimer = setTimeout(scanWifi, 1500);
+        return;
+      }
+      const seen = new Set(),
+        keep = $("wfList").value;
+      $("wfList").replaceChildren(
+        ...j.networks
+          .filter((n) => n.ssid && !seen.has(n.ssid) && seen.add(n.ssid))
+          .map((n) =>
+            el("option", {
+              value: n.ssid,
+              textContent: n.ssid + (n.open ? tr(" (open)") : "") + "  " + n.rssi + " dBm",
+            }),
+          ),
+      );
+      $("wfState").textContent = j.current
+        ? tr("Main network: {main}. Backup: {backup}.", { main: j.current, backup: j.backup || tr("none") })
+        : tr("No network saved yet.");
+      $("wfList").value = keep && seen.has(keep) ? keep : j.current || $("wfList").value;
+    } catch (e) {
+      if (onWifi()) wifiTimer = setTimeout(scanWifi, 3000);
     }
+  }
+  $("wfSave").onclick = async () => {
+    const ssid = $("wfName").value || $("wfList").value,
+      m = $("wfMsg"),
+      hubpw = $("wfHubpw").value,
+      role = $("wfRole").value;
+    if (!ssid) return showMsg(m, tr("Choose or type a network."), true);
+    if (wifiNeedPw && (hubpw.length < 8 || hubpw.length > 63))
+      return showMsg(m, tr("Choose a hub password of 8 to 63 characters."), true);
+    if (wifiNeedPw && hubpw != $("wfHubpw2").value) return showMsg(m, tr("The two hub passwords differ."), true);
+    try {
+      await call(
+        "POST",
+        "/api/wifi",
+        "ssid=" +
+          encodeURIComponent(ssid) +
+          "&password=" +
+          encodeURIComponent($("wfPass").value) +
+          "&role=" +
+          role +
+          (wifiNeedPw ? "&hubpw=" + encodeURIComponent(hubpw) : ""),
+      );
+    } catch (e) {
+      return showMsg(m, e instanceof TypeError ? tr("The hub did not answer. Try again.") : e.message, true);
+    }
+    showMsg(
+      m,
+      role == "backup"
+        ? tr("Saved as the backup network.")
+        : tr("Saved. The hub is restarting to join {network}.", { network: ssid }) +
+            " " +
+            (wifiHub
+              ? tr("Reconnect this device to that network, then open {address}.", { address: "http://" + wifiHub })
+              : tr("Reconnect this device to that network.")) +
+            " " +
+            (wifiNeedPw
+              ? tr(
+                  "If neither saved network works, the setup network comes back in about a minute, with the hub password as its password.",
+                )
+              : tr("If neither saved network works, the setup network comes back in about a minute.")),
+    );
+    $("wfPass").value = $("wfHubpw").value = $("wfHubpw2").value = "";
+    if (wifiNeedPw) {
+      wifiNeedPw = false;
+      $("wfPwBox").hidden = true;
+    }
+    if (role == "backup") scanWifi();
+  };
+  (window.viewHooks = window.viewHooks || []).push((view) => {
+    if (view == "wifi") scanWifi();
+    else clearTimeout(wifiTimer);
     if (view == "network") loadNet();
     if (view == "nvr") {
       loadNvr();

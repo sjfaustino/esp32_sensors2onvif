@@ -29,21 +29,22 @@
 <div class="view" id="view-overview" hidden><h1>Overview</h1>
 <section id="armPanel" class="armPanel" aria-live="polite"><div class="armHead"><span class="armIcon" id="armIcon" aria-hidden="true"></span><div><div class="armTitle" id="armTitle">…</div><div class="armSub" id="armState"></div></div></div>
 <div class="armBtns"><button id="armAway">Arm away</button><button id="armHome">Arm home</button><button id="disarmBtn">Disarm</button><select id="armFor" aria-label="How long a disarm lasts"></select></div>
-<p class="armSince" id="ovSince"></p></section>
-<p class="armDefault"><label>A disarm from Home Assistant lasts <select id="rearmDefault"></select></label></p>
+<p class="armSince" id="ovSince"></p>
+<p class="armDefault"><label>A disarm from Home Assistant lasts <select id="rearmDefault"></select></label></p></section>
 <div id="wizard" class="wizard" hidden><h2 id="wizTitle"></h2><div class="wizBar"><div id="wizDone"></div></div><p id="wizStep" class="wizStep"></p><p id="wizHelp" class="note"></p><p class="portForm"><button id="wizGo" class="primary"></button> <button id="wizLater">Hide for now</button></p></div>
 <div class="cards2">
 <section class="card amber"><h2 class="sec">Right now</h2><table class="info" id="ovNow"></table></section>
 <section class="card green"><h2 class="sec">Connections</h2><table class="info" id="ovInfo"></table></section>
 <section class="card purple" id="ovNodesBox"><h2 class="sec">Nodes</h2><div id="ovNodes"></div></section>
 </div>
-<p class="testRow" id="testRow"><button id="testAll">Test everything</button> <span class="note flush">a test alert along the whole path, checked step by step</span></p>
+<section class="card" id="testRow"><h2 class="sec">Test everything</h2><p class="testLine"><button id="testAll">Test everything</button> <span class="note flush">a test alert along the whole path, checked step by step</span></p></section>
 <section id="ovReadyBox" class="card" hidden><h2 class="sec">Ready to protect?</h2><p class="note">What still needs doing before the hub can be trusted. This list goes once everything is done, and comes back if something slips. <a href="#overview" id="wizBack">Show the steps one at a time</a></p><ul class="ready" id="ovReady"></ul></section>
 <section id="ovProdBox" class="card"><h2 class="sec">For production</h2><p class="note">Before the hub guards a home day to day: what only you can check, on the NVR. Not one of the steps above, so nothing counts as left until you choose.</p><ul class="ready" id="ovProd"></ul></section></div>
 <div class="view" id="view-walk" hidden><h1>Walk test</h1>
 <section class="card"><p class="note">Open this on your phone and walk the property. Every sensor that sees you shows here, with how strong its signal is and how long the hub took to hear it, and each node's light blinks green, yellow or red for its signal. Sensors still waiting at the end may not cover where you walked. The walk test lasts 10 minutes; alerts still reach the NVR meanwhile.</p>
 <div class="acts"><button id="walkStart" class="primary">Start on every node</button><button id="walkStop">Stop</button></div>
-<div class="portMsg" id="walkMsg"></div></section><div id="walkPlan"></div><table id="walkList" class="list"></table>
+<div class="portMsg" id="walkMsg"></div></section>
+<section class="card"><h2>Sensors heard</h2><div id="walkPlan"></div><table id="walkList" class="list fill"></table></section>
 <section class="card"><h2>What a node's light says</h2><p class="note">The same counts on a board whose light has one colour.</p>
 <table class="info"><tr><th class="left">After each report</th><td></td></tr>
 <tr><td>3 green blinks</td><td>Strong signal: a good place</td></tr>
@@ -59,16 +60,17 @@
 <div class="acts"><button id="tlOlder" aria-label="An older incident">&#9664;</button><select id="tlIncident" aria-label="Which incident"></select><button id="tlNewer" aria-label="A newer incident">&#9654;</button></div>
 <div class="acts"><select id="tlDays" aria-label="How far back"><option value="1">Over the last day</option><option value="7">Over the last week</option></select><label class="namesToggle"><input id="tlArmed" type="checkbox"> Only while armed</label><button id="tlRefresh">Refresh</button><button id="tlReport">Save report</button></div>
 <div class="portMsg" id="tlMsg"></div></section>
-<div id="tlNone"></div><div id="tlPlan"></div><p class="note" id="tlOff"></p><p class="note silentNote" id="tlSilent"></p>
+<section class="card"><h2>The path</h2><div id="tlNone"></div><div id="tlPlan"></div><p class="note" id="tlOff"></p><p class="note silentNote" id="tlSilent"></p>
 <div class="acts tlPlayer" id="tlPlayer" hidden><button id="tlPlay" class="primary">Play</button><input id="tlStep" type="range" min="0" max="0" value="0" aria-label="Step"><span id="tlAt"></span></div>
-<table id="tlList" class="list tlList"></table></div>
+<table id="tlList" class="list tlList fill"></table></section></div>
 <div class="view" id="view-plan" hidden><h1>Floor plan</h1>
 <section class="card"><p class="note">A picture of the property with each sensor where it is: red while it fires, amber with a problem, grey until it is first heard; or coloured by how well the hub hears each one, to see where the signal is weak. Any picture will do, such as a photo of a drawing or a screenshot of a map; it is made small enough for the hub. The walk test shows it too.</p>
 <div class="acts"><button id="planUpload" class="primary">Choose a picture</button><button id="planDelete" class="del">Delete the plan</button></div>
 <div class="acts"><select id="planSensor" aria-label="A sensor on the plan"></select><button id="planRemove">Take it off the plan</button></div>
-<div class="portMsg" id="planMsg"></div></section><p class="note" id="planHint"></p>
+<div class="portMsg" id="planMsg"></div></section>
+<section class="card"><h2>The plan</h2><p class="note" id="planHint"></p>
 <div class="acts"><select id="planShow" aria-label="What the spots show"><option value="state">Show what each sensor is doing</option><option value="signal">Show how well the hub hears each one</option></select></div>
-<div class="planKey" id="planKey" hidden></div><div id="planBox"></div></div>
+<div class="planKey" id="planKey" hidden></div><div id="planBox"></div></section></div>
 <div class="view" id="view-sensor" hidden><h1 id="snTitle">Sensor</h1>
 <section class="card"><table class="info" id="snFacts"></table>
 <p class="portForm"><button id="snTest">Send a test alert</button> <a href="#sensors">Alert settings and pictures</a></p><div class="portMsg" id="snMsg"></div></section>
@@ -96,7 +98,16 @@
 <label class="netRow"><span>MAC address</span><input id="netMac" disabled></label>
 <div class="acts"><button id="saveNet" class="primary">Save</button></div>
 <div class="portMsg" id="netMsg"></div></section></div>
-<div class="view" id="view-wifi" hidden><h1>Wi-Fi</h1><iframe id="netFrame" title="Wi-Fi settings"></iframe></div>
+<div class="view" id="view-wifi" hidden><h1>Wi-Fi</h1>
+<section class="card"><h2>Wi-Fi networks</h2><p class="note" id="wfState">Looking for networks...</p>
+<label class="netRow"><span>Network</span><select id="wfList"></select></label>
+<label class="netRow"><span>Or type its name</span><input id="wfName" maxlength="32" autocomplete="off" autocapitalize="none"></label>
+<label class="netRow"><span>Password</span><input id="wfPass" type="password" maxlength="63" autocomplete="off" placeholder="Empty for an open or already saved network"></label>
+<label class="netRow"><span>Use as</span><select id="wfRole"><option value="main">Main network</option><option value="backup">Backup network</option></select></label>
+<div id="wfPwBox" hidden><p class="note">This hub has no password yet. Choose one: it guards the hub's page, the NVR's login and this setup network.</p>
+<label class="netRow"><span>Hub password</span><input id="wfHubpw" type="password" maxlength="63" autocomplete="new-password" placeholder="8 to 63 characters"></label>
+<label class="netRow"><span>The hub password again</span><input id="wfHubpw2" type="password" maxlength="63" autocomplete="new-password"></label></div>
+<div class="acts"><button id="wfSave" class="primary">Save</button></div><div class="portMsg" id="wfMsg"></div></section></div>
 <div class="view" id="view-onvif" hidden><h1>ONVIF</h1>
 <section class="card" data-save="saveOnvif"><h2>Port</h2>
 <label class="netRow"><span>ONVIF port</span><input id="onvifPort" type="number" min="1" max="65535"></label>
@@ -157,8 +168,8 @@
 <div class="acts"><button id="nvrTest" class="primary">Test it</button></div></section></div>
 <div class="view" id="view-live" hidden><h1>Live video</h1><section class="card"><div class="portMsg" id="liveMsg"></div><img id="liveImg" alt="The picture the hub is sending" class="liveImg off"><div class="portMsg" id="liveFile"></div></section></div>
 <div class="view" id="view-events" hidden><h1>Events</h1>
-<div class="filters"><span>Show</span><select id="evSensor" aria-label="Which sensor"><option value="">every sensor and the hub</option></select><select id="evKind" aria-label="Which events"><option value="">every event</option><option value="alerts">alerts</option><option value="problems">problems</option><option value="hub">the hub's own</option></select><span class="grow"></span><a class="btn" href="/api/events.csv" download="hub-events.csv">Download the full history (CSV)</a></div>
-<table id="evTable" class="list"></table><div id="evNone"></div><p class="more"><button id="evMore" hidden>Show more</button></p></div>
+<section class="card"><h2>The history</h2><div class="filters"><span>Show</span><select id="evSensor" aria-label="Which sensor"><option value="">every sensor and the hub</option></select><select id="evKind" aria-label="Which events"><option value="">every event</option><option value="alerts">alerts</option><option value="problems">problems</option><option value="hub">the hub's own</option></select><span class="grow"></span><a class="btn" href="/api/events.csv" download="hub-events.csv">Download the full history (CSV)</a></div>
+<table id="evTable" class="list fill"></table><div id="evNone"></div><p class="more"><button id="evMore" hidden>Show more</button></p></section></div>
 <div class="view" id="view-notify" hidden><h1>Notifications</h1>
 <section class="card" data-save="saveHook"><h2>Where to send</h2>
 <p class="note">An ntfy or Gotify server on your network passes each message on to your phone; a Home Assistant webhook or Node-RED can act on it. Use http:// and an IP address: https and names are not supported, so a service on the internet needs a server on your network in between.</p>
@@ -264,13 +275,13 @@
 <div class="view" id="view-sensors" hidden>
 <h1>Sensors</h1>
 <datalist id="camNames"></datalist>
-<div id="usage"></div><div class="bar"><div id="fill"></div></div>
+<section class="card"><h2 class="sec">Picture storage</h2><div id="usage"></div><div class="bar"><div id="fill"></div></div>
+<p class="portForm"><button id="makeThumbs">Create missing thumbnails</button></p>
+<label class="namesToggle"><input id="showNames" type="checkbox"> Show the file names, as the file manager and downloads use them</label></section>
 <div id="msg"></div>
 <section class="card"><h2 class="sec">All clear picture</h2><div id="clear"></div></section>
-<p class="portForm"><input id="mac" type="text" placeholder="AA:BB:CC:DD:EE:01" size="20" aria-label="MAC address of a node to add"> <button id="addNode">Add node</button></p>
+<section class="card"><h2 class="sec">Add a node by its address</h2><p class="portForm"><input id="mac" type="text" placeholder="AA:BB:CC:DD:EE:01" size="20" aria-label="MAC address of a node to add"> <button id="addNode">Add node</button></p></section>
 <div id="tree"></div>
-<p class="portForm"><button id="makeThumbs">Create missing thumbnails</button></p>
-<label class="namesToggle"><input id="showNames" type="checkbox"> Show the file names, as the file manager and downloads use them</label>
 </div></main></div>
 <div id="unsaved" class="unsaved" role="region" aria-label="Changes not saved" hidden><span>Changes not saved</span><button id="unsavedDiscard">Discard</button><button id="unsavedSave" class="primary">Save</button></div>
 <div id="toast" class="toast" role="status" hidden></div>

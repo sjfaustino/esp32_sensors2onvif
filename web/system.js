@@ -163,10 +163,13 @@
     }
   }
   function showHistory(hours) {
-    const key = JSON.stringify(hours);
-    if (key == historyShown) return; // refreshed every 5 s; drawn again only when it changed
+    const box = $("devHistory"),
+      // As wide as the card, at the scale the charts were drawn before (480 pixels for 320), so the words and the height
+      // stay as they were; until it is shown, 320.
+      wide = Math.max(320, Math.floor(box.clientWidth / 1.5));
+    const key = JSON.stringify(hours) + wide;
+    if (key == historyShown) return; // refreshed every 5 s; drawn again only when it or the card's width changed
     historyShown = key;
-    const box = $("devHistory");
     if (!hours.length) {
       box.replaceChildren(
         el("p", { className: "note", textContent: tr("Nothing yet: the hub keeps it once its clock is set.") }),
@@ -175,7 +178,7 @@
     }
     const last = hours[hours.length - 1][0],
       first = last - 167 * 3600;
-    const W = 320,
+    const W = wide,
       H = 70,
       L = 46; // room for "-90 dBm"
     const day = (t) => new Date(t * 1000).toLocaleDateString([], { weekday: "short" });

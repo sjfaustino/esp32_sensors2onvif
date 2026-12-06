@@ -1040,15 +1040,22 @@ def test_every_page_opens(browser):
     page.close()
 
 
-def test_the_wifi_page_frames_the_setup_page(page):
-    # The hub's own frame still works under the rule that no other site may frame its pages.
+def test_the_wifi_page_asks_as_the_setup_page_does(page):
+    """The Wi-Fi page asks what the setup page asks, in the pages' own look: the networks the hub sees, which to join,
+    and as the main network or the backup."""
     page.goto(URL + '#wifi')
-    try:
-        page.frame_locator('#netFrame').locator('h1').wait_for(timeout=5000)
-        title = page.frame_locator('#netFrame').locator('h1').text_content()
-    except Exception as e:
-        title = str(e).splitlines()[0]
-    check('the Wi-Fi page shows the setup page in its frame', title == 'Hub Wi-Fi setup', title)
+    check('the Wi-Fi page lists the networks the hub sees', page_wait(page, lambda: page.locator('#wfList option').count() > 0),
+          page.text_content('#view-wifi'))
+    check('in a card, not a frame', page.locator('#view-wifi section.card h2').count() == 1 and page.locator('#view-wifi iframe').count() == 0)
+    check('and says which networks are saved', page.text_content('#wfState') not in ('', 'Looking for networks...'), page.text_content('#wfState'))
+    page.fill('#wfName', 'want-backup')  # the PC build takes this one, as a backup only
+    page.click('#wfSave')
+    check('the main network or the backup is chosen there, and a refusal said',
+          page_wait(page, lambda: 'could not save' in page.text_content('#wfMsg')), page.text_content('#wfMsg'))
+    page.select_option('#wfRole', 'backup')
+    page.click('#wfSave')
+    check('a backup network is saved from it', page_wait(page, lambda: 'Saved as the backup network' in page.text_content('#wfMsg')),
+          page.text_content('#wfMsg'))
 
 
 def test_dark_and_narrow(browser):
@@ -1428,7 +1435,7 @@ def page_cases(nvr, storage):
         ('a_test_alert_asks_whether_the_nvr_recorded_it', on_page(test_a_test_alert_asks_whether_the_nvr_recorded_it)),
         ('the_production_list_keeps_what_only_a_person_can_check', on_page(test_the_production_list_keeps_what_only_a_person_can_check)),
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
-        ('the_wifi_page_frames_the_setup_page', on_page(test_the_wifi_page_frames_the_setup_page)),
+        ('the_wifi_page_asks_as_the_setup_page_does', on_page(test_the_wifi_page_asks_as_the_setup_page_does)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
         ('the_look_and_the_nodes_card', on_page(test_the_look_and_the_nodes_card)),
         ('a_hidden_field_can_be_shown', on_page(test_a_hidden_field_can_be_shown)),

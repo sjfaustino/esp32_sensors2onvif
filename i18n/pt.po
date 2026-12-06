@@ -603,8 +603,6 @@ msgstr "Que eventos"
 msgid "Which sensor"
 msgstr "Que sensor"
 
-msgid "Wi-Fi settings"
-msgstr "Definições de Wi-Fi"
 
 msgid "With it, the hub checks that the NVR listens and records each alert, and plays again any alert it missed."
 msgstr "Com ele, a central confirma que o NVR ouve e grava cada alerta, e repete qualquer alerta que tenha perdido."
@@ -5355,3 +5353,21 @@ msgstr "{0} compilação {1}"
 
 msgid "{0} build {1}"
 msgstr "{0} compilação {1}"
+
+msgid "Add a node by its address"
+msgstr "Adicionar um nó pelo seu endereço"
+
+msgid "Picture storage"
+msgstr "Espaço das imagens"
+
+msgid "Sensors heard"
+msgstr "Sensores ouvidos"
+
+msgid "The history"
+msgstr "O histórico"
+
+msgid "The plan"
+msgstr "A planta"
+
+msgid "Wi-Fi networks"
+msgstr "Redes Wi-Fi"

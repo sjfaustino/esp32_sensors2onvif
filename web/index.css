@@ -416,6 +416,9 @@ summary {
   margin: 8px 0;
   white-space: pre-wrap;
 }
+#msg:empty {
+  display: none; /* no gap between the cards until there is something to say */
+}
 #msg.err {
   color: var(--danger);
 }
@@ -591,11 +594,6 @@ main {
 .info td {
   overflow-wrap: break-word; /* a long address breaks where it must, words only between them, and a label stays whole */
 }
-#netFrame {
-  width: 100%;
-  height: 620px;
-  border: 0;
-}
 input[type="number"] {
   font: inherit;
   padding: 4px 8px;
@@ -710,6 +708,9 @@ h2.sub {
 }
 .ready a {
   margin-left: 6px;
+}
+.ready .hint {
+  margin-left: 0; /* under its item, not under a field as on a form */
 }
 #walkList td {
   padding: 4px 8px 4px 0;
@@ -896,6 +897,9 @@ svg.chart {
   max-width: 480px;
   font-size: 9px;
 }
+.healthChart svg.chart {
+  max-width: none; /* Device info's week: drawn as wide as its card */
+}
 svg.chart .grid {
   stroke: var(--chart-grid);
 }
@@ -925,12 +929,21 @@ details.ledKey summary {
   cursor: pointer;
   color: var(--muted-text);
 }
+/* Device info's week: each chart in a box of its own, with its title, so one is not read as part of the next. */
 figure.healthChart {
-  margin: 0 0 12px;
+  margin: 0 0 16px;
+  padding: 10px 12px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+figure.healthChart:last-child {
+  margin-bottom: 0;
 }
 figure.healthChart figcaption {
   font-size: 13px;
-  color: var(--muted-text);
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 2px;
 }
 dialog.guide {
   max-width: min(92vw, 560px);
@@ -1171,10 +1184,11 @@ button.primary {
 .armSince:empty {
   display: none;
 }
+/* Inside the arm panel, under what it says: how long a disarm from Home Assistant lasts. */
 .armDefault {
   font-size: 14px;
   color: var(--muted-text);
-  margin: 0 0 16px;
+  margin: 12px 0 0;
 }
 
 /* The Overview's cards: what is happening now and what the hub is connected to, in rows of a label and a value. */
@@ -1203,12 +1217,12 @@ button.primary {
   color: var(--muted-text);
   margin: 0 0 4px;
 }
-.testRow {
+.testLine {
   display: flex;
   gap: 10px;
   align-items: center;
   flex-wrap: wrap;
-  margin: 0 0 16px;
+  margin: 0;
 }
 .ready .yes {
   color: var(--ok-text);
@@ -1791,6 +1805,14 @@ table.list td:first-child {
   overflow-x: auto;
   white-space: nowrap;
 }
+/* A list that is the card's own content, as the history: the card's whole width, but for a phone, where it scrolls. */
+@media (min-width: 641px) {
+  .view > .card table.list.fill {
+    display: table;
+    width: 100%;
+    white-space: normal;
+  }
+}
 table.list tr.explains:hover td {
   background: var(--hover-bg);
 }
@@ -2093,6 +2115,10 @@ main {
 .pwBox {
   position: relative;
   display: inline-block;
+}
+.netRow .pwBox {
+  width: auto; /* not a row's label, though a span too */
+  flex: initial;
 }
 .pwBox input {
   padding-right: 34px;
