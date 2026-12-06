@@ -872,9 +872,11 @@ ul.explained {
 ul.explained li {
   margin-bottom: 6px;
 }
+/* A sensor's week: its own width, its days beside their hours, not the page's full width as other tables. */
 table.week {
   border-collapse: collapse;
   font-size: 11px;
+  width: auto;
 }
 table.week th {
   font-weight: normal;
