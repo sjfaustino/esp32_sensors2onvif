@@ -49,6 +49,7 @@ const char* camEventName(uint8_t kind, bool active, bool delayed) {
     case CAM_EVENT_SIGNAL_DROPPED: return "signal dropped";
     case CAM_EVENT_NETWORKS_SWAPPED: return "networks swapped";
     case CAM_EVENT_HEARD_AGAIN: return "heard again";
+    case CAM_EVENT_HISTORY_CLEARED: return "history cleared";
     default: return !active ? "clear" : delayed ? "delayed alert" : "alert";
   }
 }
@@ -106,6 +107,9 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
     case CAM_EVENT_SILENT:
       return headed("🔇", camText("{0} went silent", {who}), camText("Not heard for a while. Check its battery, or whether it was moved."));
     case CAM_EVENT_HEARD_AGAIN: return headed("✅", camText("{0} is heard again", {who}));
+    case CAM_EVENT_HISTORY_CLEARED:
+      return headed("🗑️", camText("The event history was cleared"),
+                    camText("Every event before this one was deleted, from {0}.", {fromText(detail)}));
     case CAM_EVENT_LOW_BATTERY: return headed("🔋", camText("{0}: low battery", {who}), camText("Replace or charge it soon."));
     case CAM_EVENT_BATTERY_RUNNING_OUT: return headed("🔋", camText("{0}: battery running out", {who}), camText("It will run out within a week."));
     case CAM_EVENT_WEAK_SIGNAL:
@@ -438,6 +442,19 @@ void CamEventLog::add(const CamEvent& e) {
   // First, so an event shown is one that will be saved; only without even the room kept at the start is it not.
   if (pending_.size() + CAM_EVENT_RECORD <= pending_.capacity()) pending_.append((const char*)r, sizeof(r));
   remember(e);
+}
+
+bool CamEventLog::clear() {
+  bool ok = true;
+  for (const char* name : {LOG_OLD, LOG})
+    if (storage_.exists(name)) ok = storage_.removeTree(name) && ok;
+  count_ = next_ = 0;
+  pending_.clear();
+  oldBytes_ = curBytes_ = 0;
+  oldRecords_ = allRecords_ = 0;
+  rotations_ += 2;  // each log a scan was reading is gone
+  saveFailed_ = false;
+  return ok;
 }
 
 bool CamEventLog::save(bool downloading) {

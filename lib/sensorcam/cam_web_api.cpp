@@ -80,6 +80,7 @@ const CamWeb::Route* CamWeb::routes(size_t& count) {
       {"POST", "/api/reboot", &CamWeb::postReboot, LOGIN},
       {"POST", "/api/reset", &CamWeb::postReset, LOGIN},
       {"POST", "/api/newkeys", &CamWeb::postNewkeys, LOGIN},
+      {"POST", "/api/history/clear", &CamWeb::postHistoryClear, LOGIN},
       {"GET", "/api/alerts", &CamWeb::getAlerts, LOGIN},
       {"POST", "/api/alerts", &CamWeb::postAlerts, LOGIN},
       {"POST", "/api/backup", &CamWeb::postBackup, LOGIN},

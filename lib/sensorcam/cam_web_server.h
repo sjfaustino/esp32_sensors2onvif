@@ -210,6 +210,7 @@ class CamWeb {
   void postMqtt(const ApiRequest& r);
   void postNetwork(const ApiRequest& r);
   void postNewkeys(const ApiRequest& r);
+  void postHistoryClear(const ApiRequest& r);
   void postNodeSettings(const ApiRequest& r);
   void postNodeHardware(const ApiRequest& r);
   void postNodeHardwareKeep(const ApiRequest& r);

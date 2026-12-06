@@ -123,6 +123,19 @@
         location.reload(),
       );
   };
+  $("clearHistory").onclick = async () => {
+    if (
+      await ask(
+        tr("Every event is deleted, for good: alerts, problems and the hub's own. The Timeline starts empty."),
+        {
+          title: tr("Clear the event history?"),
+          ok: tr("Clear the history"),
+          danger: true,
+        },
+      )
+    )
+      sysAction("/api/history/clear", "confirm=yes", tr("The event history is cleared."));
+  };
   $("resetAll").onclick = async () => {
     if (
       await ask(

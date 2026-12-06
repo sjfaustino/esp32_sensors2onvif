@@ -348,6 +348,15 @@ void CamWeb::postNewkeys(const ApiRequest& r) {
     c.out = saved(chip_->maintenance("newkeys"), "could not do that");
 }
 
+// Every event deleted, as during development; its first event then says so, so it never goes unseen.
+void CamWeb::postHistoryClear(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  if (r.field("confirm") != "yes")
+    c.out = jsonFail(400, "not confirmed");  // the history is the record of what happened, so a stray request must not do it
+  else
+    c.out = saved(alarm_.clearHistory("the web page"), "could not clear the history; storage refused it");
+}
+
 void CamWeb::getAlerts(const ApiRequest& r) {
   HttpConn& c = r.c;
   c.out = jsonOk(jsonObject([&](CamJson& j) { j.flag("alarm", alarm_.healthAlarm()); }));

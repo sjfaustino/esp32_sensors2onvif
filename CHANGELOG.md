@@ -7,6 +7,9 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **Clear the event history**, in Maintenance's Danger zone, asks first and deletes every event, on storage and in
+  memory. The first event left, **history cleared**, says when and from where, and is sent as the hub's events are, so
+  clearing it never goes unseen.
 - Notifications go to a Telegram chat too, straight over https: the same messages, chosen the same way, from a queue of
   their own. **Find my chat** lists the chats that wrote to the bot. Alerts and problems come with a sound, news and the
   daily check without; Telegram's request to wait is kept. The hub sends from a task on its second core, so a slow or

@@ -135,6 +135,10 @@
         "Nothing to do if it stays heard. If it keeps going silent, check its battery and its signal on the node's page.",
       ),
     ],
+    31: [
+      tr("The event history was cleared on the Maintenance page: every event before this one was deleted."),
+      tr("If nobody you know did it, someone with the hub password may be hiding what happened: change the password."),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)

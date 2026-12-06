@@ -44,6 +44,7 @@ enum CamEventKind : uint8_t {
   CAM_EVENT_SIGNAL_DROPPED = 28,       // a node's signal, for hours, is far below its usual over the week before
   CAM_EVENT_NETWORKS_SWAPPED = 29,     // a hub event: the backup Wi-Fi network became the main one, as the NVR is on it; the detail names it
   CAM_EVENT_HEARD_AGAIN = 30,          // a sensor that had gone silent reported again: with "went silent", when it could not see
+  CAM_EVENT_HISTORY_CLEARED = 31,      // the event history was cleared, from where in the detail: always the first left
   CAM_EVENT_KIND_COUNT                 // not a kind: one more than the last, so code can go through them all
 };
 // The one name for each event, used by the history, the CSV file, the web page and the webhook.
@@ -143,6 +144,9 @@ class CamEventLog {
   // Adds what is waiting to the log; no roll-over while downloading. When storage refuses, the older log is dropped and
   // the save retried once. False if it still fails: the events stay waiting.
   bool save(bool downloading);
+  // Every event gone, on storage and in memory, as asked on the Maintenance page. A scan or download under way stops,
+  // as when its log is gone. False when storage would not remove a log.
+  bool clear();
   bool waiting() const { return !pending_.empty(); }
   bool saveFailed() const { return saveFailed_; }
   int count() const { return count_; }

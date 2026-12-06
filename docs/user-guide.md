@@ -623,7 +623,9 @@ the upload's progress, downloads and restores a settings backup, and makes and r
 passphrase you choose. When a newer release is out, **Firmware update** says so, with a link to what is new and to
 the file for this hub's board, to download and drop in. The browser asks GitHub at most once a day; the hub itself never
 reaches the internet. What stops the hub or cannot be undone is together at the foot, under **Danger zone**: restarting
-the hub now, making new keys, and resetting the settings; each asks first.
+the hub now, making new keys, clearing the event history, and resetting the settings; each asks first. Clearing the
+history deletes every event, alerts, problems and the hub's own; the first event left, **history cleared**, says when and
+from where, and is sent as the hub's events are, so clearing it never goes unseen.
 A scheduled restart waits while an alert is on, so it never cuts an NVR record short; if the alert has not ended within
 30 minutes, that restart is skipped until the next time.
 The hub takes only firmware signed with the project's key, as each release's `.bin` is, so the hub password alone

@@ -5291,3 +5291,45 @@ msgstr "{n} recusadas ({why})"
 
 msgid "report {n}"
 msgstr "relatório {n}"
+
+msgid "Clear the event history"
+msgstr "Apagar o histórico de eventos"
+
+msgid "Clear the history"
+msgstr "Apagar o histórico"
+
+msgid "Deletes every event: alerts, problems and the hub's own. The first event left says it was cleared, and when, and is sent as the hub's events are, so clearing it never goes unseen."
+msgstr "Apaga todos os eventos: alertas, problemas e os do próprio hub. O primeiro evento que fica diz que foi apagado, e quando, e é enviado como os eventos do hub, por isso apagá-lo nunca passa despercebido."
+
+msgid "Clear the event history?"
+msgstr "Apagar o histórico de eventos?"
+
+msgid "Every event is deleted, for good: alerts, problems and the hub's own. The Timeline starts empty."
+msgstr "Todos os eventos são apagados, de vez: alertas, problemas e os do próprio hub. A Cronologia começa vazia."
+
+msgid "The event history is cleared."
+msgstr "O histórico de eventos foi apagado."
+
+msgid "could not clear the history; storage refused it"
+msgstr "não foi possível apagar o histórico; o armazenamento recusou"
+
+msgid "history cleared"
+msgstr "histórico apagado"
+
+msgctxt "message"
+msgid "Every event before this one was deleted, from {0}."
+msgstr "Todos os eventos anteriores a este foram apagados, a partir de {0}."
+
+msgctxt "message"
+msgid "The event history was cleared"
+msgstr "O histórico de eventos foi apagado"
+
+msgctxt "message"
+msgid "history cleared"
+msgstr "histórico apagado"
+
+msgid "The event history was cleared on the Maintenance page: every event before this one was deleted."
+msgstr "O histórico de eventos foi apagado na página Manutenção: todos os eventos anteriores a este foram apagados."
+
+msgid "If nobody you know did it, someone with the hub password may be hiding what happened: change the password."
+msgstr "Se ninguém que conhece o fez, alguém com a palavra-passe do hub pode estar a esconder o que aconteceu: mude a palavra-passe."

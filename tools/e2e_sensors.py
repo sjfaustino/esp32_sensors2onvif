@@ -864,3 +864,25 @@ def a_sealed_backup(s):
     check('a backup that is not sealed is refused', api('POST', '/api/restore', b'sensorcam-backup 1\nnet.name=hub\n')[0] == 400)
     check('other files are refused as a backup', api('POST', '/api/restore', b'hello')[0] == 400)
     check('restore needs the web password', api('POST', '/api/restore', sealed, auth=False, headers=backup_key(sealed))[0] == 401)
+
+
+@case(pc=True)
+def the_history_can_be_cleared(s):
+    """During development the event history can be cleared on the Maintenance page: every event goes, on storage and in
+    memory, and the first left says so, as a hub event, so it never goes unseen."""
+    get(f'/sensor?{sid(1)}')
+    clear(1)
+    check('there are events to clear', len(json.loads(get('/events')[1])) > 1)
+    check('it is not cleared without being confirmed', api('POST', '/api/history/clear', 'x=1')[0] == 400)
+    check('nor without the web password', api('POST', '/api/history/clear', 'confirm=yes', auth=False)[0] == 401)
+    check('confirmed, it is cleared', api('POST', '/api/history/clear', 'confirm=yes')[0] == 200)
+    events = json.loads(get('/events')[1])
+    check('every event is gone but the one saying so, from the hub', len(events) == 1 and events[0]['kind'] == 31
+          and events[0]['event'] == 'history cleared' and events[0]['sensor'] == 'hub', events)
+    csv = api('GET', '/api/events.csv')[1].decode()
+    check('the download has nothing older either', csv.count('\n') <= 2 and 'history cleared' in csv, csv[:300])
+    s.restart()
+    events = json.loads(get('/events')[1])
+    check('and after a restart it stays cleared', [e['kind'] for e in events if e['kind'] != 7] [-1:] == [31] and
+          not any(e['kind'] == 0 for e in events), [e['event'] for e in events])
+

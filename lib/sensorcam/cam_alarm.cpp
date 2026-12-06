@@ -133,6 +133,12 @@ void CamAlarm::logEvent(int id, const S2oReport& r, bool delayed, CamEventKind k
 }
 
 // The hub's own events: in the history as sensor "hub", and sent as node problems.
+bool CamAlarm::clearHistory(const std::string& from) {
+  bool ok = log_.clear();
+  hubEvent(CAM_EVENT_HISTORY_CLEARED, from, S2O_AGE_UNKNOWN, camEventMessage(CAM_EVENT_HISTORY_CLEARED, cfg_.hostName, from, S2O_AGE_UNKNOWN, false));
+  return ok;
+}
+
 void CamAlarm::hubEvent(CamEventKind kind, const std::string& detail, uint32_t offS, const std::string& message, bool flag) {
   if (chip_->wallTime() < CAM_CLOCK_VALID_AFTER && millis_() - beganAt_ < CAM_START_CLOCK_WAIT_MS && early_.size() < CAM_EARLY_EVENTS) {
     early_.push_back(EarlyEvent{detail, flag, kind, offS, millis_()});

@@ -233,6 +233,7 @@
 <section class="card danger"><h2>Danger zone</h2>
 <div class="dangerRow"><div><b>Restart the hub</b><p>The video stops, and the NVR records nothing, until it has started again.</p></div><button id="rebootNow" class="del">Restart the hub</button></div>
 <div class="dangerRow"><div><b>Make new keys</b><p>A new ESP-NOW key, pairing key, sensor token and snapshot address, then a restart. Every node must be set up or paired again, HTTP sensors need the new token, and ONVIF clients the new snapshot address. Use it if a key may have got out.</p></div><button id="newKeys" class="del">Make new keys</button></div>
+<div class="dangerRow"><div><b>Clear the event history</b><p>Deletes every event: alerts, problems and the hub's own. The first event left says it was cleared, and when, and is sent as the hub's events are, so clearing it never goes unseen.</p></div><button id="clearHistory" class="del">Clear the history</button></div>
 <div class="dangerRow"><div><b>Reset the settings</b><p>Erases the saved Wi-Fi networks, ports, name, hub password, fixed address, time, notification and MQTT settings, and arms the hub. Pictures, sensor nodes, and the ESP-NOW key and token that sensors use, are kept.</p></div><button id="resetAll" class="del">Reset settings</button></div>
 <div class="portMsg" id="sysMsg"></div></section></div>
 <div class="view" id="view-time" hidden><h1>Time</h1>
