@@ -114,6 +114,7 @@ void CamWebhookSender::queue(const std::string& title, int priority, const std::
 }
 
 void CamWebhookSender::tick(uint32_t now, bool mayConnect) {
+  now_ = now;
   bool started = online_ && post_.idle() && hooks_.ready(now) && mayConnect;
   if (started) start(now);
   telegramTick(now, mayConnect && !started);  // one new socket a pass
@@ -140,6 +141,14 @@ bool CamWebhookSender::queuePhoto(const std::string& caption, const std::string&
   }
 }
 
+bool CamWebhookSender::checkNow() {
+  if (!link_ || !check_.on()) return false;
+  check_.sendNow();
+  return true;
+}
+
+bool CamWebhookSender::notProtecting(uint32_t now) const { return cfg_.storageFailed || events_.nvrIp().empty() || !events_.nvrListening(now); }
+
 bool CamWebhookSender::findChats() {
   if (!link_ || settings_.telegramToken.empty()) return false;
   findWanted_ = true;
@@ -158,6 +167,10 @@ void CamWebhookSender::telegramTick(uint32_t now, bool mayConnect) {
       if (!link_->result(status, answer)) return;
       TelegramAsk was = tgAsk_;
       tgAsk_ = TG_NONE;
+      if (was == TG_CHECK) {
+        check_.finished(now, status, chip_->wallTime());
+        return;
+      }
       if (was == TG_FIND) {
         std::vector<CamTelegramChat> chats;
         if (status == 200 && camTelegramChats(answer, chats))
@@ -179,7 +192,19 @@ void CamWebhookSender::telegramTick(uint32_t now, bool mayConnect) {
       tg_.noteResult(r.result, chip_->wallTime());
       return;
     }
-    if (!online_ || !mayConnect || settings_.telegramToken.empty()) return;
+    if (!online_ || !mayConnect) return;
+    // The outside check, when no Telegram message is ready to go: one that is waits for no check-in, and a check-in
+    // waits at most for the messages ready before it.
+    bool messageReady = telegramOn() && tg_.ready(now);
+    bool problem = notProtecting(now);
+    if (!messageReady && !findWanted_ && check_.due(now, problem)) {
+      if (link_->fetch(check_.address(problem), CamCheckIn::TIMEOUT_MS)) {
+        check_.started(now, problem);
+        tgAsk_ = TG_CHECK;
+      }
+      return;
+    }
+    if (settings_.telegramToken.empty()) return;
     if (findWanted_) {
       findWanted_ = false;
       if (link_->send(camTelegramPath(settings_.telegramToken, "getUpdates"), camTelegramUpdatesAsk(), "application/json")) tgAsk_ = TG_FIND;
@@ -258,6 +283,12 @@ std::string CamWebhookSender::pageJson() {
     j.num("waiting", tg_.count()).num("dropped", tg_.dropped()).str("find", findResult_).array("chats");
     for (const CamTelegramChat& c : chats_) j.object().str("id", c.id).str("name", c.name).end();
     j.end().end();
+    // The outside check: whether an address is saved (never the address), how often, and how the last call went.
+    const CamCheckIn& k = check_;
+    bool kClock = k.lastAt() >= CAM_CLOCK_VALID_AFTER;
+    j.object("check").flag("set", k.on()).num("every", w.checkEveryMin).flag("link", link_ != nullptr).str("last", k.result());
+    j.str("lastAt", kClock, kClock ? iso(k.lastAt()) : std::string()).flag("ok", k.lastOk()).flag("problem", k.lastProblem());
+    j.num("agoS", k.sentAny() && !k.busy(), (long long)((now_ - k.lastMs()) / 1000)).end();
   });
 }
 
@@ -305,6 +336,7 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
     d.stackLeast = work.health.stackLeast;
     uint32_t backupS = 0;
     if (!cfg_.radio || !cfg_.radio->onBackupNetwork(d.backupNetwork, backupS)) d.backupNetwork.clear();
+    if (check_.on() && check_.sentAny() && !check_.busy() && !check_.lastOk()) d.outsideFailing = check_.result();
     // The last test as the hub keeps it, too, which outlasts the events kept in memory, so a reminder is not sent early.
     time_t kept = alarm_.lastTestAt();
     if (kept >= CAM_CLOCK_VALID_AFTER && kept <= t && (d.testAgoS < 0 || (long long)(t - kept) < d.testAgoS)) d.testAgoS = (long long)(t - kept);
@@ -358,7 +390,8 @@ void CamWebhookSender::dailyFinish(DailyWork& work) {
           j.num("stackLeast", d.stackLeast != 0, d.stackLeast).str("backupNetwork", !d.backupNetwork.empty(), d.backupNetwork);
           j.array("photosFailed");
           for (const std::string& p : d.photosFailed) j.str(p);
-          j.end().str("nvr", !d.nvr.empty(), d.nvr).str("message", message);
+          j.end().str("nvr", !d.nvr.empty(), d.nvr).str("outsideFailing", !d.outsideFailing.empty(), d.outsideFailing);
+          j.str("message", message);
         }));
   chip_->healthDayStart();  // told: the next daily check tells the low from here
 }

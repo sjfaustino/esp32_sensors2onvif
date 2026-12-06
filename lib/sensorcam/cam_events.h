@@ -72,6 +72,8 @@ struct CamDailyCheck {
   std::string backupNetwork;              // the backup Wi-Fi network the hub is on; empty on the main one
   std::string nvr;                        // what the NVR's own log and disk say, worded (camNvrDailyText); empty when not read
   std::vector<std::string> photosFailed;  // as "D11, 2 times: could not reach the camera", since the last daily check
+  // The outside check (cam_checkin.h), when one is set and its last call did not get through: why, in English.
+  std::string outsideFailing;
 };
 std::string camDailyMessage(const CamDailyCheck& d);
 

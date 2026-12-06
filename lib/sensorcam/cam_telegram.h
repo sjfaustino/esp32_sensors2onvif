@@ -37,12 +37,15 @@ struct CamTelegramChat {
 };
 bool camTelegramChats(const std::string& body, std::vector<CamTelegramChat>& out);
 
-// HTTPS to Telegram, by the board: one request at a time, taken by send and answered through result.
+// HTTPS to Telegram, by the board: one request at a time, taken by send and answered through result. The outside
+// check's calls (cam_checkin.h) go the same way, by fetch, between Telegram's messages.
 class CamTelegramLink {
  public:
   virtual ~CamTelegramLink() = default;
   // Starts a POST of body, of that content type, to path at Telegram. False while another is under way.
   virtual bool send(const std::string& path, const std::string& body, const std::string& type) = 0;
+  // Starts a GET of a whole http:// or https:// address, given up after timeoutMs. False while another is under way.
+  virtual bool fetch(const std::string& url, uint32_t timeoutMs) = 0;
   // True once the request has ended, with its status (0 when it could not connect or had no answer) and answer.
   virtual bool result(int& status, std::string& answer) = 0;
   // A request is under way, so a network socket is in use.

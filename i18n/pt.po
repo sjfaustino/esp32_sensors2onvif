@@ -5371,3 +5371,102 @@ msgstr "A planta"
 
 msgid "Wi-Fi networks"
 msgstr "Redes Wi-Fi"
+
+msgid "1 minute"
+msgstr "1 minuto"
+
+msgid "2 minutes"
+msgstr "2 minutos"
+
+msgid "5 minutes"
+msgstr "5 minutos"
+
+msgid "10 minutes"
+msgstr "10 minutos"
+
+msgid "15 minutes"
+msgstr "15 minutos"
+
+msgid "A hub that is unplugged, stolen, broken or cut off cannot say so itself. With this, it calls a check-in service every few minutes, and the service tells you, from outside, when the calls stop. While the hub is not protecting, it tells the service something is wrong, so you hear of that too. With healthchecks.io, free: make a check with a period of 5 minutes and a grace of 10, add its Telegram integration, and paste the check's address here."
+msgstr "Uma central desligada, roubada, avariada ou isolada não o consegue dizer. Com isto, ela chama um serviço de verificação a cada poucos minutos, e o serviço avisa-o, de fora, quando as chamadas param. Enquanto a central não está a proteger, diz ao serviço que algo está mal, para que também saiba disso. Com o healthchecks.io, gratuito: crie uma verificação com um período de 5 minutos e uma tolerância de 10, adicione a sua integração com o Telegram e cole aqui o endereço da verificação."
+
+msgid "Check's address"
+msgstr "Endereço da verificação"
+
+msgid "Every"
+msgstr "A cada"
+
+msgid "Forget the saved address"
+msgstr "Esquecer o endereço guardado"
+
+msgid "Outside check"
+msgstr "Verificação externa"
+
+msgid "Send a check now"
+msgstr "Enviar uma verificação agora"
+
+msgid "https://hc-ping.com/…"
+msgstr "https://hc-ping.com/…"
+
+msgid "A hub that is unplugged, stolen or broken cannot say so itself. It calls a free check-in service such as healthchecks.io every few minutes, and the service messages you when the calls stop. Set it up under Notifications, Outside check."
+msgstr "Uma central desligada, roubada ou avariada não o consegue dizer. Ela chama um serviço de verificação gratuito, como o healthchecks.io, a cada poucos minutos, e o serviço envia-lhe uma mensagem quando as chamadas param. Configure-a em Notificações, Verificação externa."
+
+msgid "An outside check, so you hear when the hub is unplugged, stolen or cut off"
+msgstr "Uma verificação externa, para saber quando a central é desligada, roubada ou isolada"
+
+msgid "Calling the service…"
+msgstr "A chamar o serviço…"
+
+msgid "Getting through"
+msgstr "A chegar"
+
+msgid "Last call"
+msgstr "Última chamada"
+
+msgid "No address saved"
+msgstr "Nenhum endereço guardado"
+
+msgid "None yet"
+msgstr "Nenhuma ainda"
+
+msgid "Saved. The first call goes now."
+msgstr "Guardado. A primeira chamada vai agora."
+
+msgid "Set up the outside check"
+msgstr "Configurar a verificação externa"
+
+msgid "told the service something is wrong"
+msgstr "disse ao serviço que algo está mal"
+
+msgid "could not save the outside check"
+msgstr "não foi possível guardar a verificação externa"
+
+msgid "enter the check's whole address, starting with https:// or http://, as the service gives it"
+msgstr "introduza o endereço completo da verificação, começando por https:// ou http://, tal como o serviço o dá"
+
+msgid "how often must be 1 to 60 minutes"
+msgstr "a frequência tem de ser de 1 a 60 minutos"
+
+msgid "save the check's address first"
+msgstr "guarde primeiro o endereço da verificação"
+
+msgid "received"
+msgstr "recebida"
+
+msgid "could not reach the service"
+msgstr "não foi possível chegar ao serviço"
+
+msgid "the service answered {n}"
+msgstr "o serviço respondeu {n}"
+
+msgctxt "message"
+msgid "The outside check is not getting through: {0}."
+msgstr "A verificação externa não está a chegar: {0}."
+
+msgctxt "message"
+msgid "could not reach the service"
+msgstr "não foi possível chegar ao serviço"
+
+msgctxt "message"
+msgid "the service answered {0}"
+msgstr "o serviço respondeu {0}"

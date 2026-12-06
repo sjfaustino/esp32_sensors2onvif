@@ -15,6 +15,7 @@
 #include <thread>
 #include "cam_long_range.h"
 #include "cam_server.h"
+#include "cam_soap.h"
 #ifdef HOST_COVERAGE
 extern "C" void __gcov_dump(void);
 extern "C" void __gcov_reset(void);
@@ -86,6 +87,25 @@ static void radio(SensorCamServer* hub, uint8_t last, uint32_t counter, uint8_t 
 class TestTelegram : public CamTelegramLink {
  public:
   std::atomic<int> port{0};  // 0: nothing listens, so every request fails to connect
+  // The outside check's calls: a GET to the address given, which in the tests is plain http to a pretend service; an
+  // https one is never reached here, as it would not be without the board's TLS.
+  bool fetch(const std::string& url, uint32_t timeoutMs) override {
+    std::lock_guard<std::mutex> hold(lock_);
+    if (state_ != IDLE) return false;
+    state_ = BUSY;
+    std::thread([this, url, timeoutMs] {
+      int status = 0;
+      std::string answer;
+      HttpUrl u;
+      if (parseHttpUrl(url, u))
+        exchange(u.host, u.port, "GET " + u.path + " HTTP/1.1\r\nHost: " + u.host + "\r\nConnection: close\r\n\r\n", timeoutMs, status, answer);
+      std::lock_guard<std::mutex> done(lock_);
+      status_ = status;
+      answer_.swap(answer);
+      state_ = DONE;
+    }).detach();
+    return true;
+  }
   bool send(const std::string& path, const std::string& body, const std::string& type) override {
     std::lock_guard<std::mutex> hold(lock_);
     if (state_ != IDLE) return false;
@@ -93,7 +113,11 @@ class TestTelegram : public CamTelegramLink {
     std::thread([this, path, body, type] {
       int status = 0;
       std::string answer;
-      post(path, body, type, status, answer);
+      if (port.load())
+        exchange("127.0.0.1", (uint16_t)port.load(),
+                 "POST " + path + " HTTP/1.1\r\nHost: api.telegram.org\r\nContent-Type: " + type +
+                     "\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body,
+                 0, status, answer);
       std::lock_guard<std::mutex> done(lock_);
       status_ = status;
       answer_.swap(answer);
@@ -115,18 +139,26 @@ class TestTelegram : public CamTelegramLink {
   }
 
  private:
-  void post(const std::string& path, const std::string& body, const std::string& type, int& status, std::string& answer) const {
+  // One request on its own connection, and its answer; timeoutMs, if not 0, bounds each wait for the answer.
+  static void exchange(const std::string& ip, uint16_t to, const std::string& request, uint32_t timeoutMs, int& status, std::string& answer) {
     int fd = (int)socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in a{};
     a.sin_family = AF_INET;
-    a.sin_port = htons((uint16_t)port.load());
-    a.sin_addr.s_addr = inet_addr("127.0.0.1");
-    if (fd < 0 || !port.load() || connect(fd, (sockaddr*)&a, sizeof(a)) != 0) {
+    a.sin_port = htons(to);
+    a.sin_addr.s_addr = inet_addr(ip.c_str());
+    if (fd < 0 || connect(fd, (sockaddr*)&a, sizeof(a)) != 0) {
       if (fd >= 0) netClose(fd);
       return;
     }
-    std::string request = "POST " + path + " HTTP/1.1\r\nHost: api.telegram.org\r\nContent-Type: " + type +
-                          "\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+    if (timeoutMs) {
+#ifdef _WIN32
+      DWORD ms = timeoutMs;
+      setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, (const char*)&ms, sizeof(ms));
+#else
+      timeval tv{(time_t)(timeoutMs / 1000), (suseconds_t)(timeoutMs % 1000 * 1000)};
+      setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+#endif
+    }
     std::string reply;
     if (::send(fd, request.data(), (int)request.size(), 0) == (int)request.size()) {
       char buf[1024];

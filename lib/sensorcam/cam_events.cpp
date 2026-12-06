@@ -257,6 +257,14 @@ std::string camDailyMessage(const CamDailyCheck& d) {
   if (d.stackLeast && d.stackLeast < CAM_STACK_LOW_WARN)
     m += "\n⚠️ " + camText("The main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info.",
                           {std::to_string(d.stackLeast)});
+  // Told only when failing: the service itself tells you if the calls stop, so a working one needs no line.
+  if (!d.outsideFailing.empty()) {
+    const std::string& why = d.outsideFailing;
+    const char answered[] = "the service answered ";  // with its status, as cam_checkin.cpp words it
+    std::string said = why.compare(0, sizeof(answered) - 1, answered) == 0 ? camText("the service answered {0}", {why.substr(sizeof(answered) - 1)})
+                                                                           : std::string(camText(why.c_str()));
+    m += "\n⚠️ " + camText("The outside check is not getting through: {0}.", {said});
+  }
   if (!d.nvr.empty()) m += "\n\n" + d.nvr;
   return m;
 }

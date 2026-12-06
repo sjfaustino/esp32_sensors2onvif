@@ -196,6 +196,14 @@
 <p class="hint">The week's alerts and whether they reached the NVR, the sensor that fired most, the problems, batteries forecast to run out within a month, and the last test alert.</p>
 <div class="acts"><button id="saveHook" class="primary">Save</button><button id="testHook">Send a test</button><button id="weeklyHook">Send the weekly summary now</button></div>
 <div class="portMsg" id="hookMsg"></div></section>
+<section class="card" data-save="saveCheck"><h2>Outside check</h2>
+<p class="note">A hub that is unplugged, stolen, broken or cut off cannot say so itself. With this, it calls a check-in service every few minutes, and the service tells you, from outside, when the calls stop. While the hub is not protecting, it tells the service something is wrong, so you hear of that too. With healthchecks.io, free: make a check with a period of 5 minutes and a grace of 10, add its Telegram integration, and paste the check's address here.</p>
+<label class="netRow"><span>Check's address</span><input id="chkUrl" maxlength="200" autocapitalize="none" autocomplete="off" class="wide" placeholder="https://hc-ping.com/…"></label>
+<label class="check hint" id="chkForgetRow" hidden><input id="chkForget" type="checkbox"> Forget the saved address</label>
+<label class="netRow"><span>Every</span><select id="chkEvery"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
+<div class="acts"><button id="saveCheck" class="primary">Save</button><button id="testCheck">Send a check now</button></div>
+<div class="portMsg" id="chkMsg"></div>
+<table class="info" id="chkInfo"></table></section>
 <section class="card"><h2>Status</h2><table class="info" id="hookInfo"></table></section></div>
 <div class="view" id="view-ha" hidden><h1>Home Assistant</h1>
 <section class="card" data-save="saveMq"><h2>MQTT broker</h2>

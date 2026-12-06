@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include "cam_alarm.h"
+#include "cam_checkin.h"
 #include "cam_cameras.h"
 #include "cam_nvr_report.h"
 #include "cam_config.h"
@@ -22,6 +23,7 @@ class CamWebhookSender {
                    CamMemoryFailures& failures)
       : cfg_(cfg), alarm_(alarm), table_(table), chip_(&chip), events_(events), failures_(failures), settings_(cfg.webhook), link_(cfg.telegram) {
     camSetTextLanguage(settings_.language);
+    check_.set(settings_.checkUrl, settings_.checkEveryMin);
   }
   // Queued if the settings want it. Out of memory drops the message, counted; the alert goes on.
   void notify(int id, CamEventKind kind, bool delayed);
@@ -51,6 +53,12 @@ class CamWebhookSender {
   const std::string& telegramResult() const { return tg_.result(); }       // how its last message went
   // Asks Telegram which chats wrote to the bot; pageJson shows them. False without a saved token, or without a link.
   bool findChats();
+  // The outside check (cam_checkin.h): its calls go by Telegram's link, when no Telegram message is waiting to go.
+  const CamCheckIn& checkIn() const { return check_; }
+  bool checkNow();  // Send a check now; false without an address, or without a link
+  // Not protecting, as the pages say it: storage that could not be read, no NVR set, or the NVR not listening. While
+  // so, each call tells the service something is wrong.
+  bool notProtecting(uint32_t now) const;
   // A camera's picture, after its alert's message, to the Telegram chat: queued as an alert is. False without Telegram.
   bool queuePhoto(const std::string& caption, const std::string& jpeg);
   void watch(fd_set& rd, fd_set& wr, int& maxFd) const { post_.watch(rd, wr, maxFd); }
@@ -63,6 +71,7 @@ class CamWebhookSender {
     settings_ = w;
     if (!telegramOn()) tg_.clear();  // nowhere to go
     camSetTextLanguage(w.language);  // the language of every message from here on, Home Assistant's too
+    check_.set(w.checkUrl, w.checkEveryMin);
   }
 
  private:
@@ -118,7 +127,9 @@ class CamWebhookSender {
   std::unique_ptr<WeeklyWork> weekly_;
   CamTelegramLink* link_;
   CamHookQueue tg_;  // Telegram's messages: sendMessage's JSON, or "p", the boundary and sendPhoto's body
-  enum TelegramAsk : uint8_t { TG_NONE, TG_SEND, TG_FIND };
+  enum TelegramAsk : uint8_t { TG_NONE, TG_SEND, TG_FIND, TG_CHECK };
+  CamCheckIn check_;
+  uint32_t now_ = 0;             // the last pass's, for how long ago the last check-in was
   TelegramAsk tgAsk_ = TG_NONE;  // what the link is doing for it
   bool findWanted_ = false;
   std::string findResult_;  // "" before any, "looking", "found", or why not

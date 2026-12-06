@@ -1040,6 +1040,24 @@ def test_every_page_opens(browser):
     page.close()
 
 
+def test_the_outside_check_card(page):
+    """Notifications' Outside check: its address saved and never shown again, how often kept, and the last call said."""
+    page.goto(URL + '#notify')
+    page.wait_for_selector('#chkUrl')
+    try:
+        page.fill('#chkUrl', 'http://127.0.0.1:9/ping/abc')  # nothing listens there
+        page.select_option('#chkEvery', '10')
+        page.click('#saveCheck')
+        check('the outside check is saved from its card', wait_text(page, 'chkMsg', 'Saved'), page.text_content('#chkMsg'))
+        check('its address is not shown again, only that one is saved', page_wait(page, lambda: page.input_value('#chkUrl') == ''
+              and 'saved' in page.get_attribute('#chkUrl', 'placeholder')), page.get_attribute('#chkUrl', 'placeholder'))
+        check('how often is kept', page.input_value('#chkEvery') == '10')
+        check('and the card says how its last call went', wait_text(page, 'chkInfo', 'could not reach the service', 15),
+              page.text_content('#chkInfo'))
+    finally:
+        api('POST', '/api/checkin', 'forget=1&every=5')
+
+
 def test_the_wifi_page_asks_as_the_setup_page_does(page):
     """The Wi-Fi page asks what the setup page asks, in the pages' own look: the networks the hub sees, which to join,
     and as the main network or the backup."""
@@ -1436,6 +1454,7 @@ def page_cases(nvr, storage):
         ('the_production_list_keeps_what_only_a_person_can_check', on_page(test_the_production_list_keeps_what_only_a_person_can_check)),
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
         ('the_wifi_page_asks_as_the_setup_page_does', on_page(test_the_wifi_page_asks_as_the_setup_page_does)),
+        ('the_outside_check_card', on_page(test_the_outside_check_card)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
         ('the_look_and_the_nodes_card', on_page(test_the_look_and_the_nodes_card)),
         ('a_hidden_field_can_be_shown', on_page(test_a_hidden_field_can_be_shown)),

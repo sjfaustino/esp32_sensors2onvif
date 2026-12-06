@@ -6,6 +6,86 @@
 #include "cam_nvr_report.h"
 #include "cam_number.h"
 #include "cam_text.h"
+#include "cam_checkin.h"
+#include "cam_events.h"
+
+// The outside check's address: http or https with a host, nothing that could break the request it goes in.
+static void the_outside_checks_address_is_checked_and_its_failure_address_made() {
+  TEST_ASSERT_TRUE(camCheckUrlValid(""));  // none
+  TEST_ASSERT_TRUE(camCheckUrlValid("https://hc-ping.com/0a1b2c3d-4e5f-6789-abcd-ef0123456789"));
+  TEST_ASSERT_TRUE(camCheckUrlValid("http://192.168.8.5:3001/api/push/AbC123?status=up&msg=OK&ping="));
+  for (const char* bad : {"hc-ping.com/x", "ftp://host/x", "https://", "https:///path", "https://host/a b", "https://host/\"x", "http://:80/x"})
+    TEST_ASSERT_FALSE_MESSAGE(camCheckUrlValid(bad), bad);
+  TEST_ASSERT_FALSE(camCheckUrlValid("https://h/" + std::string(200, 'a')));
+  // healthchecks.io's: /fail after the path, the query kept.
+  TEST_ASSERT_EQUAL_STRING("https://hc-ping.com/abc/fail", camCheckProblemUrl("https://hc-ping.com/abc").c_str());
+  TEST_ASSERT_EQUAL_STRING("https://hc-ping.com/abc/fail", camCheckProblemUrl("https://hc-ping.com/abc/").c_str());
+  TEST_ASSERT_EQUAL_STRING("https://hc-ping.com/abc/fail?rid=1", camCheckProblemUrl("https://hc-ping.com/abc?rid=1").c_str());
+  // Uptime Kuma's push: its status says it.
+  TEST_ASSERT_EQUAL_STRING("http://10.0.0.2:3001/api/push/K1?status=down&msg=OK",
+                           camCheckProblemUrl("http://10.0.0.2:3001/api/push/K1?status=up&msg=OK").c_str());
+  TEST_ASSERT_EQUAL_STRING("http://10.0.0.2:3001/api/push/K1?status=down", camCheckProblemUrl("http://10.0.0.2:3001/api/push/K1").c_str());
+}
+
+// The calls: the first at once, then every interval after the last try, and at once, but not too often, when the hub
+// starts or stops protecting; each answer said as it went.
+static void the_outside_check_calls_on_time() {
+  CamCheckIn k;
+  TEST_ASSERT_FALSE(k.due(0, false));  // no address
+  k.set("https://hc-ping.com/abc", 5);
+  TEST_ASSERT_TRUE(k.due(1000, false));
+  TEST_ASSERT_EQUAL_STRING("https://hc-ping.com/abc", k.address(false).c_str());
+  k.started(1000, false);
+  TEST_ASSERT_FALSE(k.due(1500, false));  // under way
+  k.finished(2000, 200, 1765000000);
+  TEST_ASSERT_TRUE(k.lastOk());
+  TEST_ASSERT_EQUAL_STRING("received", k.result().c_str());
+  TEST_ASSERT_FALSE(k.due(1000 + 299999, false));
+  TEST_ASSERT_TRUE(k.due(1000 + 300000, false));
+  // Not protecting: told at once, but not within 30 seconds of the last call.
+  TEST_ASSERT_FALSE(k.due(1000 + 29999, true));
+  TEST_ASSERT_TRUE(k.due(1000 + 30000, true));
+  k.started(40000, true);
+  k.finished(41000, 0, 0);
+  TEST_ASSERT_FALSE(k.lastOk());
+  TEST_ASSERT_TRUE(k.lastProblem());
+  TEST_ASSERT_EQUAL_STRING("could not reach the service", k.result().c_str());
+  TEST_ASSERT_FALSE(k.due(50000, true));  // a failed call waits its interval too, with no pile-up
+  k.started(340000, true);
+  k.finished(341000, 404, 0);
+  TEST_ASSERT_EQUAL_STRING("the service answered 404", k.result().c_str());
+  k.sendNow();  // Send a check now
+  TEST_ASSERT_TRUE(k.due(342000, true));
+  k.started(342000, true);
+  k.finished(342500, 200, 0);
+  k.set("https://hc-ping.com/abc", 5);  // the same settings: nothing sooner
+  TEST_ASSERT_FALSE(k.due(343000, true));
+  k.set("https://hc-ping.com/abc", 10);  // a new interval: at once
+  TEST_ASSERT_TRUE(k.due(343000, true));
+  k.set("", 10);  // none: nothing, and nothing said
+  TEST_ASSERT_FALSE(k.due(400000, true));
+  TEST_ASSERT_EQUAL_STRING("", k.result().c_str());
+  CamCheckIn longest;
+  longest.set("https://x/y", 999);  // kept within 1 to 60 minutes
+  longest.started(0, false);
+  longest.finished(1, 200, 0);
+  TEST_ASSERT_FALSE(longest.due(60 * 60000 - 1, false));
+  TEST_ASSERT_TRUE(longest.due(60 * 60000, false));
+}
+
+// The daily check says when the outside check is not getting through, in the language chosen, and nothing when it is.
+static void the_daily_check_says_when_the_outside_check_fails() {
+  CamDailyCheck d;
+  d.hub = "hub";
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("outside check") == std::string::npos);
+  d.outsideFailing = "the service answered 404";
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("⚠️ The outside check is not getting through: the service answered 404.") != std::string::npos);
+  camSetTextLanguage("pt");
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("A verificação externa não está a chegar: o serviço respondeu 404.") != std::string::npos);
+  d.outsideFailing = "could not reach the service";
+  TEST_ASSERT_TRUE(camDailyMessage(d).find("não foi possível chegar ao serviço") != std::string::npos);
+  camSetTextLanguage("en");
+}
 
 // Numbers from outside are read whole and within range, never cut down to fit, so input 257 does not become input 1.
 static void numbers_are_read_whole_and_within_range() {
@@ -726,4 +806,7 @@ void runTextTests() {
   RUN_TEST(onvif_answers_give_the_picture_address);
   RUN_TEST(a_jpeg_gives_its_size);
   RUN_TEST(a_version_is_its_release_and_build);
+  RUN_TEST(the_outside_checks_address_is_checked_and_its_failure_address_made);
+  RUN_TEST(the_outside_check_calls_on_time);
+  RUN_TEST(the_daily_check_says_when_the_outside_check_fails);
 }

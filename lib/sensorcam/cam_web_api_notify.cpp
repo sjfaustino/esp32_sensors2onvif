@@ -33,6 +33,8 @@ void CamWeb::postWebhook(const ApiRequest& r) {
   w.telegramToken = r.field("tgtoken");  // the same: left blank, the saved one is kept unless tgforget=1
   if (w.telegramToken.empty() && r.field("tgforget") != "1") w.telegramToken = webhook_.settings().telegramToken;
   w.telegramChat = r.field("tgchat");
+  w.checkUrl = webhook_.settings().checkUrl;  // the outside check is saved on its own: POST /api/checkin
+  w.checkEveryMin = webhook_.settings().checkEveryMin;
   std::string language = r.field("language");  // "en", or a language the build put in; left out keeps the one saved
   w.language = language.empty() ? webhook_.settings().language : language;
   std::string daily = r.field("daily"), weekDay = r.field("weekday"), weekMinute = r.field("weekminute");
@@ -65,6 +67,28 @@ void CamWeb::postWebhook(const ApiRequest& r) {
     if (ok) webhook_.setSettings(w);
     c.out = saved(ok, "could not save the notification settings");
   }
+}
+
+// The outside check (cam_checkin.h): its address, left blank to keep the saved one unless forget=1, and how often.
+void CamWeb::postCheckIn(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  CamWebhook w = webhook_.settings();
+  std::string url = r.field("url"), every = r.field("every");
+  if (!url.empty() || r.field("forget") == "1") w.checkUrl = url;
+  if (!camSettingValid("net.chkurl", w.checkUrl)) {
+    c.out = jsonFail(400, "enter the check's whole address, starting with https:// or http://, as the service gives it");
+  } else if (!every.empty() && !settingInt("net.chkmin", every, w.checkEveryMin)) {
+    c.out = jsonFail(400, "how often must be 1 to 60 minutes");
+  } else {
+    bool ok = store_->webhookSave(w);
+    if (ok) webhook_.setSettings(w);
+    c.out = saved(ok, "could not save the outside check");
+  }
+}
+
+void CamWeb::postCheckInTest(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  c.out = webhook_.checkNow() ? jsonOk(JSON_OK) : jsonFail(400, "save the check's address first");
 }
 
 void CamWeb::postWebhookTest(const ApiRequest& r) {

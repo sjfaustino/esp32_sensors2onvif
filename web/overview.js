@@ -418,6 +418,16 @@
                 : tr("Nothing sent yet"),
         ],
         [
+          tr("Outside check"),
+          !o.check || !o.check.set
+            ? chip(tr("Not set up"), "none")
+            : !o.check.sent
+              ? tr("Nothing sent yet")
+              : o.check.ok
+                ? chip(tr("Getting through"), "ok")
+                : chip(hubText(o.check.last), "bad"),
+        ],
+        [
           tr("Web address"),
           !o.webhook.set
             ? chip(tr("Not set up"), "none")

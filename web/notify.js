@@ -1,6 +1,6 @@
 // The Notifications and Home Assistant pages.
 (() => {
-  const { fill, send, repeat } = window.hub;
+  const { fill, send, repeat, heardAgo } = window.hub;
   languageOptions($("hookLang")); // the languages the hub's messages come in, as the pages do
   async function loadMqtt(all) {
     try {
@@ -149,9 +149,59 @@
             ]
           : []),
       ]);
+      showCheck(h.check, all);
       return t;
     } catch (e) {}
   }
+  // The outside check: whether an address is saved (the page never has it), how often, and how the last call went.
+  function showCheck(k, all) {
+    if (!k) return;
+    $("chkUrl").placeholder = k.set ? tr("saved; leave blank to keep it") : "https://hc-ping.com/…";
+    $("chkForgetRow").hidden = !k.set;
+    if (all) {
+      $("chkUrl").value = "";
+      $("chkForget").checked = false;
+      $("chkEvery").value = String(k.every);
+    }
+    fill(
+      "chkInfo",
+      !k.set
+        ? [[tr("Last call"), tr("No address saved")]]
+        : [
+            [
+              tr("Last call"),
+              k.last
+                ? hubText(k.last) +
+                  (k.agoS != null ? ", " + heardAgo(k.agoS) : "") +
+                  (k.problem ? " (" + tr("told the service something is wrong") + ")" : "")
+                : tr("None yet"),
+            ],
+          ],
+    );
+  }
+  $("saveCheck").onclick = async () => {
+    if (
+      await send(
+        $("chkMsg"),
+        "/api/checkin",
+        "url=" +
+          encodeURIComponent($("chkUrl").value.trim()) +
+          "&forget=" +
+          ($("chkForget").checked ? 1 : 0) +
+          "&every=" +
+          $("chkEvery").value,
+        tr("Saved. The first call goes now."),
+      )
+    )
+      loadHook(true);
+  };
+  $("testCheck").onclick = async () => {
+    if (await send($("chkMsg"), "/api/checkin/test", "x=1", tr("Calling the service…")))
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        await loadHook(false);
+      }
+  };
   $("saveHook").onclick = async () => {
     if (
       await send(

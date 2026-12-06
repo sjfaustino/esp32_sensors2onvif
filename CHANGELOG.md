@@ -7,6 +7,10 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **Outside check**, on the Notifications page: the hub calls a check-in service such as healthchecks.io every few
+  minutes, so the service tells you from outside when the hub is unplugged, stolen, broken or cut off. While the hub is
+  not protecting, each call tells the service something is wrong. Shown on the Overview, in **Ready to protect?** and,
+  when failing, in the daily check. The calls take the Telegram link's turn between its messages, http or https.
 - A build's version reads as its release and build, "v0.10.2 build 69", in notifications, the event history, the
   pages, Home Assistant and the NVR; git's commit, as in "v0.10.2-69-ge70dd2a", is shown only on Device info.
 - **A photo from the main stream or the sub-stream**, chosen in each sensor's Alert settings: the main stream unless the

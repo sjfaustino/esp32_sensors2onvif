@@ -462,6 +462,32 @@ history on storage, up to 2000 events; `allCounted` is false when the history di
 The address must be `http://` with an IP address, because the hub has no name lookup or TLS for this. Messages go one at a
 time; up to 8 wait, and the page shows how the last one went.
 
+### Outside check
+
+A hub that is unplugged, stolen, broken or cut off from the internet cannot say so itself, and the daily check only
+shows it a day later, by not arriving. **Outside check** fixes that: the hub calls a check-in service's address every
+few minutes, and the service, outside your home, tells you when the calls stop.
+
+To set it up with [healthchecks.io](https://healthchecks.io), which is free for up to 20 checks:
+
+1. Make an account, and add a check with a **period** of 5 minutes and a **grace time** of 10 minutes.
+2. Under **Integrations**, add **Telegram** and follow its steps, so its messages reach your phone.
+3. Copy the check's address, as `https://hc-ping.com/…`, into **Check's address** on the Notifications page, choose
+   **Every** 5 minutes, and save. The first call goes at once; **Send a check now** sends another.
+
+While the hub is not protecting, because the NVR is not set or not listening, or its storage could not be read, each
+call tells the service something is wrong instead: healthchecks.io's address with `/fail` after it. The service then
+warns you too, whether or not the hub's own messages get through. The hub tells it at once when that changes, but not
+more often than every 30 seconds. Being disarmed is not a problem: that is your choice.
+
+The card shows how the last call went, and the Overview's Connections card and **Ready to protect?** show whether it is
+getting through. The daily check says when it is not. A call that fails is tried again at the next interval, with no
+pile-up. The calls go after Telegram's messages ready to go, and a service that does not answer is given up on after 5
+seconds, so it never holds up an alert. The address is never shown again once saved, as anyone who has it could report
+for the hub; it is kept in the sealed backup only. Any service that takes a call to an address works: `http://` or
+`https://`, with a name or an IP address. An Uptime Kuma push address (`…/api/push/…`) is told `status=down` while the
+hub is not protecting.
+
 ## Home Assistant
 
 **Sensors > Home Assistant** connects the hub to an MQTT broker, and Home Assistant then finds the hub and each

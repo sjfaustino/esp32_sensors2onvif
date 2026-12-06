@@ -386,6 +386,101 @@ def telegram(s):
         tg.close()
 
 
+class PretendCheckService:
+    """A check-in service, as healthchecks.io: each GET's path (asked), answered with code; hang keeps the answers back
+    until released."""
+
+    def __init__(self):
+        self.asked, self.code = [], 200
+        self.hang = threading.Event()
+        self.hang.set()
+        me = self
+
+        class Service(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                me.hang.wait(30)
+                me.asked.append(self.path)
+                try:
+                    self.send_response(me.code)
+                    self.send_header('Content-Length', '2')
+                    self.end_headers()
+                    self.wfile.write(b'OK')
+                except OSError:
+                    pass  # the hub gave up waiting, as it should with a service that does not answer
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Service)
+        self.port = self.server.server_port
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.hang.set()
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@case(pc=True)
+def the_outside_check(s):
+    """The hub calls a check-in service's address every few minutes, so the service can say when the calls stop; while
+    the hub is not protecting it calls the address for a failure instead, at once when that changes. The address is never
+    shown, a slow service is given up on, and saving the other notification settings keeps it."""
+    svc = PretendCheckService()
+    url = f'http://127.0.0.1:{svc.port}/ping/abc'
+    check_ = lambda: get_json('/api/webhook')['check']
+    try:
+        check('an address that is not http or https is refused', api('POST', '/api/checkin', 'url=ftp%3A%2F%2Fx%2Fy')[0] == 400)
+        check('Send a check now needs an address', api('POST', '/api/checkin/test', 'x=1')[0] == 400)
+        check('the address is saved', api('POST', '/api/checkin', f'url={urllib.parse.quote(url, safe="")}&every=5')[0] == 200)
+        page = api('GET', '/api/webhook')[1]
+        check('and never shown again, only that there is one', check_()['set'] is True and b'/ping/abc' not in page and check_()['every'] == 5)
+        # No NVR set here, so the hub is not protecting: the first call, at once, says something is wrong.
+        check('the first call goes at once, saying something is wrong while the hub is not protecting',
+              wait_until(lambda: svc.asked, timeout=10) and svc.asked[0] == '/ping/abc/fail', svc.asked)
+        k = poll(check_, lambda k: k['last'] == 'received')
+        check('the page says the service received it, and what it was told', k['last'] == 'received' and k['problem'] is True and k['agoS'] is not None, k)
+        o = get_json('/api/overview')
+        check('the Overview shows it getting through', o['check']['set'] and o['check']['ok'], o['check'])
+        check('and it counts as ready', o['ready']['outside'] is True, o['ready'])
+
+        api('POST', '/api/nvr', 'ip=127.0.0.1')
+        soap('CreatePullPointSubscription', '/onvif/events')  # this PC listens, as an NVR that pulls events would
+        check('the NVR listens', wait_until(lambda: get_json('/api/overview')['nvr']['listening'], timeout=10))
+        before = len(svc.asked)
+        check('once protecting, the service is told so within half a minute, not at the next interval',
+              wait_until(lambda: '/ping/abc' in svc.asked[before:], timeout=40), svc.asked[before:])
+
+        before = len(svc.asked)
+        check('Send a check now calls at once', api('POST', '/api/checkin/test', 'x=1')[0] == 200
+              and wait_until(lambda: len(svc.asked) > before, timeout=10) and svc.asked[-1] == '/ping/abc', svc.asked[before:])
+        svc.code = 500
+        api('POST', '/api/checkin/test', 'x=1')
+        check('a refusal is said', poll(check_, lambda k: k['last'] != 'received', timeout=10)['last'] == 'the service answered 500', check_())
+        svc.code = 200
+        svc.hang.clear()  # a service that does not answer
+        api('POST', '/api/checkin/test', 'x=1')
+        started = time.time()
+        k = poll(check_, lambda k: k['last'] == 'could not reach the service', timeout=15)
+        check('a service that does not answer is given up on within seconds', k['last'] == 'could not reach the service'
+              and time.time() - started < 10, (k, time.time() - started))
+        svc.hang.set()
+
+        check('saving the other notification settings keeps the check', api('POST', '/api/webhook', 'alerts=1&problems=1')[0] == 200
+              and check_()['set'] is True and check_()['every'] == 5, check_())
+        check('how often must be 1 to 60 minutes', api('POST', '/api/checkin', 'every=61')[0] == 400)
+        check('it can be forgotten', api('POST', '/api/checkin', 'forget=1')[0] == 200 and check_()['set'] is False
+              and get_json('/api/overview')['ready']['outside'] is False)
+        before = len(svc.asked)
+        time.sleep(2)
+        check('and then nothing more is called', len(svc.asked) == before, svc.asked[before:])
+    finally:
+        svc.hang.set()
+        api('POST', '/api/checkin', 'forget=1')
+        api('POST', '/api/nvr', 'ip=')
+        svc.close()
+
+
 @case(pc=True)
 def a_notification_refused_for_what_it_is_is_not_held(s):
     """A message its server refuses for what it is, with an HTTP 400, would be refused again: it is dropped at once, so

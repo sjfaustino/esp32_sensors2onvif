@@ -211,6 +211,15 @@
         ),
       },
       {
+        ok: r.outside,
+        text: tr("An outside check, so you hear when the hub is unplugged, stolen or cut off"),
+        view: "notify",
+        go: tr("Set up the outside check"),
+        help: tr(
+          "A hub that is unplugged, stolen or broken cannot say so itself. It calls a free check-in service such as healthchecks.io every few minutes, and the service messages you when the calls stop. Set it up under Notifications, Outside check.",
+        ),
+      },
+      {
         ok: r.backupAgo_s != null && r.backupAgo_s < 30 * 86400 && !r.pairedSinceBackup,
         text:
           r.backupAgo_s == null

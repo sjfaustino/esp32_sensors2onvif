@@ -169,6 +169,7 @@ HUB_WORDS = [
     ('lib/sensorcam/cam_post.cpp', r'.*', r'(?:finish\(|result = )' + STRING),  # how the last notification went
     ('lib/sensorcam/cam_webhook.cpp', r'.*', r'noteResult\(' + STRING),
     ('lib/sensorcam/cam_telegram.cpp', r'.*', r'result = ' + STRING),  # how the last Telegram message went
+    ('lib/sensorcam/cam_checkin.cpp', r'result_ = [^;]*;', 'all'),  # how the outside check's last call went
     # how bringing in or testing the cameras, or reading the NVR for the Timeline, went: each finish call, whose strings
     # may hold a ";"
     ('lib/sensorcam/cam_cameras.cpp', r'finish(?:Import|Test|Look)\((?:[^;"]|' + STRING + r')*\);', 'all'),
@@ -218,6 +219,7 @@ MESSAGE_WORDS = [
     ('lib/sensorcam/cam_cameras.cpp', r'.*', r'finishStats\((?!"found")' + STRING),  # why the NVR could not be read, in the daily check
     ('lib/sensorcam/cam_webhook.cpp', r'.*', r'a\.why = ' + STRING),
     ('lib/sensorcam/cam_cameras.cpp', r'.*', r'photoFailed\(' + STRING),  # why a photo failed, in the daily check
+    ('lib/sensorcam/cam_checkin.cpp', r'"could not reach the service"', 'all'),  # why the outside check fails, in it too
 ]
 
 

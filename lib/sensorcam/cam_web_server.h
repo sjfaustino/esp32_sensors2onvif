@@ -231,6 +231,8 @@ class CamWeb {
   void postFindNode(const ApiRequest& r);
   void postWebhook(const ApiRequest& r);
   void postWebhookTest(const ApiRequest& r);
+  void postCheckIn(const ApiRequest& r);
+  void postCheckInTest(const ApiRequest& r);
   void postWebhookWeekly(const ApiRequest& r);
   void postTelegramFind(const ApiRequest& r);
   void getCameras(const ApiRequest& r);

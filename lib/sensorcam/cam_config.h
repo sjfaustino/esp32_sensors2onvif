@@ -94,6 +94,10 @@ struct CamWebhook {
   // empty sends nothing there.
   std::string telegramToken;
   std::string telegramChat;
+  // The outside check (cam_checkin.h): a check-in service's address, never shown, as it lets anyone report for the hub;
+  // empty for none. And how often, in minutes.
+  std::string checkUrl;
+  int checkEveryMin = 5;
 };
 
 // An MQTT broker, through which Home Assistant finds the hub and its sensors by itself.
