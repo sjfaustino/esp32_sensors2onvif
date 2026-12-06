@@ -7,6 +7,10 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **Telegram commands** from the saved chat, once chosen: `/status`, `/away`, `/home`, `/disarm`, `/snap` for a camera's
+  picture now, `/sensors` and `/help`, in the app's / menu. Disarming, and arming home from away, only when allowed as
+  well, and always after a question with buttons; another chat is ignored, and a command held up while the hub was off
+  is not acted on. The hub listens on a connection of its own, so the messages never wait for it.
 - **Outside check**, on the Notifications page: the hub calls a check-in service such as healthchecks.io every few
   minutes, so the service tells you from outside when the hub is unplugged, stolen, broken or cut off. While the hub is
   not protecting, each call tells the service something is wrong. Shown on the Overview, in **Ready to protect?** and,

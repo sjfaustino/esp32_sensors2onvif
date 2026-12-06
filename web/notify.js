@@ -117,6 +117,11 @@
       }
       showChats(t);
       if (all) {
+        $("tgCmd").checked = !!t.commands;
+        $("tgDis").checked = !!t.disarm;
+      }
+      showCommands(t);
+      if (all) {
         $("hookUrl").value = h.url;
         $("hookFormat").value = h.url ? h.format : "ntfy";
         $("hookToken").value = "";
@@ -153,6 +158,19 @@
       return t;
     } catch (e) {}
   }
+  // Commands: the disarm choice only with commands; and whether the hub hears them.
+  function showCommands(t) {
+    $("tgDisRow").hidden = !$("tgCmd").checked;
+    if (!t) return;
+    $("tgListen").textContent = !t.commands
+      ? ""
+      : t.listen == "listening"
+        ? tr("Listening for commands. Send /help to the bot to see them.")
+        : t.listen
+          ? hubText(t.listen)
+          : tr("Starting to listen…");
+  }
+  $("tgCmd").onchange = () => showCommands(null);
   // The outside check: whether an address is saved (the page never has it), how often, and how the last call went.
   function showCheck(k, all) {
     if (!k) return;
@@ -232,7 +250,11 @@
           "&tgforget=" +
           ($("tgForget").checked ? 1 : 0) +
           "&tgchat=" +
-          encodeURIComponent($("tgChat").value),
+          encodeURIComponent($("tgChat").value) +
+          "&tgcmd=" +
+          ($("tgCmd").checked ? 1 : 0) +
+          "&tgdis=" +
+          ($("tgCmd").checked && $("tgDis").checked ? 1 : 0),
         tr("Saved."),
       )
     )

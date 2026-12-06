@@ -1,5 +1,6 @@
 // CamWebhookSender: messages to a web address of the user's choosing, such as Home Assistant, Node-RED or ntfy.
 #include "cam_webhook.h"
+#include "cam_telegram_bot.h"
 #include "cam_nvr_report.h"
 #include "cam_timing.h"
 #include <string.h>
@@ -118,6 +119,77 @@ void CamWebhookSender::tick(uint32_t now, bool mayConnect) {
   bool started = online_ && post_.idle() && hooks_.ready(now) && mayConnect;
   if (started) start(now);
   telegramTick(now, mayConnect && !started);  // one new socket a pass
+  listenTick(now, mayConnect && !started);
+}
+
+void CamWebhookSender::telegramReply(char kind, const std::string& body) {
+  if (!telegramOn()) return;
+  try {
+    tg_.add(kind == 'm' ? body : std::string(1, kind) + body, 3);  // after alerts and problems, when the queue is full
+  } catch (const std::bad_alloc&) {
+    failures_.note();
+  }
+}
+
+// Listening for commands: Telegram holds each request until an update comes or LISTEN_WAIT_S passes; the next goes as
+// soon as the answer is in. The / menu is set first, once a change of settings may have changed it.
+void CamWebhookSender::listenTick(uint32_t now, bool mayConnect) {
+  if (!listen_) return;
+  try {
+    int status = 0;
+    std::string answer;
+    if (listenAsk_ != LISTEN_NONE) {
+      if (!listen_->result(status, answer)) return;
+      ListenAsk was = listenAsk_;
+      listenAsk_ = LISTEN_NONE;
+      if (!listening()) return;  // turned off meanwhile: what it heard is not acted on
+      if (was == LISTEN_MENU) {
+        if (status == 200)
+          menuWanted_ = false;
+        else
+          listenAfter_ = now + 30000;
+        return;
+      }
+      std::vector<CamTelegramUpdate> got;
+      long long next = offset_ < 0 ? 0 : offset_;
+      if (status == 200 && camTelegramUpdates(answer, got, next)) {
+        bool first = offset_ < 0;
+        offset_ = next;
+        listenResult_ = "listening";
+        for (const CamTelegramUpdate& u : got) {
+          bool known = false;
+          for (const CamTelegramChat& c : seen_) known = known || c.id == u.chat;
+          if (!known && seen_.size() < 8) seen_.insert(seen_.begin(), CamTelegramChat{u.chat, u.chatName});
+          if (!first && updates_.size() < 20) updates_.push_back(u);  // the first answer's are from before: passed over
+        }
+        return;
+      }
+      // 409: another program reads this bot's updates, as two hubs with one bot would.
+      listenResult_ = status == 0                      ? "could not reach Telegram"
+                      : status == 409                  ? "another program reads this bot's messages, so commands are not heard"
+                      : status == 401 || status == 404 ? "Telegram refused the bot's token"
+                                                       : "Telegram did not answer as it should";
+      listenAfter_ = now + (status == 409 ? 60000 : 30000);
+      return;
+    }
+    if (!listening()) {
+      offset_ = -1;  // when turned on again, what was sent meanwhile is passed over
+      listenResult_.clear();
+      return;
+    }
+    if (!online_ || !mayConnect || (int32_t)(now - listenAfter_) < 0) return;
+    if (menuWanted_) {
+      if (listen_->send(camTelegramPath(settings_.telegramToken, "setMyCommands"), camTelegramCommandMenu(CamTelegramBot::menu()),
+                        "application/json"))
+        listenAsk_ = LISTEN_MENU;
+      return;
+    }
+    if (listen_->send(camTelegramPath(settings_.telegramToken, "getUpdates"), camTelegramListenAsk(offset_, offset_ < 0 ? 0 : LISTEN_WAIT_S),
+                      "application/json"))
+      listenAsk_ = LISTEN_POLL;
+  } catch (const std::bad_alloc&) {
+    failures_.note();
+  }
 }
 
 static const size_t BOUNDARY = 32;  // hex digits
@@ -151,6 +223,11 @@ bool CamWebhookSender::notProtecting(uint32_t now) const { return cfg_.storageFa
 
 bool CamWebhookSender::findChats() {
   if (!link_ || settings_.telegramToken.empty()) return false;
+  if (listening()) {  // Telegram gives the updates to one reader: the chats seen while listening
+    chats_ = seen_;
+    findResult_ = chats_.empty() ? "no one has written to the bot yet: send it a message, then look again" : "found";
+    return true;
+  }
   findWanted_ = true;
   findResult_ = "looking";
   chats_.clear();
@@ -213,9 +290,13 @@ void CamWebhookSender::telegramTick(uint32_t now, bool mayConnect) {
     if (!telegramOn() || !tg_.ready(now)) return;
     const std::string& item = tg_.oldest();
     bool photo = !item.empty() && item[0] == 'p' && item.size() > 1 + BOUNDARY;
-    bool sent = photo ? link_->send(camTelegramPath(settings_.telegramToken, "sendPhoto"), item.substr(1 + BOUNDARY),
-                                    camTelegramPhotoType(item.substr(1, BOUNDARY)))
-                      : link_->send(camTelegramPath(settings_.telegramToken, "sendMessage"), item, "application/json");
+    // The replies to commands: a button press answered ('a'), the message with the buttons changed ('e').
+    char kind = item.empty() ? 0 : item[0];
+    bool sent = photo         ? link_->send(camTelegramPath(settings_.telegramToken, "sendPhoto"), item.substr(1 + BOUNDARY),
+                                            camTelegramPhotoType(item.substr(1, BOUNDARY)))
+                : kind == 'a' ? link_->send(camTelegramPath(settings_.telegramToken, "answerCallbackQuery"), item.substr(1), "application/json")
+                : kind == 'e' ? link_->send(camTelegramPath(settings_.telegramToken, "editMessageText"), item.substr(1), "application/json")
+                              : link_->send(camTelegramPath(settings_.telegramToken, "sendMessage"), item, "application/json");
     if (sent) tgAsk_ = TG_SEND;
   } catch (const std::bad_alloc&) {
     failures_.note();  // the answer is lost; the message waits, and goes again
@@ -282,7 +363,8 @@ std::string CamWebhookSender::pageJson() {
     j.str("last", tg_.result()).str("lastAt", tgClock, tgClock ? iso(tg_.resultAt()) : std::string());
     j.num("waiting", tg_.count()).num("dropped", tg_.dropped()).str("find", findResult_).array("chats");
     for (const CamTelegramChat& c : chats_) j.object().str("id", c.id).str("name", c.name).end();
-    j.end().end();
+    j.end().flag("commands", w.telegramCommands).flag("disarm", w.telegramDisarm).flag("canListen", listen_ != nullptr);
+    j.str("listen", listening() ? listenResult_ : std::string()).end();
     // The outside check: whether an address is saved (never the address), how often, and how the last call went.
     const CamCheckIn& k = check_;
     bool kClock = k.lastAt() >= CAM_CLOCK_VALID_AFTER;

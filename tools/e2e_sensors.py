@@ -255,9 +255,22 @@ class PretendTelegram:
 
     def __init__(self):
         self.asked, self.answers = [], []
+        self.inbox = []  # updates for the hub that listens: what the chat wrote and pressed, by update_id
         self.hang = threading.Event()
         self.hang.set()
         me = self
+
+        def updates(body):
+            """getUpdates while listening: from offset on, held a moment for one to come; offset -1, only the latest."""
+            offset = body['offset']
+            if offset == -1:
+                return me.inbox[-1:]
+            for _ in range(10):
+                found = [u for u in list(me.inbox) if u['update_id'] >= offset]
+                if found or not body.get('timeout'):
+                    return found
+                time.sleep(0.1)
+            return []
 
         class Api(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
@@ -276,6 +289,8 @@ class PretendTelegram:
                 me.asked.append((self.path, body))
                 if me.answers:
                     code, reply = me.answers.pop(0)
+                elif self.path.endswith('/getUpdates') and 'offset' in body:
+                    code, reply = 200, {'ok': True, 'result': updates(body)}
                 elif self.path.endswith('/getUpdates'):
                     code, reply = 200, {'ok': True, 'result': [
                         {'update_id': 1, 'message': {'chat': {'id': 111, 'type': 'private', 'first_name': 'Ana'}, 'text': '/start'}}]}
@@ -294,6 +309,20 @@ class PretendTelegram:
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.port = self.server.server_port
+
+    def write(self, text, chat=111, ago=0):
+        """The chat writes to the bot, ago seconds back."""
+        self.inbox.append({'update_id': len(self.inbox) + 100, 'message': {
+            'message_id': len(self.inbox) + 1, 'date': int(time.time()) - ago, 'chat': {'id': chat, 'type': 'private', 'first_name': 'Ana'}, 'text': text}})
+
+    def press(self, data, message_id=1, chat=111):
+        """A button under one of the bot's messages is pressed."""
+        self.inbox.append({'update_id': len(self.inbox) + 100, 'callback_query': {'id': f'cb{len(self.inbox)}', 'data': data, 'message': {
+            'message_id': message_id, 'date': int(time.time()), 'chat': {'id': chat, 'type': 'private'}}}})
+
+    def calls(self, method):
+        """The bodies of each request of that method."""
+        return [b for p, b in self.asked if p.endswith('/' + method)]
 
     def sent(self):
         """The messages sent, as sendMessage's bodies."""
@@ -419,6 +448,87 @@ class PretendCheckService:
         self.hang.set()
         self.server.shutdown()
         self.server.server_close()
+
+
+@case(pc=True)
+def telegram_commands(s):
+    """The saved chat commands the hub through the bot, once commands are on: its status, arming, a camera's picture and
+    each sensor; disarming only when allowed, and after a question with buttons. Another chat is ignored, as is what was
+    sent before the hub listened; and an alert never waits for the listening."""
+    tg = PretendTelegram()
+    control(f'telegram-port {tg.port}')
+    tele = lambda: get_json('/api/webhook')['telegram']
+    last = lambda: tg.sent()[-1].get('text', '') if tg.sent() else ''
+    hook = f'alerts=1&problems=1&tgtoken={urllib.parse.quote(TOKEN)}&tgchat=111'
+    try:
+        tg.write('/disarm', ago=5)  # sent before the hub listened: passed over
+        check('commands are off until chosen', api('POST', '/api/webhook', hook)[0] == 200 and tele()['commands'] is False)
+        time.sleep(1.5)
+        check('and nothing listens meanwhile', not [b for b in tg.calls('getUpdates') if 'offset' in b])
+        check('commands are turned on', api('POST', '/api/webhook', hook + '&tgcmd=1')[0] == 200 and tele()['commands'] is True
+              and tele()['disarm'] is False)
+        check('the bot\'s / menu is set, with /snap', wait_until(lambda: tg.calls('setMyCommands'), timeout=10)
+              and [c['command'] for c in tg.calls('setMyCommands')[-1]['commands']] == ['status', 'away', 'home', 'disarm', 'snap', 'sensors', 'help'],
+              tg.calls('setMyCommands')[-1:])
+        check('and the hub listens', poll(tele, lambda t: t['listen'] == 'listening', timeout=10)['listen'] == 'listening', tele())
+        time.sleep(1)
+        check('what was sent before it listened is not acted on', get_json('/api/arm')['mode'] == 'away' and not tg.sent(), tg.sent())
+
+        tg.write('/status')
+        check('/status answers how the hub is', wait_until(lambda: 'Armed away' in last(), timeout=10) and 'Nodes:' in last(), last())
+        tg.write('/status', chat=999)
+        before = len(tg.sent())
+        time.sleep(2)
+        check('another chat is told nothing', len(tg.sent()) == before, tg.sent()[before:])
+        tg.write('/disarm')
+        check('disarming is refused while not allowed', wait_until(lambda: 'Disarming from Telegram is off' in last(), timeout=10)
+              and get_json('/api/arm')['mode'] == 'away', last())
+        tg.write('/sensors')
+        check('/sensors lists each sensor and its state', wait_until(lambda: 'The sensors:' in last(), timeout=10)
+              and '• Front "gate": ' in last() and '• 02-00-00-00-00-01/2: ' in last(), last())
+
+        check('disarming is allowed', api('POST', '/api/webhook', hook + '&tgcmd=1&tgdis=1')[0] == 200 and tele()['disarm'] is True)
+        poll(tele, lambda t: t['listen'] == 'listening', timeout=10)
+        tg.write('/disarm')
+        check('/disarm asks first, with buttons for how long', wait_until(lambda: 'Disarm the hub?' in last(), timeout=10)
+              and get_json('/api/arm')['mode'] == 'away'
+              and [b['callback_data'] for row in tg.sent()[-1]['reply_markup']['inline_keyboard'] for b in row] == ['d0', 'd60', 'd480', 'dx'],
+              tg.sent()[-1:])
+        tg.press('d60', message_id=7)
+        check('a button disarms for that long', wait_until(lambda: get_json('/api/arm')['mode'] == 'disarmed', timeout=10)
+              and get_json('/api/arm')['timed'], get_json('/api/arm'))
+        check('the press is answered and its question changed, so it cannot be pressed again',
+              wait_until(lambda: tg.calls('answerCallbackQuery') and tg.calls('editMessageText'), timeout=10)
+              and tg.calls('editMessageText')[-1]['message_id'] == 7 and 'Disarmed for 1 h.' in tg.calls('editMessageText')[-1]['text'],
+              tg.calls('editMessageText')[-1:])
+        events = get_json('/api/events')[:5]
+        check('and the history says it came from Telegram', any('Telegram' in json.dumps(e) for e in events), events)
+        tg.write('/away')
+        check('/away arms away', wait_until(lambda: get_json('/api/arm')['mode'] == 'away', timeout=10) and wait_until(lambda: 'Armed away.' in last()))
+        tg.write('/snap')
+        check('/snap with no camera brought in says so', wait_until(lambda: 'No camera has a picture yet' in last(), timeout=10), last())
+
+        # The messages never wait for the listening: an alert goes while a request listens.
+        before = len(tg.sent())
+        get(f'/sensor?{sid(1)}')
+        check('an alert reaches the chat while the hub listens', wait_until(lambda: any('Alert' in b.get('text', '') for b in tg.sent()[before:]), timeout=10))
+        clear(1)
+        control('end-alerts')
+        check('Find my chat lists the chats heard while listening', api('POST', '/api/telegram/find', 'x=1')[0] == 200
+              and poll(tele, lambda t: t['find'] != 'looking')['chats'][:1] == [{'id': '999', 'name': 'Ana'}], tele())
+        check('commands are turned off', api('POST', '/api/webhook', hook)[0] == 200 and tele()['commands'] is False and tele()['disarm'] is False)
+        time.sleep(1.5)
+        tg.write('/disarm')
+        tg.press('d0')
+        time.sleep(2)
+        check('and then nothing is acted on', get_json('/api/arm')['mode'] == 'away')
+    finally:
+        control('end-alerts')
+        control('telegram-port 0')
+        api('POST', '/api/webhook', 'url=&alerts=1&problems=1&tgforget=1&tgchat=')
+        if get_json('/api/arm')['mode'] != 'away':
+            api('POST', '/api/arm', 'mode=away')
+        tg.close()
 
 
 @case(pc=True)

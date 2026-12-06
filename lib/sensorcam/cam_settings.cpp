@@ -170,6 +170,8 @@ const CamSetting CAM_SETTINGS[] = {
     {"net", "hooklg", CAM_KIND_TEXT, 0, 0, camTextLanguageKnown},  // the messages' language, as "pt"; "en" for English
     {"net", "tgtok", CAM_KIND_TEXT, 0, 0, [](const std::string& v) { return v.empty() || camTelegramTokenValid(v); }},  // the Telegram bot's
     {"net", "tgchat", CAM_KIND_TEXT, 0, 0, [](const std::string& v) { return v.empty() || camTelegramChatValid(v); }},
+    {"net", "tgcmd", CAM_KIND_FLAG, 0, 1, nullptr},                       // commands from the saved chat
+    {"net", "tgdis", CAM_KIND_FLAG, 0, 1, nullptr},                       // and disarming by them
     {"net", "chkurl", CAM_KIND_TEXT, 0, 0, camCheckUrlValid},             // the outside check's address; empty for none
     {"net", "chkmin", CAM_KIND_INT, 1, CamCheckIn::EVERY_MOST, nullptr},  // and how often, in minutes
     // The status LEDs' pins, -1 for none; the hub checks them against its own board as it starts.

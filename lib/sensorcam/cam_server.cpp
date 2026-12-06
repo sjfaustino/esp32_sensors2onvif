@@ -5,6 +5,7 @@
 #include "cam_number.h"
 #include "cam_net.h"
 #include "cam_server_internal.h"
+#include "cam_text.h"
 
 // A part the board leaves out: every feature it serves refused or left out.
 static CamChip noChip;
@@ -32,6 +33,33 @@ bool SensorCamServer::begin() {
   netInit();
   webhook_.setCameras(&cameras_);
   cameras_.onPhoto = [this](const std::string& caption, const std::string& jpeg) { webhook_.queuePhoto(caption, jpeg); };
+  CamBotHooks h;
+  h.status = [this]() { return botStatus(millis_()); };
+  h.sensors = [this]() {
+    std::vector<CamBotSensor> out;
+    for (int id = 1; id <= alarm_.board().count(); id++) {
+      if (!table_.slotOf(id).used) continue;
+      const CamSensorTable::Health& x = table_.healthOf(id);
+      const char* state = !x.heard ? "not heard yet" : x.silent ? "silent" : x.reported ? "firing" : x.lowBattery ? "low battery" : "quiet";
+      out.push_back({table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name, state});
+    }
+    return out;
+  };
+  h.cameras = [this]() {
+    std::vector<CamBotCamera> out;
+    for (const CamCamera& c : cameras_.list())
+      if (!c.picture.empty()) out.push_back({c.channel, c.name});
+    return out;
+  };
+  h.mode = [this]() { return alarm_.armMode(); };
+  h.arm = [this](CamArmMode mode, uint32_t minutes) { return alarm_.setArmMode(mode, "Telegram", minutes); };
+  h.snap = [this](int channel) {
+    const CamCamera* c = cameras_.find(channel);
+    if (!c || c->picture.empty()) return CAM_SNAP_NO_PICTURE;
+    return cameras_.photo(c->name, "📷 " + camText("{0}, asked from Telegram", {c->name}), false, millis_()) ? CAM_SNAP_ASKED : CAM_SNAP_TOO_SOON;
+  };
+  h.send = [this](char kind, const std::string& body) { webhook_.telegramReply(kind, body); };
+  bot_.reset(new CamTelegramBot(h));
   bool webOk = web_.begin();
   bool videoOk = video_.begin(netListen(cfg_.rtspPort, cfg_.loopbackOnly));
   events_.begin();
@@ -49,6 +77,47 @@ std::string SensorCamServer::debugLine() {
          std::to_string(web_.accepted()) + ", refused " + std::to_string(web_.refused()) + ", open web " + std::to_string(web) + " video " +
          std::to_string(video) + " push " + std::to_string(push) + ", closed for a push " + std::to_string(web_.pushRoom()) + ", short of memory " +
          std::to_string(memoryFailures());
+}
+
+void SensorCamServer::telegramCommands(uint32_t now) {
+  if (!bot_) return;
+  for (const CamTelegramUpdate& u : webhook_.takeUpdates())
+    bot_->handle(u, webhook_.settings().telegramChat, webhook_.settings().telegramDisarm, chip_->wallTime());
+}
+
+// /status's answer: what the Overview shows, as words.
+CamBotStatus SensorCamServer::botStatus(uint32_t now) const {
+  CamBotStatus s;
+  s.hub = cfg_.hostName;
+  s.mode = alarm_.armMode();
+  s.armsAgainS = s.mode == CAM_DISARMED ? alarm_.disarmSecondsLeft(now) : -1;
+  s.nvrSet = !events_.nvrIp().empty();
+  s.nvrListening = nvrListening(now);
+  for (int n = 1; n <= CAM_MAX_SENSORS; n++) {
+    if (!table_.nodeAt(n).used) continue;
+    s.nodes++;
+    bool heard = false;
+    for (int id = 1; id <= CAM_MAX_SENSORS && !heard; id++)
+      heard = table_.slotOf(id).used && table_.slotOf(id).node == n && table_.healthOf(id).heard && now - table_.healthOf(id).heardAt < 86400000u;
+    s.heard += heard;
+  }
+  s.problems = webhook_.sensorProblems();
+  time_t t = chip_->wallTime();
+  for (int n = 0; n < alarm_.log().count(); n++) {
+    const CamEvent& e = alarm_.log().recent(n);
+    if (e.kind != CAM_EVENT_REPORT || !e.active) continue;
+    int id = 0;
+    for (int k = 1; k <= alarm_.board().count() && !id; k++)
+      if (table_.slotOf(k).used && table_.slotName(k) == e.sensor) id = k;
+    s.lastAlert = id ? (table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name) : std::string(e.sensor);
+    s.lastAlertAgoS = t >= CAM_CLOCK_VALID_AFTER && e.received <= t ? (long long)(t - e.received) : -1;
+    break;
+  }
+  const CamCheckIn& k = webhook_.checkIn();
+  s.outsideOn = k.on() && k.sentAny();
+  s.outsideOk = k.lastOk();
+  s.outsideWhy = k.result();
+  return s;
 }
 
 void SensorCamServer::networkUp() {
@@ -84,7 +153,8 @@ void SensorCamServer::housekeeping(uint32_t now) {
   events_.tick(now, web_.sharedSockets() - events_.pushCount(), CamWeb::MAX_HTTP);
   if (events_.takeStarved()) web_.makeRoomForPush(now);         // the push goes on the next pass
   webhook_.tick(now, web_.sharedSockets() < CamWeb::MAX_HTTP);  // leaves one for an event push
-  try {                                                         // on its own, so running out of memory there still leaves the picture to be sent
+  telegramCommands(now);
+  try {  // on its own, so running out of memory there still leaves the picture to be sent
     mqtt_.tick(now, web_.sharedSockets() < CamWeb::MAX_HTTP && !web_.updating());
   } catch (const std::bad_alloc&) {
     failures_.note();

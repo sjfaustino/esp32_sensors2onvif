@@ -394,6 +394,26 @@ when too many were sent, the hub waits that long. A refused token or an unknown 
 checks Telegram's certificate against the root certificates in its firmware, and sends from its second core, so a slow
 or missing Telegram never holds up an alert reaching the NVR. Telegram needs the internet: cut off, its messages wait.
 
+**Accept commands from this chat** lets you command the hub from that chat. They are in the app's **/** menu too:
+
+| Command | What it does |
+|---|---|
+| `/status` | How it is armed, whether the NVR is listening, the nodes heard, problems, the last alert, the outside check |
+| `/away`, `/home` | Arm away or home |
+| `/disarm` | Asks first, with buttons: until armed again, for 1 h or for 8 h, or cancel |
+| `/snap` | Buttons for each camera with a picture; the one pressed sends its picture now. `/snap D13` asks it at once, by the start of its name |
+| `/sensors` | Each sensor and its state |
+| `/help` | The commands |
+
+Only the saved chat is obeyed: anything from another is ignored and not answered, so the bot tells a stranger nothing. A
+command sent while the hub was off, or more than 2 minutes before it arrives, is not acted on, and a disarm question's
+buttons last 5 minutes. Disarming is refused unless **Allow disarming from Telegram** is ticked as well, and even then
+always asks first; arming home from away needs it too, as home watches less. Each change is in the history as from
+Telegram. The hub listens on a connection of its own, so a command is answered within a second or two and the
+messages never wait for it; while on, it takes one of the hub's 6 shared connections, leaving 5 for the pages. **Find
+my chat** then lists the chats that wrote while it listened, as Telegram gives a bot's messages to one reader only; for
+the same reason, a bot can command only one hub.
+
 A photo follows each alert in Telegram, from the camera that covers the sensor. On the NVR page, bring the cameras in
 from the NVR and **Test** the ones you want, so the hub knows where each gives its picture (some give none at all, such
 as TP-Link's Tapo cameras, which give only video; a sensor on one of them sends no photo); then, in a sensor's **Alert

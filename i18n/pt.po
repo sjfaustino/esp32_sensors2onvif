@@ -5470,3 +5470,205 @@ msgstr "não foi possível chegar ao serviço"
 msgctxt "message"
 msgid "the service answered {0}"
 msgstr "o serviço respondeu {0}"
+
+msgid "Accept commands from this chat: /status, /away, /home, /snap, /sensors"
+msgstr "Aceitar comandos desta conversa: /status, /away, /home, /snap, /sensors"
+
+msgid "Allow disarming from Telegram, always after a question with buttons; arming home from away needs it too"
+msgstr "Permitir desarmar pelo Telegram, sempre depois de uma pergunta com botões; armar em casa a partir de ausente também precisa disto"
+
+msgid "Listening for commands. Send /help to the bot to see them."
+msgstr "A ouvir comandos. Envie /help ao bot para os ver."
+
+msgid "Starting to listen…"
+msgstr "A começar a ouvir…"
+
+msgid "another program reads this bot's messages, so commands are not heard"
+msgstr "outro programa lê as mensagens deste bot, por isso os comandos não são ouvidos"
+
+msgid "Telegram did not answer as it should"
+msgstr "o Telegram não respondeu como devia"
+
+msgctxt "message"
+msgid "A picture from a camera, now"
+msgstr "Uma imagem de uma câmara, agora"
+
+msgctxt "message"
+msgid "Arm away"
+msgstr "Armar ausente"
+
+msgctxt "message"
+msgid "Arm home"
+msgstr "Armar em casa"
+
+msgctxt "message"
+msgid "Armed away."
+msgstr "Armada ausente."
+
+msgctxt "message"
+msgid "Armed home."
+msgstr "Armada em casa."
+
+msgctxt "message"
+msgid "Arming home watches less than away, so it needs disarming from Telegram turned on, under Notifications, Telegram, on the hub's page."
+msgstr "Armar em casa vigia menos do que ausente, por isso precisa de desarmar pelo Telegram ligado, em Notificações, Telegram, na página da central."
+
+msgctxt "message"
+msgid "Asking {0} for a picture…"
+msgstr "A pedir uma imagem a {0}…"
+
+msgctxt "message"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "message"
+msgid "Disarm the hub? Alerts are then only logged, not recorded."
+msgstr "Desarmar a central? Os alertas ficam então só registados, não gravados."
+
+msgctxt "message"
+msgid "Disarm, once you confirm"
+msgstr "Desarmar, depois de confirmar"
+
+msgctxt "message"
+msgid "Disarmed for {0}."
+msgstr "Desarmada durante {0}."
+
+msgctxt "message"
+msgid "Disarmed until armed again."
+msgstr "Desarmada até ser armada de novo."
+
+msgctxt "message"
+msgid "Disarmed, arming again in {0}"
+msgstr "Desarmada, volta a armar dentro de {0}"
+
+msgctxt "message"
+msgid "Disarming from Telegram is off: turn it on under Notifications, Telegram, on the hub's page."
+msgstr "Desarmar pelo Telegram está desligado: ligue-o em Notificações, Telegram, na página da central."
+
+msgctxt "message"
+msgid "Each sensor and its state"
+msgstr "Cada sensor e o seu estado"
+
+msgctxt "message"
+msgid "For 1 h"
+msgstr "Durante 1 h"
+
+msgctxt "message"
+msgid "For 8 h"
+msgstr "Durante 8 h"
+
+msgctxt "message"
+msgid "How the hub is: armed, the NVR, problems"
+msgstr "Como está a central: armada, o NVR, problemas"
+
+msgctxt "message"
+msgid "Last alert: {0}, {1} ago"
+msgstr "Último alerta: {0}, há {1}"
+
+msgctxt "message"
+msgid "No NVR address set: alerts are not recorded"
+msgstr "Sem endereço do NVR: os alertas não são gravados"
+
+msgctxt "message"
+msgid "No alert in the history yet"
+msgstr "Ainda nenhum alerta no histórico"
+
+msgctxt "message"
+msgid "No camera has a picture yet: bring the cameras in and test them on the hub's NVR page."
+msgstr "Nenhuma câmara tem imagem ainda: traga as câmaras e teste-as na página do NVR da central."
+
+msgctxt "message"
+msgid "No camera is called {0}. Send /snap to choose one."
+msgstr "Nenhuma câmara se chama {0}. Envie /snap para escolher uma."
+
+msgctxt "message"
+msgid "No sensors yet."
+msgstr "Ainda não há sensores."
+
+msgctxt "message"
+msgid "Not disarmed."
+msgstr "Não desarmada."
+
+msgctxt "message"
+msgid "Outside check: getting through"
+msgstr "Verificação externa: a chegar"
+
+msgctxt "message"
+msgid "Outside check: {0}"
+msgstr "Verificação externa: {0}"
+
+msgctxt "message"
+msgid "Send /help for the commands."
+msgstr "Envie /help para ver os comandos."
+
+msgctxt "message"
+msgid "That camera is gone."
+msgstr "Essa câmara já não existe."
+
+msgctxt "message"
+msgid "The NVR is listening"
+msgstr "O NVR está a ouvir"
+
+msgctxt "message"
+msgid "The NVR is not listening: alerts are not recorded"
+msgstr "O NVR não está a ouvir: os alertas não são gravados"
+
+msgctxt "message"
+msgid "The change could not be saved; try again."
+msgstr "Não foi possível guardar a alteração; tente de novo."
+
+msgctxt "message"
+msgid "The commands"
+msgstr "Os comandos"
+
+msgctxt "message"
+msgid "The commands:"
+msgstr "Os comandos:"
+
+msgctxt "message"
+msgid "The hub {0}"
+msgstr "A central {0}"
+
+msgctxt "message"
+msgid "The sensors:"
+msgstr "Os sensores:"
+
+msgctxt "message"
+msgid "There is no command /{0}. Send /help for the commands."
+msgstr "Não existe o comando /{0}. Envie /help para ver os comandos."
+
+msgctxt "message"
+msgid "This question is too old: send /disarm again."
+msgstr "Esta pergunta já é antiga: envie /disarm de novo."
+
+msgctxt "message"
+msgid "Until armed again"
+msgstr "Até armar de novo"
+
+msgctxt "message"
+msgid "Which camera?"
+msgstr "Que câmara?"
+
+msgctxt "message"
+msgid "{0} has no picture address: test it on the hub's NVR page."
+msgstr "{0} não tem endereço de imagem: teste-a na página do NVR da central."
+
+msgctxt "message"
+msgid "{0} sent a picture moments ago; try again in a few seconds."
+msgstr "{0} enviou uma imagem há instantes; tente de novo dentro de alguns segundos."
+
+msgctxt "message"
+msgid "{0}, asked from Telegram"
+msgstr "{0}, pedida pelo Telegram"
+
+msgctxt "message"
+msgid "firing"
+msgstr "a disparar"
+
+msgctxt "message"
+msgid "quiet"
+msgstr "calmo"
+
+msgctxt "message"
+msgid "not heard yet"
+msgstr "ainda não ouvido"

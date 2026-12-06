@@ -21,6 +21,38 @@ std::string camTelegramPhotoType(const std::string& boundary);
 // getUpdates' body: the latest messages sent to the bot, to find the chat to send to.
 std::string camTelegramUpdatesAsk();
 
+// ---- commands: what the saved chat sends the bot (cam_telegram_bot.h) ----
+
+// getUpdates' body for listening: the updates from offset on, Telegram holding the answer up to timeoutS for one to come.
+// offset -1 asks for only the latest, so commands sent while the hub was not listening are passed over.
+std::string camTelegramListenAsk(long long offset, int timeoutS);
+// One update: a message's text, or a button pressed under one of the bot's messages (callback).
+struct CamTelegramUpdate {
+  long long id = 0;
+  std::string chat;       // its chat's number
+  std::string chatName;   // the person's name or the group's title, for Find my chat
+  bool callback = false;  // a button pressed
+  std::string text;       // a message's text, or the button's data
+  std::string callbackId;
+  long long messageId = 0;  // the message the button is under
+  long long date = 0;       // when the message was sent, or the one with the button; Unix time
+};
+// The updates in getUpdates' answer, oldest first, and the offset for the next request (past the newest). False when
+// it is not that answer.
+bool camTelegramUpdates(const std::string& body, std::vector<CamTelegramUpdate>& out, long long& nextOffset);
+// A button: what it says and the data it sends back when pressed (up to 64 bytes).
+struct CamTelegramButton {
+  std::string label, data;
+};
+// sendMessage's body with rows of buttons under the text.
+std::string camTelegramButtons(const std::string& chat, const std::string& text, const std::vector<std::vector<CamTelegramButton>>& rows);
+// answerCallbackQuery's body: the press taken, with a short note the app shows a moment; empty for none.
+std::string camTelegramAnswer(const std::string& callbackId, const std::string& note);
+// editMessageText's body: the message with the buttons given new text and no buttons, so they cannot be pressed again.
+std::string camTelegramEdit(const std::string& chat, long long messageId, const std::string& text);
+// setMyCommands' body: each command and what it does, for the app's / menu.
+std::string camTelegramCommandMenu(const std::vector<std::pair<std::string, std::string>>& commands);
+
 // How a request went, from its HTTP status (0: no connection, or no answer) and Telegram's answer.
 struct CamTelegramReply {
   enum Outcome { SENT, REFUSED, RETRY };

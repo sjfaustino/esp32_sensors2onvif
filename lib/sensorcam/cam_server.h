@@ -12,6 +12,7 @@
 #include "cam_status_leds.h"
 #include <stdint.h>
 #include <functional>
+#include <memory>
 #include <string>
 #include "cam_alarm.h"
 #include "cam_auth.h"
@@ -23,6 +24,7 @@
 #include "cam_onvif_events.h"
 #include "cam_sensor_table.h"
 #include "cam_storage.h"
+#include "cam_telegram_bot.h"
 #include "cam_video.h"
 #include "cam_web_server.h"
 #include "cam_webhook.h"
@@ -69,8 +71,9 @@ class SensorCamServer : private CamAlarmOutside {
 #endif
 
  private:
-  void housekeeping(uint32_t now);  // alerts, saving, the NVR and video: the part of poll() before waiting
-  void pollOnce(int maxWaitMs);     // waits for the network, then serves the connections
+  void housekeeping(uint32_t now);      // alerts, saving, the NVR and video: the part of poll() before waiting
+  void telegramCommands(uint32_t now);  // the commands heard from the saved chat, acted on and answered
+  void pollOnce(int maxWaitMs);         // waits for the network, then serves the connections
 
   // What the alarm asks of the parts made after it.
   bool nvrListening(uint32_t now) const override;
@@ -105,4 +108,6 @@ class SensorCamServer : private CamAlarmOutside {
   CamWebhookSender webhook_;
   CamCameras cameras_{storage_, *chip_};  // the NVR's cameras, for a photo with each alert
   CamWeb web_;
+  std::unique_ptr<CamTelegramBot> bot_;  // made by begin()
+  CamBotStatus botStatus(uint32_t now) const;
 };

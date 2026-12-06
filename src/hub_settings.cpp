@@ -96,6 +96,8 @@ void loadSettings() {
     s.webhook.language = p.getString("hooklg", "en").c_str();  // by its code, as "pt"
     s.webhook.telegramToken = p.getString("tgtok", "").c_str();
     s.webhook.telegramChat = p.getString("tgchat", "").c_str();
+    s.webhook.telegramCommands = p.getBool("tgcmd", false);
+    s.webhook.telegramDisarm = p.getBool("tgdis", false);
     s.webhook.checkUrl = p.getString("chkurl", "").c_str();
     s.webhook.checkEveryMin = p.getInt("chkmin", 5);
     if (s.webhook.checkEveryMin < 1 || s.webhook.checkEveryMin > 60) s.webhook.checkEveryMin = 5;
@@ -261,7 +263,7 @@ bool HubStore::webhookSave(const CamWebhook& w) {
            p.putInt("hookwd", w.weeklyDay) == 4 && p.putInt("hookwm", w.weeklyMinute) == 4 && p.putBool("hookal", w.alerts) == 1 &&
            p.putBool("hookpr", w.problems) == 1 && p.putInt("hookdy", w.dailyMinute) == 4 && putText(p, "hooklg", w.language.c_str()) &&
            putText(p, "tgtok", w.telegramToken.c_str()) && putText(p, "tgchat", w.telegramChat.c_str()) && putText(p, "chkurl", w.checkUrl.c_str()) &&
-           p.putInt("chkmin", w.checkEveryMin) == 4;
+           p.putInt("chkmin", w.checkEveryMin) == 4 && p.putBool("tgcmd", w.telegramCommands) == 1 && p.putBool("tgdis", w.telegramDisarm) == 1;
   });
 }
 

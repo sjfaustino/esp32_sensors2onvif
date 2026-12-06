@@ -241,6 +241,12 @@ static std::string alertsLine(int alerts, int notDelivered, bool allCounted, boo
   return m;
 }
 
+std::string camCheckResultText(const std::string& why) {
+  const char answered[] = "the service answered ";  // with its status, as cam_checkin.cpp words it
+  if (why.compare(0, sizeof(answered) - 1, answered) == 0) return camText("the service answered {0}", {why.substr(sizeof(answered) - 1)});
+  return camText(why.c_str());
+}
+
 std::string camDailyMessage(const CamDailyCheck& d) {
   std::string m = "📋 " + camText("Daily check, {0}", {d.hub});
   m += "\n" + camText("Nodes: {0} of {1} heard in the last day", {std::to_string(d.heard), std::to_string(d.nodes)});
@@ -258,13 +264,7 @@ std::string camDailyMessage(const CamDailyCheck& d) {
     m += "\n⚠️ " + camText("The main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info.",
                           {std::to_string(d.stackLeast)});
   // Told only when failing: the service itself tells you if the calls stop, so a working one needs no line.
-  if (!d.outsideFailing.empty()) {
-    const std::string& why = d.outsideFailing;
-    const char answered[] = "the service answered ";  // with its status, as cam_checkin.cpp words it
-    std::string said = why.compare(0, sizeof(answered) - 1, answered) == 0 ? camText("the service answered {0}", {why.substr(sizeof(answered) - 1)})
-                                                                           : std::string(camText(why.c_str()));
-    m += "\n⚠️ " + camText("The outside check is not getting through: {0}.", {said});
-  }
+  if (!d.outsideFailing.empty()) m += "\n⚠️ " + camText("The outside check is not getting through: {0}.", {camCheckResultText(d.outsideFailing)});
   if (!d.nvr.empty()) m += "\n\n" + d.nvr;
   return m;
 }

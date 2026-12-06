@@ -1040,6 +1040,17 @@ def test_every_page_opens(browser):
     page.close()
 
 
+def test_telegram_commands_choice(page):
+    """Telegram's commands are chosen on its card; disarming by them only once commands are on."""
+    page.goto(URL + '#notify')
+    page.wait_for_selector('#tgCmd')
+    check('commands are off at first, and the disarm choice hidden', not page.is_checked('#tgCmd') and not page.is_visible('#tgDis'))
+    page.check('#tgCmd')
+    check('choosing commands offers disarming by them', page.is_visible('#tgDis') and not page.is_checked('#tgDis'))
+    page.uncheck('#tgCmd')
+    check('and hides it again', not page.is_visible('#tgDis'))
+
+
 def test_the_outside_check_card(page):
     """Notifications' Outside check: its address saved and never shown again, how often kept, and the last call said."""
     page.goto(URL + '#notify')
@@ -1455,6 +1466,7 @@ def page_cases(nvr, storage):
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
         ('the_wifi_page_asks_as_the_setup_page_does', on_page(test_the_wifi_page_asks_as_the_setup_page_does)),
         ('the_outside_check_card', on_page(test_the_outside_check_card)),
+        ('telegram_commands_choice', on_page(test_telegram_commands_choice)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
         ('the_look_and_the_nodes_card', on_page(test_the_look_and_the_nodes_card)),
         ('a_hidden_field_can_be_shown', on_page(test_a_hidden_field_can_be_shown)),

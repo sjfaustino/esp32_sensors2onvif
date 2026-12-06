@@ -177,7 +177,7 @@ class TestTelegram : public CamTelegramLink {
   int status_ = 0;
   std::string answer_;
 };
-static TestTelegram telegram;
+static TestTelegram telegram, telegramListen;  // the second listens for commands, as the board's does
 
 // The test's controls: one command a line on stdin, answered "done COMMAND[: ANSWER]" once in effect, or "unknown COMMAND".
 static bool control(SensorCamServer& hub, const std::string& command, std::string& reply) {
@@ -208,6 +208,7 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
     camPostSocketsFail = 1;
   } else if (command.compare(0, 14, "telegram-port ") == 0) {  // where the pretend Telegram listens; 0 for nowhere
     telegram.port = (int)strtol(command.c_str() + 14, nullptr, 10);
+    telegramListen.port = telegram.port.load();
   } else if (command == "end-alerts") {  // so the test need not wait out each hold
     hub.alarm().endAlerts();
   } else if (command == "forget-waiting") {  // so a test need not wait out the past events another left
@@ -503,6 +504,7 @@ int main(int argc, char** argv) {
   cfg.radio = &radio;
   cfg.store = &store;
   cfg.telegram = &telegram;
+  cfg.telegramListen = &telegramListen;
   cfg.rtspPort = 18554;
   cfg.discoveryPort = 13702;
   cfg.serial = "0123456789ab";

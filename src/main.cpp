@@ -192,6 +192,7 @@ static CamConfig makeConfig() {
   c.radio = &hubRadio;
   c.store = &hubStore;
   c.telegram = &hubTelegram();
+  c.telegramListen = &hubTelegramListen();
   c.onvifPort = settings.onvifPort;
   c.webPort = settings.webPort;
   c.schedule = settings.schedule;

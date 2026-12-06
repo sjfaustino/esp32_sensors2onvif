@@ -18,7 +18,9 @@ static const uint32_t STACK = 10 * 1024;      // TLS's handshake and certificate
 namespace {
 class HubTelegram : public CamTelegramLink {
  public:
-  bool send(const std::string& path, const std::string& body, const std::string& type) override { return start(path, body, type, false, 15000); }
+  // name: its task's; timeoutMs: how long a request to Telegram may take, longer for the one that listens.
+  HubTelegram(const char* name, uint32_t timeoutMs) : name_(name), timeoutMs_(timeoutMs) {}
+  bool send(const std::string& path, const std::string& body, const std::string& type) override { return start(path, body, type, false, timeoutMs_); }
   bool fetch(const std::string& url, uint32_t timeoutMs) override { return start(url, "", "", true, timeoutMs); }
   bool result(int& status, std::string& answer) override {
     if (!lock_) return false;
@@ -55,7 +57,7 @@ class HubTelegram : public CamTelegramLink {
       body_ = body;
       type_ = type;
       fetch_ = fetch;
-      timeoutMs_ = timeoutMs;
+      askMs_ = timeoutMs;
       state_ = BUSY;
     }
     xSemaphoreGive(lock_);
@@ -67,7 +69,7 @@ class HubTelegram : public CamTelegramLink {
     if (!lock_) lock_ = xSemaphoreCreateMutex();
     if (!lock_) return false;
     // Below Wi-Fi's own tasks, on core 0, so the loop on core 1 is untouched.
-    return xTaskCreatePinnedToCore(run, "telegram", STACK, this, 1, &task_, 0) == pdPASS;
+    return xTaskCreatePinnedToCore(run, name_, STACK, this, 1, &task_, 0) == pdPASS;
   }
   static void run(void* self) {
     for (;;) {
@@ -82,14 +84,14 @@ class HubTelegram : public CamTelegramLink {
     body.swap(body_);
     type.swap(type_);
     bool fetch = fetch_;
-    uint32_t timeoutMs = timeoutMs_;
+    uint32_t timeoutMs = askMs_;
     xSemaphoreGive(lock_);
     int status = 0;
     std::string answer;
     if (fetch)
       get(path, timeoutMs, status);
     else
-      post(path, body, type, status, answer);
+      post(path, body, type, timeoutMs, status, answer);
     wipe(path);
     xSemaphoreTake(lock_, portMAX_DELAY);
     status_ = status;
@@ -100,12 +102,12 @@ class HubTelegram : public CamTelegramLink {
   static void wipe(std::string& s) {  // the token, no longer needed, is not left in freed memory
     for (char& ch : s) ch = 0;
   }
-  static void post(const std::string& path, const std::string& body, const std::string& type, int& status, std::string& answer) {
+  static void post(const std::string& path, const std::string& body, const std::string& type, uint32_t timeoutMs, int& status, std::string& answer) {
     std::string url = std::string(BASE) + path;
     esp_http_client_config_t cfg = {};
     cfg.url = url.c_str();
     cfg.method = HTTP_METHOD_POST;
-    cfg.timeout_ms = 15000;
+    cfg.timeout_ms = (int)timeoutMs;
     cfg.crt_bundle_attach = esp_crt_bundle_attach;
     cfg.disable_auto_redirect = true;
     esp_http_client_handle_t h = esp_http_client_init(&cfg);
@@ -146,14 +148,19 @@ class HubTelegram : public CamTelegramLink {
   mutable SemaphoreHandle_t lock_ = nullptr;
   TaskHandle_t task_ = nullptr;
   State state_ = IDLE;
+  const char* name_;
+  uint32_t timeoutMs_;
   bool fetch_ = false;
-  uint32_t timeoutMs_ = 15000;
+  uint32_t askMs_ = 15000;
   std::string path_, body_, type_, answer_;
   int status_ = 0;
 };
 
-HubTelegram telegramLink;
+HubTelegram telegramLink("telegram", 15000);
+// Listening for commands: Telegram holds each request up to CamWebhookSender::LISTEN_WAIT_S, so it waits longer.
+HubTelegram listenLink("tg-listen", 40000);
 }  // namespace
 
 CamTelegramLink& hubTelegram() { return telegramLink; }
+CamTelegramLink& hubTelegramListen() { return listenLink; }
 uint32_t telegramStackLeast() { return telegramLink.stackLeast(); }

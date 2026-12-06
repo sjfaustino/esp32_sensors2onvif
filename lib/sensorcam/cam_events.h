@@ -76,6 +76,8 @@ struct CamDailyCheck {
   std::string outsideFailing;
 };
 std::string camDailyMessage(const CamDailyCheck& d);
+// How the outside check's last call went (cam_checkin.h), in the messages' language.
+std::string camCheckResultText(const std::string& english);
 
 // The weekly summary: the past seven days from the history, and how things stand now.
 struct CamWeeklySummary {

@@ -8,6 +8,164 @@
 #include "cam_text.h"
 #include "cam_checkin.h"
 #include "cam_events.h"
+#include "cam_telegram_bot.h"
+
+// Telegram's updates: each message and button press, with its chat and time, and the offset past the newest.
+static void telegram_updates_are_read() {
+  std::vector<CamTelegramUpdate> u;
+  long long next = 0;
+  TEST_ASSERT_TRUE(camTelegramUpdates(
+      "{\"ok\":true,\"result\":[{\"update_id\":7,\"message\":{\"message_id\":3,\"date\":1765000000,\"chat\":{\"id\":111,\"first_name\":\"Ana\"},"
+      "\"text\":\"/status\"}},{\"update_id\":8,\"callback_query\":{\"id\":\"cb1\",\"data\":\"d60\",\"message\":{\"message_id\":4,\"date\":1765000010,"
+      "\"chat\":{\"id\":111}}}},{\"update_id\":9,\"edited_message\":{\"chat\":{\"id\":5}}}]}",
+      u, next));
+  TEST_ASSERT_EQUAL(10, next);  // past the newest, the edit not acted on included
+  TEST_ASSERT_EQUAL(2, u.size());
+  TEST_ASSERT_EQUAL_STRING("111", u[0].chat.c_str());
+  TEST_ASSERT_EQUAL_STRING("/status", u[0].text.c_str());
+  TEST_ASSERT_EQUAL_STRING("Ana", u[0].chatName.c_str());
+  TEST_ASSERT_FALSE(u[0].callback);
+  TEST_ASSERT_TRUE(u[1].callback);
+  TEST_ASSERT_EQUAL_STRING("cb1", u[1].callbackId.c_str());
+  TEST_ASSERT_EQUAL_STRING("d60", u[1].text.c_str());
+  TEST_ASSERT_EQUAL(4, u[1].messageId);
+  TEST_ASSERT_EQUAL(1765000010, u[1].date);
+  TEST_ASSERT_FALSE(camTelegramUpdates("{\"ok\":false}", u, next));
+  // The bodies the replies go in.
+  TEST_ASSERT_EQUAL_STRING("{\"offset\":-1,\"limit\":20,\"timeout\":0,\"allowed_updates\":[\"message\",\"callback_query\",\"my_chat_member\"]}\n",
+                           camTelegramListenAsk(-1, 0).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"chat_id\":\"111\",\"text\":\"Go?\",\"reply_markup\":{\"inline_keyboard\":[[{\"text\":\"Yes\",\"callback_data\":\"y\"},"
+      "{\"text\":\"No\",\"callback_data\":\"n\"}]]}}\n",
+      camTelegramButtons("111", "Go?", {{{"Yes", "y"}, {"No", "n"}}}).c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"callback_query_id\":\"cb1\"}\n", camTelegramAnswer("cb1", "").c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"chat_id\":\"111\",\"message_id\":4,\"text\":\"Done\"}\n", camTelegramEdit("111", 4, "Done").c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"commands\":[{\"command\":\"away\",\"description\":\"Arm away\"}]}\n",
+                           camTelegramCommandMenu({{"away", "Arm away"}}).c_str());
+}
+
+// A pretend hub for the bot: what it was asked to do, and what it sent.
+struct BotRig {
+  CamArmMode mode = CAM_ARMED_AWAY;
+  uint32_t minutes = 99;
+  int arms = 0, snaps = 0;
+  CamBotSnap snapResult = CAM_SNAP_ASKED;
+  std::vector<std::pair<char, std::string>> sent;
+  CamTelegramBot bot;
+  BotRig() : bot(hooks()) {}
+  CamBotHooks hooks() {
+    CamBotHooks h;
+    h.status = [] {
+      CamBotStatus s;
+      s.hub = "hub.local";
+      s.nvrSet = s.nvrListening = true;
+      s.nodes = 2;
+      s.heard = 1;
+      s.problems = {"Gate: silent"};
+      s.lastAlert = "Gate";
+      s.lastAlertAgoS = 600;
+      return s;
+    };
+    h.sensors = [] { return std::vector<CamBotSensor>{{"Gate", "firing"}, {"Hall", "quiet"}}; };
+    h.cameras = [] { return std::vector<CamBotCamera>{{13, "D13-Pavilhao"}, {12, "D12-Neppeli"}, {1, "D1"}, {10, "D10-2Lentes"}}; };
+    h.mode = [this] { return mode; };
+    h.arm = [this](CamArmMode m, uint32_t min) {
+      mode = m;
+      minutes = min;
+      arms++;
+      return true;
+    };
+    h.snap = [this](int) {
+      snaps++;
+      return snapResult;
+    };
+    h.send = [this](char kind, const std::string& body) { sent.push_back({kind, body}); };
+    return h;
+  }
+  bool said(const char* text) const { return !sent.empty() && sent.back().second.find(text) != std::string::npos; }
+};
+
+static CamTelegramUpdate msg(const std::string& text, const std::string& chat = "111", long long date = 1765000000) {
+  CamTelegramUpdate u;
+  u.chat = chat;
+  u.text = text;
+  u.date = date;
+  return u;
+}
+
+static CamTelegramUpdate press(const std::string& data, long long date = 1765000000) {
+  CamTelegramUpdate u = msg(data, "111", date);
+  u.callback = true;
+  u.callbackId = "cb";
+  u.messageId = 4;
+  return u;
+}
+
+// Each command does what it says, only for the saved chat; disarming only when allowed, and after its question.
+static void telegram_commands_do_what_they_say() {
+  const time_t now = 1765000030;
+  BotRig r;
+  r.bot.handle(msg("/away", "999"), "111", true, now);
+  TEST_ASSERT_TRUE(r.sent.empty() && r.arms == 0);  // a stranger is told nothing
+  r.bot.handle(msg("/away", "111", now - 200), "111", true, now);
+  TEST_ASSERT_TRUE(r.sent.empty() && r.arms == 0);  // sent while the hub was off: not acted on now
+  r.bot.handle(msg("/status"), "111", true, now);
+  TEST_ASSERT_TRUE(r.said("Armed away") && r.said("The NVR is listening") && r.said("Nodes: 1 of 2") && r.said("Last alert: Gate, 10 min ago") &&
+                   r.said("• Gate: silent"));
+  r.mode = CAM_DISARMED;
+  r.bot.handle(msg("/away@my_hub_bot"), "111", false, now);  // as a group writes it
+  TEST_ASSERT_TRUE(r.mode == CAM_ARMED_AWAY && r.said("✅ Armed away."));
+  r.bot.handle(msg("/home"), "111", false, now);  // from away it watches less: as a disarm
+  TEST_ASSERT_TRUE(r.mode == CAM_ARMED_AWAY && r.said("needs disarming from Telegram turned on"));
+  r.bot.handle(msg("/disarm"), "111", false, now);
+  TEST_ASSERT_TRUE(r.mode == CAM_ARMED_AWAY && r.said("Disarming from Telegram is off"));
+  r.bot.handle(press("d0"), "111", false, now);  // a button from before it was turned off
+  TEST_ASSERT_TRUE(r.mode == CAM_ARMED_AWAY && r.said("Disarming from Telegram is off"));
+  r.bot.handle(msg("/home"), "111", true, now);
+  TEST_ASSERT_TRUE(r.mode == CAM_ARMED_HOME && r.said("✅ Armed home."));
+  int armsBefore = r.arms;
+  r.bot.handle(msg("/disarm"), "111", true, now);
+  TEST_ASSERT_TRUE(r.arms == armsBefore && r.sent.back().first == 'm' && r.said("Disarm the hub?") && r.said("\"callback_data\":\"d60\""));
+  r.bot.handle(press("dx"), "111", true, now);
+  TEST_ASSERT_TRUE(r.mode == CAM_ARMED_HOME && r.sent.back().first == 'e' && r.said("Not disarmed."));
+  r.bot.handle(press("d60", now - 400), "111", true, now);  // a question left too long
+  TEST_ASSERT_TRUE(r.mode == CAM_ARMED_HOME && r.said("too old"));
+  r.bot.handle(press("d60"), "111", true, now);
+  TEST_ASSERT_TRUE(r.mode == CAM_DISARMED && r.minutes == 60 && r.said("Disarmed for 1 h."));
+  TEST_ASSERT_EQUAL('a', r.sent[r.sent.size() - 2].first);  // the press answered, so the app stops waiting
+  r.bot.handle(press("d0"), "111", true, now);
+  TEST_ASSERT_TRUE(r.minutes == 0 && r.said("Disarmed until armed again."));
+}
+
+static void telegram_snap_and_sensors_answer() {
+  const time_t now = 1765000030;
+  BotRig r;
+  r.bot.handle(msg("/snap"), "111", false, now);
+  TEST_ASSERT_TRUE(r.snaps == 0 && r.said("Which camera?") && r.said("\"callback_data\":\"s13\"") && r.said("\"callback_data\":\"s10\""));
+  r.bot.handle(msg("/snap d13"), "111", false, now);  // the start of its name will do
+  TEST_ASSERT_TRUE(r.snaps == 1 && r.said("Asking D13-Pavilhao for a picture"));
+  r.bot.handle(msg("/snap D1"), "111", false, now);  // a whole name is that one, though another starts with it
+  TEST_ASSERT_TRUE(r.snaps == 2 && r.said("Asking D1 for a picture"));
+  r.bot.handle(msg("/snap d"), "111", false, now);  // more than one: choose
+  TEST_ASSERT_TRUE(r.snaps == 2 && r.said("Which camera?"));
+  r.bot.handle(msg("/snap garden"), "111", false, now);
+  TEST_ASSERT_TRUE(r.said("No camera is called garden"));
+  r.snapResult = CAM_SNAP_TOO_SOON;
+  r.bot.handle(press("s12"), "111", false, now);
+  TEST_ASSERT_TRUE(r.snaps == 3 && r.sent.back().first == 'e' && r.said("sent a picture moments ago"));
+  r.bot.handle(msg("/sensors"), "111", false, now);
+  TEST_ASSERT_TRUE(r.said("• Gate: firing") && r.said("• Hall: quiet"));
+  r.bot.handle(msg("/fly"), "111", false, now);
+  TEST_ASSERT_TRUE(r.said("There is no command /fly"));
+  r.bot.handle(msg("/help"), "111", false, now);
+  TEST_ASSERT_TRUE(r.said("/snap") && r.said("Disarming from Telegram is off"));
+  r.bot.handle(msg("hello"), "111", false, now);
+  TEST_ASSERT_TRUE(r.said("Send /help"));
+  camSetTextLanguage("pt");
+  r.bot.handle(msg("/away"), "111", false, now);
+  TEST_ASSERT_TRUE(r.said("Armada ausente."));
+  camSetTextLanguage("en");
+}
 
 // The outside check's address: http or https with a host, nothing that could break the request it goes in.
 static void the_outside_checks_address_is_checked_and_its_failure_address_made() {
@@ -809,4 +967,7 @@ void runTextTests() {
   RUN_TEST(the_outside_checks_address_is_checked_and_its_failure_address_made);
   RUN_TEST(the_outside_check_calls_on_time);
   RUN_TEST(the_daily_check_says_when_the_outside_check_fails);
+  RUN_TEST(telegram_updates_are_read);
+  RUN_TEST(telegram_commands_do_what_they_say);
+  RUN_TEST(telegram_snap_and_sensors_answer);
 }

@@ -33,7 +33,9 @@ void CamWeb::postWebhook(const ApiRequest& r) {
   w.telegramToken = r.field("tgtoken");  // the same: left blank, the saved one is kept unless tgforget=1
   if (w.telegramToken.empty() && r.field("tgforget") != "1") w.telegramToken = webhook_.settings().telegramToken;
   w.telegramChat = r.field("tgchat");
-  w.checkUrl = webhook_.settings().checkUrl;  // the outside check is saved on its own: POST /api/checkin
+  w.telegramCommands = r.field("tgcmd") == "1";
+  w.telegramDisarm = w.telegramCommands && r.field("tgdis") == "1";  // only with commands
+  w.checkUrl = webhook_.settings().checkUrl;                         // the outside check is saved on its own: POST /api/checkin
   w.checkEveryMin = webhook_.settings().checkEveryMin;
   std::string language = r.field("language");  // "en", or a language the build put in; left out keeps the one saved
   w.language = language.empty() ? webhook_.settings().language : language;

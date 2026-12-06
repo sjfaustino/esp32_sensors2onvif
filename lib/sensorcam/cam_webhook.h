@@ -21,7 +21,15 @@ class CamWebhookSender {
   // cfg holds the start-up settings, which never change; what the pages change later is the part's own. It and the others outlive the sender.
   CamWebhookSender(const CamConfig& cfg, const CamAlarm& alarm, const CamSensorTable& table, CamChip& chip, const CamOnvifEvents& events,
                    CamMemoryFailures& failures)
-      : cfg_(cfg), alarm_(alarm), table_(table), chip_(&chip), events_(events), failures_(failures), settings_(cfg.webhook), link_(cfg.telegram) {
+      : cfg_(cfg),
+        alarm_(alarm),
+        table_(table),
+        chip_(&chip),
+        events_(events),
+        failures_(failures),
+        settings_(cfg.webhook),
+        link_(cfg.telegram),
+        listen_(cfg.telegramListen) {
     camSetTextLanguage(settings_.language);
     check_.set(settings_.checkUrl, settings_.checkEveryMin);
   }
@@ -49,10 +57,22 @@ class CamWebhookSender {
   int waiting() const { return hooks_.count(); }  // messages not yet taken by the webhook's server
   bool telegramOn() const { return link_ && !settings_.telegramToken.empty() && !settings_.telegramChat.empty(); }
   bool sending() const { return !settings_.url.empty() || telegramOn(); }  // there is somewhere to send to
-  bool telegramBusy() const { return link_ && link_->busy(); }             // its socket, counted with the hub's
-  const std::string& telegramResult() const { return tg_.result(); }       // how its last message went
+  // Its sockets, counted with the hub's: the messages', and the listening one's, open nearly all the time while on.
+  int telegramBusy() const { return (link_ && link_->busy()) + (listen_ && listen_->busy()); }
+  const std::string& telegramResult() const { return tg_.result(); }  // how its last message went
   // Asks Telegram which chats wrote to the bot; pageJson shows them. False without a saved token, or without a link.
   bool findChats();
+  // Commands from the saved chat (cam_telegram_bot.h): heard on a link of their own, by asking Telegram for what is new,
+  // each request held by Telegram until something comes or LISTEN_WAIT_S passes. The server takes them each pass.
+  static const int LISTEN_WAIT_S = 25;
+  bool listening() const { return listen_ && telegramOn() && settings_.telegramCommands; }
+  std::vector<CamTelegramUpdate> takeUpdates() {
+    std::vector<CamTelegramUpdate> out;
+    out.swap(updates_);
+    return out;
+  }
+  // A reply to the chat: kind 'm' sendMessage, 'a' answerCallbackQuery, 'e' editMessageText; queued as alerts are.
+  void telegramReply(char kind, const std::string& body);
   // The outside check (cam_checkin.h): its calls go by Telegram's link, when no Telegram message is waiting to go.
   const CamCheckIn& checkIn() const { return check_; }
   bool checkNow();  // Send a check now; false without an address, or without a link
@@ -72,10 +92,12 @@ class CamWebhookSender {
     if (!telegramOn()) tg_.clear();  // nowhere to go
     camSetTextLanguage(w.language);  // the language of every message from here on, Home Assistant's too
     check_.set(w.checkUrl, w.checkEveryMin);
+    menuWanted_ = true;  // the / menu set again, as the token or the language may have changed
   }
 
+  std::vector<std::string> sensorProblems() const;  // as "Gate: silent", translated
+
  private:
-  std::vector<std::string> sensorProblems() const;
   void droppedForMemory();
   void start(uint32_t now);
   void telegramTick(uint32_t now, bool mayConnect);
@@ -129,6 +151,16 @@ class CamWebhookSender {
   CamHookQueue tg_;  // Telegram's messages: sendMessage's JSON, or "p", the boundary and sendPhoto's body
   enum TelegramAsk : uint8_t { TG_NONE, TG_SEND, TG_FIND, TG_CHECK };
   CamCheckIn check_;
+  CamTelegramLink* listen_;
+  enum ListenAsk : uint8_t { LISTEN_NONE, LISTEN_POLL, LISTEN_MENU };
+  ListenAsk listenAsk_ = LISTEN_NONE;
+  long long offset_ = -1;  // -1 until the first answer: commands sent while not listening are passed over
+  bool menuWanted_ = true;
+  uint32_t listenAfter_ = 0;  // after a failure, not asked again until then
+  std::string listenResult_;  // "" before any, "listening", or why not, in English
+  std::vector<CamTelegramUpdate> updates_;
+  std::vector<CamTelegramChat> seen_;  // the chats that wrote while listening, newest first, for Find my chat
+  void listenTick(uint32_t now, bool mayConnect);
   uint32_t now_ = 0;             // the last pass's, for how long ago the last check-in was
   TelegramAsk tgAsk_ = TG_NONE;  // what the link is doing for it
   bool findWanted_ = false;

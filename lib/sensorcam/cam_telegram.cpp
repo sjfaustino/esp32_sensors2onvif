@@ -63,6 +63,91 @@ std::string camTelegramUpdatesAsk() {
   return out;
 }
 
+std::string camTelegramListenAsk(long long offset, int timeoutS) {
+  std::string out;
+  CamJson j(out);
+  j.object().num("offset", offset).num("limit", 20).num("timeout", timeoutS);
+  j.array("allowed_updates").str("message").str("callback_query").str("my_chat_member").end();
+  j.end().finish();
+  return out;
+}
+
+static std::string chatName(const CamJsonValue& chat) {
+  std::string name = chat.get("title").text;
+  if (name.empty()) name = chat.get("first_name").text + (chat.get("last_name").text.empty() ? "" : " " + chat.get("last_name").text);
+  if (!chat.get("username").text.empty()) name += (name.empty() ? "@" : " (@") + chat.get("username").text + (name.empty() ? "" : ")");
+  return name;
+}
+
+bool camTelegramUpdates(const std::string& body, std::vector<CamTelegramUpdate>& out, long long& nextOffset) {
+  out.clear();
+  CamJsonValue v;
+  if (!camJsonParse(body, v) || !v.get("ok").flag || v.get("result").type != CamJsonValue::LIST) return false;
+  for (const CamJsonValue& u : v.get("result").items) {
+    if (u.get("update_id").type != CamJsonValue::NUMBER) continue;
+    long long id = u.get("update_id").number;
+    if (id + 1 > nextOffset) nextOffset = id + 1;
+    CamTelegramUpdate x;
+    x.id = id;
+    const CamJsonValue* message = nullptr;
+    if (u.get("callback_query").type == CamJsonValue::OBJECT) {
+      const CamJsonValue& q = u.get("callback_query");
+      x.callback = true;
+      x.callbackId = q.get("id").text;
+      x.text = q.get("data").text;
+      message = &q.get("message");
+    } else {
+      for (const char* kind : {"message", "my_chat_member"})
+        if (u.get(kind).type == CamJsonValue::OBJECT) message = &u.get(kind);
+      if (message) x.text = message->get("text").text;
+    }
+    if (!message || message->get("chat").get("id").type != CamJsonValue::NUMBER) continue;
+    x.chat = std::to_string(message->get("chat").get("id").number);
+    x.chatName = chatName(message->get("chat"));
+    x.messageId = message->get("message_id").number;
+    x.date = message->get("date").number;
+    out.push_back(x);
+  }
+  return true;
+}
+
+std::string camTelegramButtons(const std::string& chat, const std::string& text, const std::vector<std::vector<CamTelegramButton>>& rows) {
+  std::string out;
+  CamJson j(out);
+  j.object().str("chat_id", chat).str("text", cut(text, TEXT_MOST)).object("reply_markup").array("inline_keyboard");
+  for (const auto& row : rows) {
+    j.array();
+    for (const CamTelegramButton& b : row) j.object().str("text", b.label).str("callback_data", b.data.substr(0, 64)).end();
+    j.end();
+  }
+  j.end().end().end().finish();
+  return out;
+}
+
+std::string camTelegramAnswer(const std::string& callbackId, const std::string& note) {
+  std::string out;
+  CamJson j(out);
+  j.object().str("callback_query_id", callbackId);
+  if (!note.empty()) j.str("text", cut(note, 190));
+  j.end().finish();
+  return out;
+}
+
+std::string camTelegramEdit(const std::string& chat, long long messageId, const std::string& text) {
+  std::string out;
+  CamJson(out).object().str("chat_id", chat).num("message_id", messageId).str("text", cut(text, TEXT_MOST)).end().finish();
+  return out;
+}
+
+std::string camTelegramCommandMenu(const std::vector<std::pair<std::string, std::string>>& commands) {
+  std::string out;
+  CamJson j(out);
+  j.object().array("commands");
+  for (const auto& c : commands) j.object().str("command", c.first).str("description", cut(c.second, 250)).end();
+  j.end().end().finish();
+  return out;
+}
+
 CamTelegramReply camTelegramReply(int status, const std::string& body) {
   CamTelegramReply r;
   CamJsonValue v;
@@ -106,10 +191,7 @@ bool camTelegramChats(const std::string& body, std::vector<CamTelegramChat>& out
     bool seen = false;
     for (const CamTelegramChat& c : out) seen = seen || c.id == id;
     if (seen) continue;
-    std::string name = chat->get("title").text;
-    if (name.empty()) name = chat->get("first_name").text + (chat->get("last_name").text.empty() ? "" : " " + chat->get("last_name").text);
-    if (!chat->get("username").text.empty()) name += (name.empty() ? "@" : " (@") + chat->get("username").text + (name.empty() ? "" : ")");
-    out.push_back({id, name});
+    out.push_back({id, chatName(*chat)});
   }
   return true;
 }

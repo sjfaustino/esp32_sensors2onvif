@@ -98,6 +98,10 @@ struct CamWebhook {
   // empty for none. And how often, in minutes.
   std::string checkUrl;
   int checkEveryMin = 5;
+  // Commands from the saved chat (cam_telegram_bot.h), off until chosen; disarming by them, and arming home from away,
+  // only with telegramDisarm as well.
+  bool telegramCommands = false;
+  bool telegramDisarm = false;
 };
 
 // An MQTT broker, through which Home Assistant finds the hub and its sensors by itself.
@@ -243,6 +247,9 @@ struct CamConfig {
   CamRadio* radio = nullptr;
   CamStore* store = nullptr;
   CamTelegramLink* telegram = nullptr;  // HTTPS to Telegram, on a task of its own; none, and Telegram is never used
+  // A second, for listening for commands: each request waits up to CamWebhookSender::LISTEN_WAIT_S for one to come, so
+  // it must not hold up the messages on the first. None, and commands are never heard.
+  CamTelegramLink* telegramListen = nullptr;
   std::string fsRoot = "/littlefs";
   std::string webPassword;                       // when set, the web port requires Digest login as "admin"
   std::string hostName;                          // the name shown in the web menu, such as esp-alarmhub.local
