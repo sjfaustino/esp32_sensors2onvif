@@ -731,6 +731,8 @@ h2.sub {
   border: 1px solid var(--border-input);
   border-radius: 6px;
 }
+/* Each sensor's spot on a plan, a link to its page: the same once visited, as a visited link's colour would hide its
+   name on its background. */
 .spot {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -742,6 +744,9 @@ h2.sub {
   text-decoration: none;
   background: #1e6b34;
   box-shadow: 0 0 0 2px var(--surface);
+}
+.spot:visited {
+  color: #fff;
 }
 .spot.alert {
   background: #b3261e;
@@ -756,7 +761,8 @@ h2.sub {
 .spot.fired {
   background: #1f5fbf;
 }
-.spot.waiting {
+.spot.waiting,
+.spot.waiting:visited {
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 0 0 2px #1f5fbf;

@@ -6,7 +6,7 @@ Run by CI; exits 1 with each colour written elsewhere."""
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FIXED = re.compile(r'^(\.hubLabel svg\.qr|\.spot(\.\w+)?|table\.week td\.hit|svg\.chart \.line|button\.primary|@keyframes pulse|to)$')
+FIXED = re.compile(r'^(\.hubLabel svg\.qr|\.spot(\.\w+)?(:visited)?|table\.week td\.hit|svg\.chart \.line|button\.primary|@keyframes pulse|to)$')
 COLOUR = re.compile(r'#[0-9a-fA-F]{3,8}\b|\brgba?\(|(?<![\w-])(white|black|blue|red|green|gray|grey)(?![\w-])')
 
 problems = []
