@@ -45,6 +45,9 @@ enum CamEventKind : uint8_t {
   CAM_EVENT_NETWORKS_SWAPPED = 29,     // a hub event: the backup Wi-Fi network became the main one, as the NVR is on it; the detail names it
   CAM_EVENT_HEARD_AGAIN = 30,          // a sensor that had gone silent reported again: with "went silent", when it could not see
   CAM_EVENT_HISTORY_CLEARED = 31,      // the event history was cleared, from where in the detail: always the first left
+  CAM_EVENT_MUTED = 32,                // a sensor's alert messages muted for a while, from Telegram; the NVR still records its alerts
+  CAM_EVENT_UNMUTED = 33,              // and on again before the time was up
+  CAM_EVENT_WAS_YOU = 34,              // its last alert was caused by you, as said from Telegram
   CAM_EVENT_KIND_COUNT                 // not a kind: one more than the last, so code can go through them all
 };
 // The one name for each event, used by the history, the CSV file, the web page and the webhook.
@@ -74,6 +77,7 @@ struct CamDailyCheck {
   std::vector<std::string> photosFailed;  // as "D11, 2 times: could not reach the camera", since the last daily check
   // The outside check (cam_checkin.h), when one is set and its last call did not get through: why, in English.
   std::string outsideFailing;
+  std::vector<std::string> muted;  // the sensors whose messages are muted from Telegram, as "Gate, 35 min"
 };
 std::string camDailyMessage(const CamDailyCheck& d);
 // How the outside check's last call went (cam_checkin.h), in the messages' language.

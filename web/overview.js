@@ -366,6 +366,33 @@
         ],
         [tr("Nodes"), nodesCell(o.nodes)],
         [tr("Sensor problems"), problemsCell(o.problems)],
+        // Muted from Telegram: its messages only; the NVR still records its alerts.
+        ...(o.muted && o.muted.length
+          ? [
+              [
+                tr("Messages muted"),
+                el(
+                  "span",
+                  null,
+                  ...o.muted.map((m) =>
+                    el(
+                      "span",
+                      { className: "mutedOne" },
+                      sensorLink(m.sensor, m.name || m.sensor),
+                      " " + tr("{n} min more", { n: Math.ceil(m.left_s / 60) }) + " ",
+                      el("button", {
+                        textContent: tr("Unmute"),
+                        onclick: async () => {
+                          await call("POST", "/api/unmute", "sensor=" + encodeURIComponent(m.sensor));
+                          loadOverview(true);
+                        },
+                      }),
+                    ),
+                  ),
+                ),
+              ],
+            ]
+          : []),
         [
           tr("Last alert"),
           o.last

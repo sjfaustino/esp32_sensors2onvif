@@ -55,8 +55,9 @@ struct BotRig {
   BotRig() : bot(hooks()) {}
   CamBotHooks hooks() {
     CamBotHooks h;
-    h.status = [] {
+    h.status = [this] {
       CamBotStatus s;
+      if (mutedGate) s.muted = {{"Gate", 3500}};
       s.hub = "hub.local";
       s.nvrSet = s.nvrListening = true;
       s.nodes = 2;
@@ -79,9 +80,29 @@ struct BotRig {
       snaps++;
       return snapResult;
     };
+    h.mute = [this](const std::string& s) {
+      if (s != "02-00-00-00-00-01/1") return std::string();
+      mutedGate = true;
+      return std::string("Gate");
+    };
+    h.unmute = [this](const std::string& s) {
+      if (s != "02-00-00-00-00-01/1" || !mutedGate) return std::string();
+      mutedGate = false;
+      return std::string("Gate");
+    };
+    h.wasYou = [this](const std::string& s) {
+      wasYou++;
+      return s == "02-00-00-00-00-01/1" ? std::string("Gate") : std::string();
+    };
+    h.muted = [this] {
+      return mutedGate ? std::vector<std::pair<std::string, std::string>>{{"02-00-00-00-00-01/1", "Gate"}}
+                       : std::vector<std::pair<std::string, std::string>>{};
+    };
     h.send = [this](char kind, const std::string& body) { sent.push_back({kind, body}); };
     return h;
   }
+  bool mutedGate = false;
+  int wasYou = 0;
   bool said(const char* text) const { return !sent.empty() && sent.back().second.find(text) != std::string::npos; }
 };
 
@@ -135,6 +156,49 @@ static void telegram_commands_do_what_they_say() {
   TEST_ASSERT_EQUAL('a', r.sent[r.sent.size() - 2].first);  // the press answered, so the app stops waiting
   r.bot.handle(press("d0"), "111", true, now);
   TEST_ASSERT_TRUE(r.minutes == 0 && r.said("Disarmed until armed again."));
+}
+
+// The buttons under an alert: mute that sensor's messages, with Unmute after; it was you; disarm, asking first. Each
+// changes the alert to say what was done, keeping its text.
+static void telegram_alert_buttons_do_what_they_say() {
+  const time_t now = 1765000030;
+  BotRig r;
+  int step = 0;
+  auto ok = [&](bool c) {  // each check numbered, with the last message sent, should one fail
+    step++;
+    TEST_ASSERT_TRUE_MESSAGE(c, (std::to_string(step) + ": " + (r.sent.empty() ? std::string() : r.sent.back().second)).c_str());
+  };
+  CamTelegramUpdate m = press("m:02-00-00-00-00-01/1");
+  m.messageText = "🚨 Alert: Gate";
+  r.bot.handle(m, "111", false, now);
+  ok(r.mutedGate && r.sent.back().first == 'e' && r.said("🚨 Alert: Gate\\n\\n🔕 Gate's messages muted for 1 h.") &&
+     r.said("\"callback_data\":\"u:02-00-00-00-00-01/1\""));
+  r.bot.handle(msg("/status"), "111", false, now);
+  ok(r.said("🔕 Gate: messages muted"));
+  CamTelegramUpdate u = press("u:02-00-00-00-00-01/1");
+  u.messageText = "🚨 Alert: Gate\n\n🔕 Gate's messages muted for 1 h.";
+  r.bot.handle(u, "111", false, now);
+  ok(!r.mutedGate && r.said("🔔 Gate's messages are on again.") && !r.said("callback_data"));
+  r.bot.handle(u, "111", false, now);  // again: it was not muted
+  ok(r.sent[r.sent.size() - 2].second.find("were not muted") != std::string::npos);
+  r.bot.handle(press("m:02-00-00-00-00-01/1", now - 90000), "111", false, now);  // a day-old alert
+  ok(!r.mutedGate && r.said("too old for its buttons"));
+  r.bot.handle(press("m:02-00-00-00-00-09/1"), "111", false, now);
+  ok(r.said("That sensor is gone."));
+  r.bot.handle(press("y:02-00-00-00-00-01/1"), "111", false, now);
+  ok(r.wasYou == 1 && r.said("Noted in the history: it was you."));
+  r.bot.handle(press("dq"), "111", false, now);  // not allowed: only the press answered, with why
+  ok(r.sent.back().first == 'a' && r.said("Disarming from Telegram is off."));
+  r.bot.handle(press("dq"), "111", true, now);
+  ok(r.sent.back().first == 'm' && r.said("Disarm the hub?") && r.mode == CAM_ARMED_AWAY);
+  r.bot.handle(press("m:02-00-00-00-00-01/1", now), "999", true, now);  // another chat's press
+  ok(!r.mutedGate);
+  // /unmute: none, one, and by name.
+  r.bot.handle(msg("/unmute"), "111", false, now);
+  ok(r.said("No sensor's messages are muted."));
+  r.mutedGate = true;
+  r.bot.handle(msg("/unmute gate"), "111", false, now);
+  ok(!r.mutedGate && r.said("Gate's messages are on again."));
 }
 
 static void telegram_snap_and_sensors_answer() {
@@ -970,4 +1034,5 @@ void runTextTests() {
   RUN_TEST(telegram_updates_are_read);
   RUN_TEST(telegram_commands_do_what_they_say);
   RUN_TEST(telegram_snap_and_sensors_answer);
+  RUN_TEST(telegram_alert_buttons_do_what_they_say);
 }

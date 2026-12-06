@@ -228,6 +228,28 @@
         [tr("Sensor"), key + (n.sensor ? ", " + n.sensor : "")],
         [tr("State"), STATES[n.state] || n.state],
         [tr("Last heard"), hub.heardAgo(n.ago)],
+        // Muted from Telegram: its messages only; the NVR still records its alerts.
+        ...(n.muted_s != null
+          ? [
+              [
+                tr("Messages"),
+                el(
+                  "span",
+                  null,
+                  tr("Muted for {n} min more; the NVR still records its alerts.", { n: Math.ceil(n.muted_s / 60) }) +
+                    " ",
+                  el("button", {
+                    id: "snUnmute",
+                    textContent: tr("Unmute"),
+                    onclick: async () => {
+                      await call("POST", "/api/unmute", "sensor=" + encodeURIComponent(key));
+                      refresh(key, false);
+                    },
+                  }),
+                ),
+              ],
+            ]
+          : []),
         [
           tr("Battery"),
           (n.battery == null ? tr("Not known") : n.battery + "%" + (n.low ? tr(" (low)") : "")) +

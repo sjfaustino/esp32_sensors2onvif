@@ -50,6 +50,9 @@ const char* camEventName(uint8_t kind, bool active, bool delayed) {
     case CAM_EVENT_NETWORKS_SWAPPED: return "networks swapped";
     case CAM_EVENT_HEARD_AGAIN: return "heard again";
     case CAM_EVENT_HISTORY_CLEARED: return "history cleared";
+    case CAM_EVENT_MUTED: return "messages muted";
+    case CAM_EVENT_UNMUTED: return "messages unmuted";
+    case CAM_EVENT_WAS_YOU: return "it was you";
     default: return !active ? "clear" : delayed ? "delayed alert" : "alert";
   }
 }
@@ -264,6 +267,10 @@ std::string camDailyMessage(const CamDailyCheck& d) {
     m += "\n⚠️ " + camText("The main loop's stack came within {0} bytes of running out, which would restart the hub: see Device info.",
                           {std::to_string(d.stackLeast)});
   // Told only when failing: the service itself tells you if the calls stop, so a working one needs no line.
+  if (!d.muted.empty()) {
+    m += "\n🔕 " + std::string(camText("Messages muted, though the NVR records them:"));
+    for (const std::string& x : d.muted) m += "\n• " + x;
+  }
   if (!d.outsideFailing.empty()) m += "\n⚠️ " + camText("The outside check is not getting through: {0}.", {camCheckResultText(d.outsideFailing)});
   if (!d.nvr.empty()) m += "\n\n" + d.nvr;
   return m;

@@ -16,6 +16,7 @@ std::vector<std::pair<std::string, std::string>> CamTelegramBot::menu() {
           {"disarm", camText("Disarm, once you confirm")},
           {"snap", camText("A picture from a camera, now")},
           {"sensors", camText("Each sensor and its state")},
+          {"unmute", camText("A muted sensor's messages on again")},
           {"help", camText("The commands")}};
 }
 
@@ -38,6 +39,7 @@ std::string CamTelegramBot::statusText(const CamBotStatus& s) {
   if (s.outsideOn)
     m += "\n" + (s.outsideOk ? "✅ " + std::string(camText("Outside check: getting through"))
                              : "⚠️ " + camText("Outside check: {0}", {camCheckResultText(s.outsideWhy)}));
+  for (const auto& x : s.muted) m += "\n🔕 " + camText("{0}: messages muted, {1} more", {x.first, camDurationText((uint32_t)x.second)});
   if (s.problems.empty()) {
     m += "\n\n" + std::string(camText("No problems with the sensors."));
   } else {
@@ -97,9 +99,7 @@ void CamTelegramBot::command(const std::string& name, const std::string& rest, c
       say(chat, camText("Disarming from Telegram is off: turn it on under Notifications, Telegram, on the hub's page."));
       return;
     }
-    h_.send('m', camTelegramButtons(chat, camText("Disarm the hub? Alerts are then only logged, not recorded."),
-                                    {{{camText("Until armed again"), "d0"}, {camText("For 1 h"), "d60"}, {camText("For 8 h"), "d480"}},
-                                     {{camText("Cancel"), "dx"}}}));
+    disarmQuestion(chat);
   } else if (name == "snap") {
     std::vector<CamBotCamera> all = h_.cameras(), matches;
     std::string want = lower(rest);
@@ -123,6 +123,8 @@ void CamTelegramBot::command(const std::string& name, const std::string& rest, c
       }
       h_.send('m', camTelegramButtons(chat, camText("Which camera?"), rows));
     }
+  } else if (name == "unmute") {
+    unmuteCommand(rest, chat);
   } else if (name == "sensors") {
     std::vector<CamBotSensor> all = h_.sensors();
     std::string m = all.empty() ? std::string(camText("No sensors yet.")) : std::string(camText("The sensors:"));
@@ -131,6 +133,58 @@ void CamTelegramBot::command(const std::string& name, const std::string& rest, c
   } else {
     say(chat, camText("There is no command /{0}. Send /help for the commands.", {name}));
   }
+}
+
+void CamTelegramBot::disarmQuestion(const std::string& chat) {
+  h_.send('m', camTelegramButtons(
+                   chat, camText("Disarm the hub? Alerts are then only logged, not recorded."),
+                   {{{camText("Until armed again"), "d0"}, {camText("For 1 h"), "d60"}, {camText("For 8 h"), "d480"}}, {{camText("Cancel"), "dx"}}}));
+}
+
+void CamTelegramBot::unmuteCommand(const std::string& rest, const std::string& chat) {
+  std::vector<std::pair<std::string, std::string>> all = h_.muted(), matches;
+  std::string want = lower(rest);
+  for (const auto& m : all)
+    if (want.empty() || lower(m.second).compare(0, want.size(), want) == 0) matches.push_back(m);
+  if (all.empty()) {
+    say(chat, camText("No sensor's messages are muted."));
+  } else if (matches.size() == 1) {
+    std::string name = h_.unmute(matches[0].first);
+    say(chat, "🔔 " + camText("{0}'s messages are on again.", {name.empty() ? matches[0].second : name}));
+  } else if (matches.empty()) {
+    say(chat, camText("No muted sensor is called {0}. Send /unmute to choose one.", {rest}));
+  } else {
+    std::vector<std::vector<CamTelegramButton>> rows;
+    for (const auto& m : matches) rows.push_back({{m.second, "u:" + m.first}});
+    h_.send('m', camTelegramButtons(chat, camText("Which sensor's messages?"), rows));
+  }
+}
+
+// The buttons under an alert, and Unmute after a mute: "dq" asks to disarm, "m:", "u:" and "y:" with the sensor's
+// folder mute it, unmute it and say it was you. The message changes to say what was done, without the old buttons.
+void CamTelegramBot::alertButton(const CamTelegramUpdate& u, const std::string& chat, time_t now) {
+  const std::string& d = u.text;
+  std::string sensor = d.size() > 2 ? d.substr(2) : std::string();
+  bool clockOk = now >= CAM_CLOCK_VALID_AFTER;
+  if (d[0] != 'u' && clockOk && u.date > 0 && now - (time_t)u.date > ALERT_BUTTONS_S) {
+    h_.send('a', camTelegramAnswer(u.callbackId, camText("This alert is too old for its buttons.")));
+    return;
+  }
+  std::string name = d[0] == 'm' ? h_.mute(sensor) : d[0] == 'u' ? h_.unmute(sensor) : h_.wasYou(sensor);
+  if (name.empty()) {
+    h_.send('a', camTelegramAnswer(u.callbackId, d[0] == 'u' ? camText("Its messages were not muted.") : camText("That sensor is gone.")));
+    if (d[0] == 'u') h_.send('e', camTelegramEdit(chat, u.messageId, u.messageText));  // its Unmute button gone
+    return;
+  }
+  h_.send('a', camTelegramAnswer(u.callbackId, ""));
+  if (d[0] == 'm')
+    h_.send('e', camTelegramEdit(chat, u.messageId,
+                                 u.messageText + "\n\n🔕 " + camText("{0}'s messages muted for 1 h. The NVR still records its alerts.", {name}),
+                                 {{{camText("Unmute"), "u:" + sensor}}}));
+  else if (d[0] == 'u')
+    h_.send('e', camTelegramEdit(chat, u.messageId, u.messageText + "\n🔔 " + camText("{0}'s messages are on again.", {name})));
+  else
+    h_.send('e', camTelegramEdit(chat, u.messageId, u.messageText + "\n\n✅ " + camText("Noted in the history: it was you.")));
 }
 
 void CamTelegramBot::snap(const CamBotCamera& c, const std::string& chat, const CamTelegramUpdate* pressed) {
@@ -157,6 +211,15 @@ void CamTelegramBot::button(const CamTelegramUpdate& u, const std::string& chat,
         return;
       }
     h_.send('a', camTelegramAnswer(u.callbackId, camText("That camera is gone.")));
+    return;
+  }
+  if (d.size() > 2 && (d[0] == 'm' || d[0] == 'u' || d[0] == 'y') && d[1] == ':') {
+    alertButton(u, chat, now);
+    return;
+  }
+  if (d == "dq") {  // an alert's Disarm: asks, as /disarm does
+    h_.send('a', camTelegramAnswer(u.callbackId, disarmAllowed ? std::string() : camText("Disarming from Telegram is off.")));
+    if (disarmAllowed) disarmQuestion(chat);
     return;
   }
   if (d.empty() || d[0] != 'd') {

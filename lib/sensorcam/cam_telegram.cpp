@@ -96,6 +96,7 @@ bool camTelegramUpdates(const std::string& body, std::vector<CamTelegramUpdate>&
       x.callbackId = q.get("id").text;
       x.text = q.get("data").text;
       message = &q.get("message");
+      x.messageText = message->get("text").text;
     } else {
       for (const char* kind : {"message", "my_chat_member"})
         if (u.get(kind).type == CamJsonValue::OBJECT) message = &u.get(kind);
@@ -133,9 +134,23 @@ std::string camTelegramAnswer(const std::string& callbackId, const std::string& 
   return out;
 }
 
-std::string camTelegramEdit(const std::string& chat, long long messageId, const std::string& text) {
+static void keyboard(CamJson& j, const std::vector<std::vector<CamTelegramButton>>& rows) {
+  j.object("reply_markup").array("inline_keyboard");
+  for (const auto& row : rows) {
+    j.array();
+    for (const CamTelegramButton& b : row) j.object().str("text", b.label).str("callback_data", b.data.substr(0, 64)).end();
+    j.end();
+  }
+  j.end().end();
+}
+
+std::string camTelegramEdit(const std::string& chat, long long messageId, const std::string& text,
+                            const std::vector<std::vector<CamTelegramButton>>& rows) {
   std::string out;
-  CamJson(out).object().str("chat_id", chat).num("message_id", messageId).str("text", cut(text, TEXT_MOST)).end().finish();
+  CamJson j(out);
+  j.object().str("chat_id", chat).num("message_id", messageId).str("text", cut(text, TEXT_MOST));
+  if (!rows.empty()) keyboard(j, rows);
+  j.end().finish();
   return out;
 }
 

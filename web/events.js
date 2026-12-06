@@ -139,6 +139,17 @@
       tr("The event history was cleared on the Maintenance page: every event before this one was deleted."),
       tr("If nobody you know did it, someone with the hub password may be hiding what happened: change the password."),
     ],
+    32: [
+      tr(
+        "The sensor's alert messages were muted for an hour from Telegram, with the button under one of its alerts. Its alerts still reach the NVR, which records them, and this history.",
+      ),
+      tr("Nothing to do: they come back by themselves after the hour, or with Unmute."),
+    ],
+    33: [tr("The sensor's alert messages are on again, before the hour was up."), ""],
+    34: [
+      tr("Said from Telegram, with the button under its alert: the sensor's alert before this was caused by you."),
+      tr("If it fires often for people who are expected, consider its place or its quiet hours."),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)

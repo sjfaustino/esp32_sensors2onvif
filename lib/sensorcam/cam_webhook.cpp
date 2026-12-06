@@ -19,6 +19,7 @@ void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
                 : kind == CAM_EVENT_NOT_DELIVERED || kind == CAM_EVENT_TEST_ALERT ? w.alerts || w.problems
                                                                                   : w.problems;
   if (!sending() || !wanted) return;
+  if (kind == CAM_EVENT_REPORT && mutedLeftS(id, now_) >= 0) return;  // muted: the NVR records it, no message
   try {
     std::string event = camEventName(kind, true, delayed);
     std::string sensor = table_.slotName(id), name = table_.slotOf(id).name;
@@ -30,11 +31,20 @@ void CamWebhookSender::notify(int id, CamEventKind kind, bool delayed) {
     uint8_t battery = table_.healthOf(id).battery;
     time_t now = chip_->wallTime();
     bool clockOk = now >= CAM_CLOCK_VALID_AFTER;
+    // An alert's buttons on Telegram, while it listens for them: disarm (when allowed), mute this sensor, it was you.
+    std::vector<std::vector<CamTelegramButton>> buttons;
+    if (kind == CAM_EVENT_REPORT && listening()) {
+      buttons.emplace_back();
+      if (w.telegramDisarm) buttons.back().push_back({camText("Disarm"), "dq"});
+      buttons.back().push_back({camText("Mute 1 h"), "m:" + sensor});
+      buttons.back().push_back({camText("It was me"), "y:" + sensor});
+    }
     queue(event + ": " + (name.empty() ? sensor : name), priority, message, jsonObject([&](CamJson& j) {
             j.str("event", event).str("sensor", sensor).str("name", name).num("battery", battery != S2O_BATTERY_UNKNOWN, battery);
             j.str("camera", camera);
             j.str("time", clockOk, clockOk ? iso(now) : std::string()).str("hub", cfg_.hostName).str("message", message);
-          }));
+          }),
+          buttons);
   } catch (const std::bad_alloc&) {
     droppedForMemory();
   }
@@ -88,12 +98,15 @@ static std::string headerText(const std::string& s) {
 }
 
 // Queued as 't' (text) or 'j' (JSON), its header lines, a zero byte and the body, so a settings change does not touch it.
-void CamWebhookSender::queue(const std::string& title, int priority, const std::string& message, const std::string& json) {
+void CamWebhookSender::queue(const std::string& title, int priority, const std::string& message, const std::string& json,
+                             const std::vector<std::vector<CamTelegramButton>>& buttons) {
   const CamWebhook& w = settings_;
   // The message's first line is its heading, and the title where the format has one; title, the event's English name,
   // stays in the JSON, which automations match.
   (void)title;
-  if (telegramOn()) tg_.add(camTelegramMessage(w.telegramChat, message, priority <= 2), priority);
+  if (telegramOn())
+    tg_.add(buttons.empty() ? camTelegramMessage(w.telegramChat, message, priority <= 2) : camTelegramButtons(w.telegramChat, message, buttons),
+            priority);
   if (w.url.empty()) return;
   size_t line = message.find('\n');
   std::string heading = message.substr(0, line), body = line == std::string::npos ? heading : message.substr(line + 1);
@@ -122,6 +135,27 @@ void CamWebhookSender::tick(uint32_t now, bool mayConnect) {
   listenTick(now, mayConnect && !started);
 }
 
+void CamWebhookSender::mute(int id, uint32_t now) { mutes_[id] = now; }
+
+bool CamWebhookSender::unmute(int id) {
+  bool was = mutedLeftS(id, now_) >= 0;
+  mutes_.erase(id);
+  return was;
+}
+
+long long CamWebhookSender::mutedLeftS(int id, uint32_t now) const {
+  auto m = mutes_.find(id);
+  if (m == mutes_.end() || now - m->second >= MUTE_MS) return -1;
+  return (long long)(MUTE_MS - (now - m->second) + 999) / 1000;
+}
+
+std::vector<int> CamWebhookSender::muted(uint32_t now) const {
+  std::vector<int> out;
+  for (const auto& m : mutes_)
+    if (now - m.second < MUTE_MS) out.push_back(m.first);
+  return out;
+}
+
 void CamWebhookSender::telegramReply(char kind, const std::string& body) {
   if (!telegramOn()) return;
   try {
@@ -144,10 +178,12 @@ void CamWebhookSender::listenTick(uint32_t now, bool mayConnect) {
       listenAsk_ = LISTEN_NONE;
       if (!listening()) return;  // turned off meanwhile: what it heard is not acted on
       if (was == LISTEN_MENU) {
-        if (status == 200)
+        if (status == 200) {
           menuWanted_ = false;
-        else
-          listenAfter_ = now + 30000;
+        } else {
+          listenFailedAt_ = now;
+          listenWait_ = 30000;
+        }
         return;
       }
       std::vector<CamTelegramUpdate> got;
@@ -169,7 +205,8 @@ void CamWebhookSender::listenTick(uint32_t now, bool mayConnect) {
                       : status == 409                  ? "another program reads this bot's messages, so commands are not heard"
                       : status == 401 || status == 404 ? "Telegram refused the bot's token"
                                                        : "Telegram did not answer as it should";
-      listenAfter_ = now + (status == 409 ? 60000 : 30000);
+      listenFailedAt_ = now;
+      listenWait_ = status == 409 ? 60000 : 30000;
       return;
     }
     if (!listening()) {
@@ -177,7 +214,9 @@ void CamWebhookSender::listenTick(uint32_t now, bool mayConnect) {
       listenResult_.clear();
       return;
     }
-    if (!online_ || !mayConnect || (int32_t)(now - listenAfter_) < 0) return;
+    if (listenWait_ && now - listenFailedAt_ < listenWait_) return;
+    listenWait_ = 0;
+    if (!online_ || !mayConnect) return;
     if (menuWanted_) {
       if (listen_->send(camTelegramPath(settings_.telegramToken, "setMyCommands"), camTelegramCommandMenu(CamTelegramBot::menu()),
                         "application/json"))
@@ -419,6 +458,10 @@ void CamWebhookSender::dailyCheck(uint32_t now) {
     uint32_t backupS = 0;
     if (!cfg_.radio || !cfg_.radio->onBackupNetwork(d.backupNetwork, backupS)) d.backupNetwork.clear();
     if (check_.on() && check_.sentAny() && !check_.busy() && !check_.lastOk()) d.outsideFailing = check_.result();
+    for (int id : muted(now)) {
+      std::string name = table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name;
+      d.muted.push_back(name + ", " + camDurationText((uint32_t)mutedLeftS(id, now)));
+    }
     // The last test as the hub keeps it, too, which outlasts the events kept in memory, so a reminder is not sent early.
     time_t kept = alarm_.lastTestAt();
     if (kept >= CAM_CLOCK_VALID_AFTER && kept <= t && (d.testAgoS < 0 || (long long)(t - kept) < d.testAgoS)) d.testAgoS = (long long)(t - kept);

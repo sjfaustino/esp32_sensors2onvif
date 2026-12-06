@@ -100,6 +100,8 @@ class CamAlarm {
   // The event history cleared, then its first event saying so and from where, as "the web page": sent as a hub event
   // is, so clearing it can never go unseen. False when storage would not remove it.
   bool clearHistory(const std::string& from);
+  // A note in the history about sensor id, such as its messages muted (CAM_EVENT_MUTED): logged only, sent nowhere.
+  void sensorNote(int id, CamEventKind kind);
   const CamEventLog& log() const { return log_; }
   int delayedCount() const { return delayed_.count(); }  // past events waiting their turn
   // Records still owed to the NVR: past events waiting their turn, and alerts it missed, to replay once it listens.

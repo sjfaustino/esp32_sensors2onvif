@@ -35,6 +35,7 @@ struct CamTelegramUpdate {
   std::string text;       // a message's text, or the button's data
   std::string callbackId;
   long long messageId = 0;  // the message the button is under
+  std::string messageText;  // and its text, to add to when changing it
   long long date = 0;       // when the message was sent, or the one with the button; Unix time
 };
 // The updates in getUpdates' answer, oldest first, and the offset for the next request (past the newest). False when
@@ -48,8 +49,10 @@ struct CamTelegramButton {
 std::string camTelegramButtons(const std::string& chat, const std::string& text, const std::vector<std::vector<CamTelegramButton>>& rows);
 // answerCallbackQuery's body: the press taken, with a short note the app shows a moment; empty for none.
 std::string camTelegramAnswer(const std::string& callbackId, const std::string& note);
-// editMessageText's body: the message with the buttons given new text and no buttons, so they cannot be pressed again.
-std::string camTelegramEdit(const std::string& chat, long long messageId, const std::string& text);
+// editMessageText's body: the message with the buttons given new text, and rows of buttons in place of the old, none
+// by default, so they cannot be pressed again.
+std::string camTelegramEdit(const std::string& chat, long long messageId, const std::string& text,
+                            const std::vector<std::vector<CamTelegramButton>>& rows = {});
 // setMyCommands' body: each command and what it does, for the app's / menu.
 std::string camTelegramCommandMenu(const std::vector<std::pair<std::string, std::string>>& commands);
 

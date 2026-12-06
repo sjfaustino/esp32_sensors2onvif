@@ -414,6 +414,18 @@ messages never wait for it; while on, it takes one of the hub's 6 shared connect
 my chat** then lists the chats that wrote while it listened, as Telegram gives a bot's messages to one reader only; for
 the same reason, a bot can command only one hub.
 
+With commands on, each alert in Telegram comes with buttons, taken for a day; the alert then changes to say what was
+done:
+
+- **Disarm** asks first, as `/disarm` does. It is there only when disarming from Telegram is allowed.
+- **Mute 1 h** stops that sensor's alert messages, Telegram's and the web address's, for an hour: for a sensor you know
+  is set off, such as by a gardener at the gate. Its alerts still reach the NVR, which records them, the history and Home
+  Assistant: only the messages stop. The Overview, the sensor's page, `/status` and the daily check show it muted, with
+  **Unmute**; so do the alert in Telegram and `/unmute`. A restart ends every mute.
+- **It was me** notes in the history that the sensor's alert was caused by you. It changes nothing else.
+
+Each is in the history: `messages muted`, `messages unmuted` and `it was you`.
+
 A photo follows each alert in Telegram, from the camera that covers the sensor. On the NVR page, bring the cameras in
 from the NVR and **Test** the ones you want, so the hub knows where each gives its picture (some give none at all, such
 as TP-Link's Tapo cameras, which give only video; a sensor on one of them sends no photo); then, in a sensor's **Alert

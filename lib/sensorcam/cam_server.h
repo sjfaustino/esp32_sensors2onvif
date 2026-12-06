@@ -110,4 +110,6 @@ class SensorCamServer : private CamAlarmOutside {
   CamWeb web_;
   std::unique_ptr<CamTelegramBot> bot_;  // made by begin()
   CamBotStatus botStatus(uint32_t now) const;
+  int sensorByFolder(const std::string& folder) const;  // its id, from "AA-BB-CC-DD-EE-FF/1"; 0 for none
+  std::string sensorLabel(int id) const;                // its name, or its folder when it has none
 };

@@ -62,6 +62,8 @@ std::string CamWeb::espNowJson() {
     j.num("responseMs", info.responseMs != S2O_RESPONSE_UNKNOWN, info.responseMs)
         .str("chip", info.chip != S2O_CHIP_UNKNOWN ? camChipName(info.chip) : std::string());
     j.num("daysLeft", node.daysLeft >= 0, node.daysLeft).flag("sealed", node.sealed);
+    long long muted = webhook_.mutedLeftS(id, now);
+    j.num("muted_s", muted >= 0, muted);  // its messages muted from Telegram, for so long more
     j.num("faultsToday", alarm_.faultsToday(node)).num("sends", info.sends != 0, info.sends).num("lost", info.lost);
     j.num("longRange", node.settings.longRange).flag("inLongRange", info.longRange);
     j.flag("signalDropped", node.signalDropped).num("signalUsual", node.signalUsual != 0, node.signalUsual);

@@ -132,6 +132,13 @@ void CamAlarm::logEvent(int id, const S2oReport& r, bool delayed, CamEventKind k
   addEvent(sensor, s.name.c_str(), r, delayed, kind);
 }
 
+void CamAlarm::sensorNote(int id, CamEventKind kind) {
+  if (id < 1 || id > board().count() || !table_.slotOf(id).used) return;
+  S2oReport r;  // age 0: as it was said
+  r.active = true;
+  logEvent(id, r, false, kind);
+}
+
 // The hub's own events: in the history as sensor "hub", and sent as node problems.
 bool CamAlarm::clearHistory(const std::string& from) {
   bool ok = log_.clear();

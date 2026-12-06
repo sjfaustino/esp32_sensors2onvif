@@ -468,7 +468,7 @@ def telegram_commands(s):
         check('commands are turned on', api('POST', '/api/webhook', hook + '&tgcmd=1')[0] == 200 and tele()['commands'] is True
               and tele()['disarm'] is False)
         check('the bot\'s / menu is set, with /snap', wait_until(lambda: tg.calls('setMyCommands'), timeout=10)
-              and [c['command'] for c in tg.calls('setMyCommands')[-1]['commands']] == ['status', 'away', 'home', 'disarm', 'snap', 'sensors', 'help'],
+              and [c['command'] for c in tg.calls('setMyCommands')[-1]['commands']] == ['status', 'away', 'home', 'disarm', 'snap', 'sensors', 'unmute', 'help'],
               tg.calls('setMyCommands')[-1:])
         check('and the hub listens', poll(tele, lambda t: t['listen'] == 'listening', timeout=10)['listen'] == 'listening', tele())
         time.sleep(1)
@@ -524,6 +524,72 @@ def telegram_commands(s):
         check('and then nothing is acted on', get_json('/api/arm')['mode'] == 'away')
     finally:
         control('end-alerts')
+        control('telegram-port 0')
+        api('POST', '/api/webhook', 'url=&alerts=1&problems=1&tgforget=1&tgchat=')
+        if get_json('/api/arm')['mode'] != 'away':
+            api('POST', '/api/arm', 'mode=away')
+        tg.close()
+
+
+@case(pc=True)
+def telegram_alert_buttons(s):
+    """With commands on, each alert in Telegram has buttons: disarm, which asks first; mute that sensor's messages for an
+    hour, while the NVR still records its alerts; and it was me, noted in the history. Each changes the alert to say so."""
+    tg = PretendTelegram()
+    control(f'telegram-port {tg.port}')
+    tele = lambda: get_json('/api/webhook')['telegram']
+    hook = f'alerts=1&problems=1&tgtoken={urllib.parse.quote(TOKEN)}&tgchat=111'
+    alerts = lambda: [b for b in tg.sent() if 'Alert' in b.get('text', '')]
+    history = lambda: json.dumps(get_json('/api/events')[:6])
+    key = name(1)
+    try:
+        api('POST', '/api/webhook', hook + '&tgcmd=1&tgdis=1')
+        check('the hub listens for the buttons', poll(tele, lambda t: t['listen'] == 'listening', timeout=10)['listen'] == 'listening')
+        get(f'/sensor?{sid(1)}')
+        check('an alert comes with its buttons', wait_until(lambda: alerts(), timeout=10) and 'reply_markup' in alerts()[-1]
+              and [b['callback_data'] for row in alerts()[-1]['reply_markup']['inline_keyboard'] for b in row] == ['dq', f'm:{key}', f'y:{key}'],
+              alerts()[-1:])
+        clear(1)
+        control('end-alerts')
+
+        tg.press(f'm:{key}', message_id=21)
+        edited = lambda: [b for b in tg.calls('editMessageText') if b.get('message_id') == 21]
+        check('Mute changes the alert to say so, with Unmute', wait_until(edited, timeout=10) and 'muted for 1 h' in edited()[-1]['text']
+              and edited()[-1]['reply_markup']['inline_keyboard'][0][0]['callback_data'] == f'u:{key}', edited()[-1:])
+        muted = get_json('/api/overview')['muted']
+        check('the Overview lists it muted', [m['sensor'] for m in muted] == [key] and 3500 < muted[0]['left_s'] <= 3600, muted)
+        row = next(r for r in get_json('/api/espnow')['nodes'] if r['node'] + '/' + str(r['input']) == key)
+        check('and its sensor page', row['muted_s'] is not None and row['muted_s'] > 3500, row.get('muted_s'))
+        check('the history says so', 'messages muted' in history(), history())
+        before, nvr = len(alerts()), len(s.nvr.states())
+        get(f'/sensor?{sid(1)}')
+        check("a muted sensor's alert still reaches the NVR", wait_until(lambda: 'true' in s.nvr.states()[nvr:], timeout=5), s.nvr.states()[nvr:])
+        time.sleep(2)
+        check('but no message is sent for it', len(alerts()) == before, alerts()[before:])
+        clear(1)
+        control('end-alerts')
+
+        check('Unmute on the page puts its messages back', api('POST', '/api/unmute', f'sensor={key}')[0] == 200
+              and get_json('/api/overview')['muted'] == [] and 'messages unmuted' in history(), history())
+        check('a sensor that is not there is refused', api('POST', '/api/unmute', 'sensor=02-00-00-00-00-09/1')[0] == 404)
+        tg.press(f'y:{key}', message_id=22)
+        check('It was me is noted in the history', wait_until(lambda: 'it was you' in history(), timeout=10), history())
+        check('and said on the alert', wait_until(lambda: [b for b in tg.calls('editMessageText') if b.get('message_id') == 22
+                                                         and 'it was you' in b['text']], timeout=10))
+        before = len(tg.sent())
+        tg.press('dq', message_id=23)
+        check('Disarm asks first', wait_until(lambda: any('Disarm the hub?' in b.get('text', '') for b in tg.sent()[before:]), timeout=10)
+              and get_json('/api/arm')['mode'] == 'away')
+
+        api('POST', '/api/webhook', hook)  # commands off: no buttons, as no press would be heard
+        before = len(alerts())
+        get(f'/sensor?{sid(1)}')
+        check('with commands off, an alert has no buttons', wait_until(lambda: len(alerts()) > before, timeout=10)
+              and 'reply_markup' not in alerts()[-1], alerts()[-1:])
+    finally:
+        clear(1)
+        control('end-alerts')
+        api('POST', '/api/unmute', f'sensor={key}')
         control('telegram-port 0')
         api('POST', '/api/webhook', 'url=&alerts=1&problems=1&tgforget=1&tgchat=')
         if get_json('/api/arm')['mode'] != 'away':

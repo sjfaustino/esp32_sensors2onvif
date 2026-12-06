@@ -5672,3 +5672,119 @@ msgstr "calmo"
 msgctxt "message"
 msgid "not heard yet"
 msgstr "ainda não ouvido"
+
+msgid "If it fires often for people who are expected, consider its place or its quiet hours."
+msgstr "Se dispara muitas vezes com pessoas esperadas, pense no seu lugar ou nas suas horas de silêncio."
+
+msgid "Messages muted"
+msgstr "Mensagens silenciadas"
+
+msgid "Muted for {n} min more; the NVR still records its alerts."
+msgstr "Silenciadas durante mais {n} min; o NVR continua a gravar os seus alertas."
+
+msgid "Nothing to do: they come back by themselves after the hour, or with Unmute."
+msgstr "Nada a fazer: voltam sozinhas passada a hora, ou com Reativar."
+
+msgid "Said from Telegram, with the button under its alert: the sensor's alert before this was caused by you."
+msgstr "Dito pelo Telegram, com o botão por baixo do alerta: o alerta deste sensor antes deste foi causado por si."
+
+msgid "The sensor's alert messages are on again, before the hour was up."
+msgstr "As mensagens de alerta do sensor estão ativas de novo, antes de passar a hora."
+
+msgid "The sensor's alert messages were muted for an hour from Telegram, with the button under one of its alerts. Its alerts still reach the NVR, which records them, and this history."
+msgstr "As mensagens de alerta do sensor foram silenciadas durante uma hora pelo Telegram, com o botão por baixo de um dos seus alertas. Os seus alertas continuam a chegar ao NVR, que os grava, e a este histórico."
+
+msgid "Unmute"
+msgstr "Reativar"
+
+msgid "{n} min more"
+msgstr "mais {n} min"
+
+msgid "it was you"
+msgstr "foi você"
+
+msgid "messages muted"
+msgstr "mensagens silenciadas"
+
+msgid "messages unmuted"
+msgstr "mensagens reativadas"
+
+msgctxt "message"
+msgid "A muted sensor's messages on again"
+msgstr "Reativar as mensagens de um sensor silenciado"
+
+msgctxt "message"
+msgid "Disarm"
+msgstr "Desarmar"
+
+msgctxt "message"
+msgid "Disarming from Telegram is off."
+msgstr "Desarmar pelo Telegram está desligado."
+
+msgctxt "message"
+msgid "It was me"
+msgstr "Fui eu"
+
+msgctxt "message"
+msgid "Its messages were not muted."
+msgstr "As suas mensagens não estavam silenciadas."
+
+msgctxt "message"
+msgid "Messages muted, though the NVR records them:"
+msgstr "Mensagens silenciadas, embora o NVR as grave:"
+
+msgctxt "message"
+msgid "Mute 1 h"
+msgstr "Silenciar 1 h"
+
+msgctxt "message"
+msgid "No muted sensor is called {0}. Send /unmute to choose one."
+msgstr "Nenhum sensor silenciado se chama {0}. Envie /unmute para escolher um."
+
+msgctxt "message"
+msgid "No sensor's messages are muted."
+msgstr "Nenhum sensor tem as mensagens silenciadas."
+
+msgctxt "message"
+msgid "Noted in the history: it was you."
+msgstr "Registado no histórico: foi você."
+
+msgctxt "message"
+msgid "That sensor is gone."
+msgstr "Esse sensor já não existe."
+
+msgctxt "message"
+msgid "This alert is too old for its buttons."
+msgstr "Este alerta é antigo demais para os seus botões."
+
+msgctxt "message"
+msgid "Unmute"
+msgstr "Reativar"
+
+msgctxt "message"
+msgid "Which sensor's messages?"
+msgstr "As mensagens de que sensor?"
+
+msgctxt "message"
+msgid "it was you"
+msgstr "foi você"
+
+msgctxt "message"
+msgid "messages muted"
+msgstr "mensagens silenciadas"
+
+msgctxt "message"
+msgid "messages unmuted"
+msgstr "mensagens reativadas"
+
+msgctxt "message"
+msgid "{0}'s messages are on again."
+msgstr "As mensagens de {0} estão ativas de novo."
+
+msgctxt "message"
+msgid "{0}'s messages muted for 1 h. The NVR still records its alerts."
+msgstr "Mensagens de {0} silenciadas durante 1 h. O NVR continua a gravar os seus alertas."
+
+msgctxt "message"
+msgid "{0}: messages muted, {1} more"
+msgstr "{0}: mensagens silenciadas, mais {1}"

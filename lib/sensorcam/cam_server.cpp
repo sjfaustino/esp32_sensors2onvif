@@ -58,6 +58,30 @@ bool SensorCamServer::begin() {
     if (!c || c->picture.empty()) return CAM_SNAP_NO_PICTURE;
     return cameras_.photo(c->name, "📷 " + camText("{0}, asked from Telegram", {c->name}), false, millis_()) ? CAM_SNAP_ASKED : CAM_SNAP_TOO_SOON;
   };
+  h.mute = [this](const std::string& folder) {
+    int id = sensorByFolder(folder);
+    if (!id) return std::string();
+    webhook_.mute(id, millis_());
+    alarm_.sensorNote(id, CAM_EVENT_MUTED);
+    return sensorLabel(id);
+  };
+  h.unmute = [this](const std::string& folder) {
+    int id = sensorByFolder(folder);
+    if (!id || !webhook_.unmute(id)) return std::string();
+    alarm_.sensorNote(id, CAM_EVENT_UNMUTED);
+    return sensorLabel(id);
+  };
+  h.wasYou = [this](const std::string& folder) {
+    int id = sensorByFolder(folder);
+    if (!id) return std::string();
+    alarm_.sensorNote(id, CAM_EVENT_WAS_YOU);
+    return sensorLabel(id);
+  };
+  h.muted = [this]() {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (int id : webhook_.muted(millis_())) out.push_back({table_.slotName(id), sensorLabel(id)});
+    return out;
+  };
   h.send = [this](char kind, const std::string& body) { webhook_.telegramReply(kind, body); };
   bot_.reset(new CamTelegramBot(h));
   bool webOk = web_.begin();
@@ -84,6 +108,14 @@ void SensorCamServer::telegramCommands(uint32_t now) {
   for (const CamTelegramUpdate& u : webhook_.takeUpdates())
     bot_->handle(u, webhook_.settings().telegramChat, webhook_.settings().telegramDisarm, chip_->wallTime());
 }
+
+int SensorCamServer::sensorByFolder(const std::string& folder) const {
+  for (int id = 1; id <= alarm_.board().count(); id++)
+    if (table_.slotOf(id).used && table_.slotName(id) == folder) return id;
+  return 0;
+}
+
+std::string SensorCamServer::sensorLabel(int id) const { return table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name; }
 
 // /status's answer: what the Overview shows, as words.
 CamBotStatus SensorCamServer::botStatus(uint32_t now) const {
@@ -113,6 +145,7 @@ CamBotStatus SensorCamServer::botStatus(uint32_t now) const {
     s.lastAlertAgoS = t >= CAM_CLOCK_VALID_AFTER && e.received <= t ? (long long)(t - e.received) : -1;
     break;
   }
+  for (int id : webhook_.muted(now)) s.muted.push_back({sensorLabel(id), webhook_.mutedLeftS(id, now)});
   const CamCheckIn& k = webhook_.checkIn();
   s.outsideOn = k.on() && k.sentAny();
   s.outsideOk = k.lastOk();
@@ -254,7 +287,7 @@ void SensorCamServer::sensorsRescanned(bool listChanged) {
 // whose picture address is known: the photo follows, as fetching it must never hold up the alert.
 void SensorCamServer::notifyHook(int id, CamEventKind kind, bool delayed) {
   webhook_.notify(id, kind, delayed);
-  bool alert = (kind == CAM_EVENT_REPORT && !delayed) || kind == CAM_EVENT_TEST_ALERT;
+  bool alert = (kind == CAM_EVENT_REPORT && !delayed && webhook_.mutedLeftS(id, millis_()) < 0) || kind == CAM_EVENT_TEST_ALERT;
   if (!alert || !webhook_.telegramOn() || !webhook_.settings().alerts) return;
   const std::string& camera = table_.slotOf(id).settings.camera;
   std::string name = table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name;

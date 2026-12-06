@@ -307,6 +307,21 @@ void CamWeb::postTestAlert(const ApiRequest& r) {
 }
 
 // The alerts waiting for the NVR, dropped: for test alerts it was away for, which it would otherwise record as past events.
+// A sensor's messages on again, muted from Telegram: sensor is its folder, as "AA-BB-CC-DD-EE-FF/1".
+void CamWeb::postUnmute(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  std::string sensor = r.field("sensor");
+  int id = 0;
+  for (int k = 1; k <= alarm_.board().count() && !id; k++)
+    if (table_.slotOf(k).used && table_.slotName(k) == sensor) id = k;
+  if (!id) {
+    c.out = jsonFail(404, "no such sensor");
+  } else {
+    if (webhook_.unmute(id)) alarm_.sensorNote(id, CAM_EVENT_UNMUTED);
+    c.out = jsonOk(JSON_OK);
+  }
+}
+
 void CamWeb::postWaitingClear(const ApiRequest& r) {
   HttpConn& c = r.c;
   int n = alarm_.clearWaiting();

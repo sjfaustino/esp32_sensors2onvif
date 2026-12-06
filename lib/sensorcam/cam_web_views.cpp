@@ -152,6 +152,9 @@ std::string CamWeb::overviewJson(uint32_t now) {
                                            : nullptr;
       if (problem) j.object().str("sensor", table_.slotName(id)).str("name", table_.slotOf(id).name).str("problem", problem).end();
     }
+    j.end().array("muted");  // the sensors whose messages are muted from Telegram, and for how long more
+    for (int id : webhook_.muted(now))
+      j.object().str("sensor", table_.slotName(id)).str("name", table_.slotOf(id).name).num("left_s", webhook_.mutedLeftS(id, now)).end();
     j.end();
     // The radio nodes, paired or heard over ESP-NOW, at a glance: how many are well, and what the others have.
     bool silent[CAM_MAX_SENSORS], low[CAM_MAX_SENSORS] = {false}, weak[CAM_MAX_SENSORS] = {false}, has[CAM_MAX_SENSORS] = {false},

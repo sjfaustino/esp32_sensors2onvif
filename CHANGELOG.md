@@ -7,6 +7,9 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **Buttons under each Telegram alert**, with commands on: **Disarm** (asks first, and only when allowed), **Mute 1 h**,
+  which stops that sensor's messages while the NVR still records its alerts, and **It was me**, noted in the history.
+  Muted sensors show on the Overview, the sensor's page, `/status` and the daily check, with Unmute, and `/unmute`.
 - **Telegram commands** from the saved chat, once chosen: `/status`, `/away`, `/home`, `/disarm`, `/snap` for a camera's
   picture now, `/sensors` and `/help`, in the app's / menu. Disarming, and arming home from away, only when allowed as
   well, and always after a question with buttons; another chat is ignored, and a command held up while the hub was off

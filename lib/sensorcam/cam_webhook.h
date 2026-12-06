@@ -38,7 +38,8 @@ class CamWebhookSender {
   void notifyHub(CamEventKind kind, const std::string& detail, const std::string& message);
   // To each place set: the webhook in its format, and Telegram. title such as "alert"; priority 1 (news) to 5 (alert),
   // for ntfy and Gotify, and on Telegram 2 and under come without a sound.
-  void queue(const std::string& title, int priority, const std::string& message, const std::string& json);
+  void queue(const std::string& title, int priority, const std::string& message, const std::string& json,
+             const std::vector<std::vector<CamTelegramButton>>& buttons = {});
   // Begun at the minute the settings give; dailyStep sends it once the NVR has been read, or could not be.
   void dailyCheck(uint32_t now);
   void dailyStep(uint32_t now);
@@ -71,6 +72,13 @@ class CamWebhookSender {
     out.swap(updates_);
     return out;
   }
+  // Muting a sensor's alert messages (Telegram's and the web address's) for MUTE_MS, from the button under one of its
+  // alerts. Its alerts still reach the NVR and the history, and Home Assistant; a restart ends every mute.
+  static const uint32_t MUTE_MS = 60 * 60 * 1000;
+  void mute(int id, uint32_t now);
+  bool unmute(int id);                               // false when it was not muted
+  long long mutedLeftS(int id, uint32_t now) const;  // -1 when not muted
+  std::vector<int> muted(uint32_t now) const;        // the sensors muted now
   // A reply to the chat: kind 'm' sendMessage, 'a' answerCallbackQuery, 'e' editMessageText; queued as alerts are.
   void telegramReply(char kind, const std::string& body);
   // The outside check (cam_checkin.h): its calls go by Telegram's link, when no Telegram message is waiting to go.
@@ -151,12 +159,15 @@ class CamWebhookSender {
   CamHookQueue tg_;  // Telegram's messages: sendMessage's JSON, or "p", the boundary and sendPhoto's body
   enum TelegramAsk : uint8_t { TG_NONE, TG_SEND, TG_FIND, TG_CHECK };
   CamCheckIn check_;
+  std::map<int, uint32_t> mutes_;  // by sensor, when its mute was set; over once MUTE_MS have passed
   CamTelegramLink* listen_;
   enum ListenAsk : uint8_t { LISTEN_NONE, LISTEN_POLL, LISTEN_MENU };
   ListenAsk listenAsk_ = LISTEN_NONE;
   long long offset_ = -1;  // -1 until the first answer: commands sent while not listening are passed over
   bool menuWanted_ = true;
-  uint32_t listenAfter_ = 0;  // after a failure, not asked again until then
+  // After a failure, not asked again for listenWait_ from listenFailedAt_; 0 for no wait. Kept as a span, not a time to
+  // reach, so it holds wherever the millisecond count starts and across its wrap.
+  uint32_t listenFailedAt_ = 0, listenWait_ = 0;
   std::string listenResult_;  // "" before any, "listening", or why not, in English
   std::vector<CamTelegramUpdate> updates_;
   std::vector<CamTelegramChat> seen_;  // the chats that wrote while listening, newest first, for Find my chat
