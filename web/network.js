@@ -130,6 +130,14 @@
       $("camNvrPw").placeholder = k.nvrPassword ? tr("saved; leave blank to keep it") : "";
       const said = (r) =>
         r == "found" ? tr("Picture found") : r == "testing" ? tr("Testing…") : r ? hubText(r) : tr("Not tested yet");
+      const px = (s) => s.replace("x", "×");
+      // The sizes its test found: the main stream's, and the sub-stream's when it gives a second, smaller one.
+      const sizes = (c) =>
+        !c.picture || !c.mainSize
+          ? ""
+          : c.subStream && c.subSize
+            ? tr("main stream {main}, sub-stream {sub}", { main: px(c.mainSize), sub: px(c.subSize) })
+            : tr("one size, {size}", { size: px(c.mainSize) });
       $("camList").replaceChildren(
         ...k.cameras.map((c) =>
           el(
@@ -137,10 +145,13 @@
             {},
             el("td", { textContent: c.name + " (" + c.channel + ")" }),
             el("td", { textContent: c.ip + ":" + c.port + " " + c.protocol }),
-            el("td", {
-              textContent: said(c.result),
-              className: c.result == "found" ? "" : c.result && c.result != "testing" ? "err" : "",
-            }),
+            el(
+              "td",
+              { className: c.result == "found" ? "" : c.result && c.result != "testing" ? "err" : "" },
+              said(c.result),
+              sizes(c) ? el("br") : "",
+              sizes(c),
+            ),
             el(
               "td",
               {},
@@ -163,7 +174,8 @@
   async function testCam(channel) {
     const m = $("camMsg");
     if (!(await send(m, "/api/cameras/test", "channel=" + channel, tr("Testing…")))) return;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 300; i++) {
+      // it tries every address a camera may give a picture at
       await wait(1000);
       const k = await loadCams();
       const c = k && k.cameras.find((x) => x.channel == channel);

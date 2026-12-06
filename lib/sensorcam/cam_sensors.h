@@ -60,13 +60,14 @@ std::string camChipName(uint16_t chip);  // "ESP32-C6", or a number for one this
 bool camKeyLines(const std::string& text, const std::function<bool(const std::string& key, const std::string& value)>& line);
 
 // sensor.txt in the sensor's folder: "hold=SECONDS", "quiet=FROM-TO" (minutes after local midnight), "zone=interior",
-// "camera=NAME". In quiet hours, and for an interior sensor while armed home, an alert is logged but not sent to the NVR.
+// "camera=NAME", "stream=sub". In quiet hours, and for an interior sensor while armed home, an alert is logged but not sent to the NVR.
 struct CamSensorSettings {
   uint32_t holdS = 0;  // how long an alert stays active; 0 uses the hub's default
   int quietFrom = -1;  // -1 for no quiet hours
   int quietTo = -1;
-  bool interior = false;  // otherwise perimeter, which is watched in every armed mode
-  std::string camera;     // the NVR camera to look at for this sensor's alerts, as "camera=" text; empty for none
+  bool interior = false;   // otherwise perimeter, which is watched in every armed mode
+  std::string camera;      // the NVR camera to look at for this sensor's alerts, as "camera=" text; empty for none
+  bool subStream = false;  // its photo from the camera's sub-stream, smaller, rather than its main stream
 };
 const uint32_t CAM_MAX_HOLD_S = 3600;
 const size_t CAM_MAX_CAMERA = 32;                                              // bytes of the camera's name

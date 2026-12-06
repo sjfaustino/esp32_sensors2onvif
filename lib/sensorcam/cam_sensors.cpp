@@ -299,6 +299,8 @@ bool camParseSensorSettings(const std::string& text, CamSensorSettings& out) {
       s.interior = value == "interior";
     } else if (key == "camera" && camValidCamera(value)) {
       s.camera = value;
+    } else if (key == "stream" && (value == "main" || value == "sub")) {
+      s.subStream = value == "sub";
     } else {
       return false;
     }
@@ -314,6 +316,7 @@ std::string camSensorSettingsText(const CamSensorSettings& s) {
   if (s.quietFrom >= 0) out += "quiet=" + std::to_string(s.quietFrom) + "-" + std::to_string(s.quietTo) + "\n";
   if (s.interior) out += "zone=interior\n";
   if (!s.camera.empty()) out += "camera=" + s.camera + "\n";
+  if (s.subStream) out += "stream=sub\n";
   return out;
 }
 

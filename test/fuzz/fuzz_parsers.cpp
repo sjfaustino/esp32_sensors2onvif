@@ -247,7 +247,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       for (const CamNvrCamera& c : cams)
         if (c.channel < 1 || c.port == 0) __builtin_trap();
       camOnvifMediaAddress(text);
-      camOnvifFirstProfile(text);
+      camOnvifProfiles(text, 4);
+      int w = 0, h = 0;
+      if (camJpegSize(text, w, h) && (w <= 0 || h <= 0 || w > 65535 || h > 65535)) __builtin_trap();
       camOnvifSnapshotUri(text);
       camHttpAuthorization(text, "GET", "/", "admin", "pw", "c1");
       break;

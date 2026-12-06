@@ -533,17 +533,48 @@ bool camNvrWorkState(const std::string& answer, CamNvrStats& s) {
 std::string camOnvifSnapshotUri(const std::string& answer) { return xmlFirstText(answer, "Uri"); }
 std::string camOnvifMediaAddress(const std::string& capabilities) { return xmlFirstText(capabilities, "XAddr"); }
 
-std::string camOnvifFirstProfile(const std::string& profiles) {
-  // The element itself, <trt:Profiles ...>, and not a name with the word in it, such as GetProfilesResponse.
-  size_t at = 0;
-  while ((at = profiles.find("Profiles", at)) != std::string::npos) {
+std::vector<std::string> camOnvifProfiles(const std::string& profiles, size_t most) {
+  // Each element itself, <trt:Profiles ...>, and not a name with the word in it, such as GetProfilesResponse; a closing
+  // </trt:Profiles> has no token before its end, so it is passed by.
+  std::vector<std::string> out;
+  for (size_t at = 0; out.size() < most && (at = profiles.find("Profiles", at)) != std::string::npos; at += 8) {
     char before = at ? profiles[at - 1] : 0, after = at + 8 < profiles.size() ? profiles[at + 8] : 0;
-    if ((before == ':' || before == '<') && (after == ' ' || after == '>' || after == '/')) break;
-    at += 8;
+    if (!(before == ':' || before == '<') || !(after == ' ' || after == '>' || after == '/')) continue;
+    size_t end = profiles.find('>', at), token = profiles.find("token=\"", at);
+    if (end == std::string::npos || token == std::string::npos || token > end) continue;
+    size_t close = profiles.find('"', token + 7);
+    if (close == std::string::npos) break;
+    out.push_back(profiles.substr(token + 7, close - token - 7));
   }
-  if (at == std::string::npos) return std::string();
-  size_t end = profiles.find('>', at), token = profiles.find("token=\"", at);
-  if (token == std::string::npos || token > end) return std::string();
-  size_t close = profiles.find('"', token + 7);
-  return close == std::string::npos ? std::string() : profiles.substr(token + 7, close - token - 7);
+  return out;
+}
+
+bool camJpegSize(const std::string& jpeg, int& width, int& height) {
+  const uint8_t* d = (const uint8_t*)jpeg.data();
+  size_t n = jpeg.size(), i = 2;
+  if (n < 4 || d[0] != 0xFF || d[1] != 0xD8) return false;
+  while (i + 4 <= n) {
+    if (d[i] != 0xFF) return false;
+    uint8_t m = d[i + 1];
+    if (m == 0xFF) {  // fill
+      i++;
+      continue;
+    }
+    if (m == 0xD8 || m == 0x01 || (m >= 0xD0 && m <= 0xD7)) {  // markers with no length
+      i += 2;
+      continue;
+    }
+    size_t len = (size_t)d[i + 2] << 8 | d[i + 3];
+    if (len < 2) return false;
+    // Any start of frame: C0 to CF, but for C4 (Huffman tables), C8 (reserved) and CC (arithmetic coding).
+    if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+      if (i + 9 > n || len < 7) return false;
+      height = d[i + 5] << 8 | d[i + 6];
+      width = d[i + 7] << 8 | d[i + 8];
+      return width > 0 && height > 0;
+    }
+    if (m == 0xDA || m == 0xD9) return false;  // the picture's data, or its end, before any frame
+    i += 2 + len;
+  }
+  return false;
 }

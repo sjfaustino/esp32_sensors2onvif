@@ -649,13 +649,38 @@ static void onvif_answers_give_the_picture_address() {
                            camOnvifMediaAddress("<tds:GetCapabilitiesResponse><tt:Media><tt:XAddr>http://192.168.8.232/onvif/Media</tt:XAddr>"
                                                 "</tt:Media></tds:GetCapabilitiesResponse>")
                                .c_str());
-  TEST_ASSERT_EQUAL_STRING("MainStreamToken",
-                           camOnvifFirstProfile("<trt:GetProfilesResponse><trt:Profiles fixed=\"true\" token=\"MainStreamToken\"><tt:Name>m</tt:Name>"
-                                                "</trt:Profiles><trt:Profiles token=\"Sub\"/></trt:GetProfilesResponse>")
-                               .c_str());
+  // Each profile, in order: the closing tags and the response's own name passed by.
+  std::vector<std::string> profiles = camOnvifProfiles(
+      "<trt:GetProfilesResponse><trt:Profiles fixed=\"true\" token=\"MainStreamToken\"><tt:Name>m</tt:Name>"
+      "</trt:Profiles><trt:Profiles token=\"Sub\"/><trt:Profiles token=\"Third\"/></trt:GetProfilesResponse>",
+      2);
+  TEST_ASSERT_EQUAL(2, profiles.size());  // no more than asked for
+  TEST_ASSERT_EQUAL_STRING("MainStreamToken", profiles[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("Sub", profiles[1].c_str());
+  TEST_ASSERT_TRUE(camOnvifProfiles("<trt:GetProfilesResponse></trt:GetProfilesResponse>", 4).empty());
   TEST_ASSERT_EQUAL_STRING("http://192.168.8.5/snap.jpg?a=1&b=2",
                            camOnvifSnapshotUri("<trt:MediaUri><tt:Uri>http://192.168.8.5/snap.jpg?a=1&amp;b=2</tt:Uri></trt:MediaUri>").c_str());
   TEST_ASSERT_TRUE(camOnvifSnapshotUri("<trt:MediaUri><tt:Uri></tt:Uri></trt:MediaUri>").empty());  // as camera 12 gives: none
+}
+
+// A picture's width and height, from its start of frame, past the other parts before it, so the largest of a camera's
+// pictures is known for its main stream.
+static void a_jpeg_gives_its_size() {
+  const unsigned char baseline[] = {0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 'J',  'F',  0xFF, 0xDB, 0x00, 0x03, 0x00, 0xFF,
+                                    0xC0, 0x00, 0x0B, 0x08, 0x01, 0x68, 0x02, 0x80, 0x03, 0x01, 0x22, 0x00, 0xFF, 0xD9};
+  int w = 0, h = 0;
+  TEST_ASSERT_TRUE(camJpegSize(std::string((const char*)baseline, sizeof(baseline)), w, h));
+  TEST_ASSERT_EQUAL(640, w);
+  TEST_ASSERT_EQUAL(360, h);
+  const unsigned char progressive[] = {0xFF, 0xD8, 0xFF, 0xC4, 0x00, 0x02, 0xFF, 0xC2, 0x00, 0x0B, 0x08, 0x00, 0xB4, 0x01, 0x40, 0x03, 0x01};
+  TEST_ASSERT_TRUE(camJpegSize(std::string((const char*)progressive, sizeof(progressive)), w, h));  // Huffman tables are not a frame
+  TEST_ASSERT_EQUAL(320, w);
+  TEST_ASSERT_EQUAL(180, h);
+  const unsigned char none[] = {0xFF, 0xD8, 0xFF, 0xE0, 'a', ' ', 'p', 'i', 'c', 0xFF, 0xD9};  // as the e2e cameras' JPEG
+  TEST_ASSERT_FALSE(camJpegSize(std::string((const char*)none, sizeof(none)), w, h));
+  const unsigned char cut[] = {0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x01};
+  TEST_ASSERT_FALSE(camJpegSize(std::string((const char*)cut, sizeof(cut)), w, h));
+  TEST_ASSERT_FALSE(camJpegSize("not a picture", w, h));
 }
 
 void runTextTests() {
@@ -684,4 +709,5 @@ void runTextTests() {
   RUN_TEST(the_nvrs_cameras_are_read_from_its_settings);
   RUN_TEST(a_cameras_login_is_answered);
   RUN_TEST(onvif_answers_give_the_picture_address);
+  RUN_TEST(a_jpeg_gives_its_size);
 }

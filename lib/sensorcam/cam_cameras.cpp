@@ -53,6 +53,12 @@ static bool readText(const std::string& text, std::vector<CamCamera>& cameras, s
       c.password = value;
     else if (field == "picture")
       c.picture = value;
+    else if (field == "subpicture")
+      c.pictureSub = value;
+    else if (field == "mainsize")
+      c.mainSize = value;
+    else if (field == "subsize")
+      c.subSize = value;
     else
       return false;
     return true;
@@ -72,6 +78,9 @@ std::string CamCameras::fileText() const {
     out += n + "protocol=" + camBackupEscape(c.protocol) + "\n" + n + "user=" + camBackupEscape(c.user) + "\n";
     out += n + "password=" + camBackupEscape(c.password) + "\n";
     if (!c.picture.empty()) out += n + "picture=" + camBackupEscape(c.picture) + "\n";
+    if (!c.pictureSub.empty()) out += n + "subpicture=" + camBackupEscape(c.pictureSub) + "\n";
+    if (!c.mainSize.empty()) out += n + "mainsize=" + camBackupEscape(c.mainSize) + "\n";
+    if (!c.subSize.empty()) out += n + "subsize=" + camBackupEscape(c.subSize) + "\n";
   }
   return out;
 }
@@ -224,7 +233,12 @@ void CamCameras::importDone(const std::string& titles) {
     c.user = f.user;
     c.password = f.password;
     const CamCamera* old = find(f.channel);
-    if (old && old->ip == f.ip && old->port == f.port) c.picture = old->picture;  // the same camera: its address still holds
+    if (old && old->ip == f.ip && old->port == f.port) {  // the same camera: its addresses still hold
+      c.picture = old->picture;
+      c.pictureSub = old->pictureSub;
+      c.mainSize = old->mainSize;
+      c.subSize = old->subSize;
+    }
     next.push_back(c);
   }
   cameras_.swap(next);
@@ -507,8 +521,11 @@ bool CamCameras::startTest(int channel, uint32_t now) {
   testing_ = channel;
   step_ = CAPABILITIES;  // so the addresses to try are made afresh, whichever way the test starts
   candidates_.clear();
+  profiles_.clear();
   deadPorts_.clear();
   media_.clear();
+  tried_ = 0;
+  largest_ = smallest_ = Found();
   for (CamCamera& k : cameras_)
     if (k.channel == channel) k.result = "testing";
   if (c->protocol == "ONVIF") {
@@ -533,11 +550,14 @@ static void knownAddresses(const CamCamera& c, std::vector<std::string>& out) {
   for (uint16_t p : ports) {
     std::string base = "http://" + c.ip + ":" + std::to_string(p);
     out.push_back(base + "/cgi-bin/snapshot.cgi");                                                 // Dahua, and many others
-    out.push_back(base + "/ISAPI/Streaming/channels/101/picture");                                 // Hikvision
+    out.push_back(base + "/ISAPI/Streaming/channels/101/picture");                                 // Hikvision, main stream
+    out.push_back(base + "/ISAPI/Streaming/channels/102/picture");                                 // and sub-stream
     out.push_back(base + "/snapshot.cgi?user=" + u + "&pwd=" + pw);                                // Vstarcam, Foscam
     out.push_back(base + "/webcapture.jpg?command=snap&channel=1&user=" + u + "&password=" + pw);  // Xiongmai
     out.push_back(base + "/snapshot.jpg");
-    out.push_back(base + "/snapshot.cgi");  // GoAhead cameras (measured: the NVR's channel 6, on port 81)
+    out.push_back(base + "/snapshot.cgi");    // GoAhead cameras (measured: the NVR's channel 6, on port 81)
+    out.push_back(base + "/tmpfs/snap.jpg");  // HiSilicon ones, many GoAhead among them: main stream
+    out.push_back(base + "/tmpfs/auto.jpg");  // and sub-stream
   }
 }
 
@@ -547,9 +567,12 @@ void CamCameras::nextCandidate(uint32_t now) {
     finishTest("no such camera");
     return;
   }
-  if (step_ != PICTURE) {  // the first time: the address it worked at before, then ONVIF's, then each make's
-    if (!c->picture.empty()) candidates_.insert(candidates_.begin(), c->picture);
-    knownAddresses(*c, candidates_);
+  if (step_ != PICTURE) {  // the first time: after ONVIF's, the addresses it had, then each make's
+    addCandidate(c->picture);
+    addCandidate(c->pictureSub);
+    std::vector<std::string> known;
+    knownAddresses(*c, known);
+    for (const std::string& k : known) addCandidate(k);
     step_ = PICTURE;
   }
   while (!candidates_.empty()) {
@@ -564,10 +587,38 @@ void CamCameras::nextCandidate(uint32_t now) {
       return;
     candidates_.erase(candidates_.begin());
   }
-  finishTest("no picture address answered: this camera may give none");
+  if (largest_.pixels < 0) {
+    finishTest("no picture address answered: this camera may give none");
+    return;
+  }
+  for (CamCamera& k : cameras_)
+    if (k.channel == testing_) {
+      k.picture = largest_.url;
+      k.mainSize = largest_.size;
+      bool one = smallest_.url == largest_.url || smallest_.pixels == largest_.pixels;  // one size: no sub-stream to choose
+      k.pictureSub = one ? std::string() : smallest_.url;
+      k.subSize = one ? std::string() : smallest_.size;
+    }
+  finishTest(save() ? "found" : "found, but could not save its address; storage may be full");
 }
 
-// ONVIF's three questions, then each picture address in turn, until one gives a JPEG.
+void CamCameras::addCandidate(const std::string& url) {
+  if (url.empty() || candidates_.size() + tried_ >= CANDIDATES_MOST) return;
+  for (const std::string& k : candidates_)
+    if (k == url) return;
+  candidates_.push_back(url);
+}
+
+void CamCameras::nextSnapshotUri(uint32_t now) {
+  while (!profiles_.empty()) {
+    std::string token = profiles_.front();
+    profiles_.erase(profiles_.begin());
+    if (startSoap(media_, "<trt:GetSnapshotUri><trt:ProfileToken>" + token + "</trt:ProfileToken></trt:GetSnapshotUri>", true, now)) return;
+  }
+  nextCandidate(now);
+}
+
+// ONVIF's questions, then each picture address in turn, each one tried: the largest picture is the main stream's.
 void CamCameras::testStep(fd_set& rd, fd_set& wr, uint32_t now) {
   int fd = fetch_.fd();
   if (!fetch_.service(fd >= 0 && FD_ISSET(fd, &rd), fd >= 0 && FD_ISSET(fd, &wr), now)) return;
@@ -583,36 +634,43 @@ void CamCameras::testStep(fd_set& rd, fd_set& wr, uint32_t now) {
     return;
   }
   if (step_ == PROFILES) {
-    std::string token = ok ? camOnvifFirstProfile(body) : std::string();
-    bool plain = !token.empty() && token.size() <= 64;  // written into the next request, so nothing that could change it
-    for (char ch : token) plain = plain && (isalnum((unsigned char)ch) || ch == '_' || ch == '-' || ch == '.');
+    profiles_.clear();
+    for (const std::string& token : ok ? camOnvifProfiles(body, PROFILES_MOST) : std::vector<std::string>()) {
+      bool plain = !token.empty() && token.size() <= 64;  // written into the next request, so nothing that could change it
+      for (char ch : token) plain = plain && (isalnum((unsigned char)ch) || ch == '_' || ch == '-' || ch == '.');
+      if (plain) profiles_.push_back(token);
+    }
     step_ = SNAPSHOT_URI;
-    if (!plain || !startSoap(media_, "<trt:GetSnapshotUri><trt:ProfileToken>" + token + "</trt:ProfileToken></trt:GetSnapshotUri>", true, now))
-      nextCandidate(now);
+    nextSnapshotUri(now);
     return;
   }
   if (step_ == SNAPSHOT_URI) {
-    std::string uri = ok ? camOnvifSnapshotUri(body) : std::string();
-    if (!uri.empty()) candidates_.push_back(uri);  // first, before each make's usual ones
-    nextCandidate(now);
+    if (ok) addCandidate(camOnvifSnapshotUri(body));  // first, before each make's usual ones
+    nextSnapshotUri(now);
     return;
   }
   std::string tried = candidates_.empty() ? std::string() : candidates_.front();
   if (!candidates_.empty()) candidates_.erase(candidates_.begin());
+  tried_++;
   HttpUrl u;
   if (fetch_.status() == 0 && std::string(fetch_.why()) == "could not connect" && parseHttpUrl(tried, u))
     deadPorts_.push_back(u.host + ":" + std::to_string(u.port));
   bool jpeg = ok && body.size() > 3 && (uint8_t)body[0] == 0xFF && (uint8_t)body[1] == 0xD8 && (uint8_t)body[2] == 0xFF;
-  if (!jpeg) {
-    nextCandidate(now);
-    return;
+  if (jpeg) {  // each address is tried, as a camera gives its streams' pictures at different ones
+    int w = 0, h = 0;
+    Found f;
+    f.url = tried;
+    f.pixels = camJpegSize(body, w, h) ? (long long)w * h : 0;
+    if (f.pixels) f.size = std::to_string(w) + "x" + std::to_string(h);
+    if (f.pixels > largest_.pixels) {
+      largest_ = f;
+      picture_.swap(body);  // the page shows the largest
+      pictureChannel_ = testing_;
+    }
+    if (smallest_.pixels < 0 || f.pixels < smallest_.pixels) smallest_ = f;
   }
-  picture_.swap(body);
   std::string().swap(body);
-  pictureChannel_ = testing_;
-  for (CamCamera& k : cameras_)
-    if (k.channel == testing_) k.picture = tried;
-  finishTest(save() ? "found" : "found, but could not save its address; storage may be full");
+  nextCandidate(now);
 }
 
 void CamCameras::finishTest(const std::string& result) {
@@ -626,7 +684,7 @@ void CamCameras::finishTest(const std::string& result) {
 
 // ---- a photo with an alert ----
 
-bool CamCameras::photo(const std::string& camera, const std::string& caption, uint32_t now) {
+bool CamCameras::photo(const std::string& camera, const std::string& caption, bool sub, uint32_t now) {
   const CamCamera* c = nullptr;
   for (const CamCamera& k : cameras_)
     if (k.name == camera && !k.picture.empty()) c = &k;
@@ -635,11 +693,11 @@ bool CamCameras::photo(const std::string& camera, const std::string& caption, ui
     if (a.channel != c->channel) continue;
     if (now - a.at < PHOTO_GAP_MS) return false;  // one already shows what this alert would
     a.at = now;
-    photos_.push_back({c->channel, caption, 0, now});
+    photos_.push_back({c->channel, caption, sub, 0, now});
     return true;
   }
   asked_.push_back({c->channel, now});
-  photos_.push_back({c->channel, caption, 0, now});
+  photos_.push_back({c->channel, caption, sub, 0, now});
   return true;
 }
 
@@ -653,7 +711,7 @@ void CamCameras::nextPhoto(uint32_t now) {
     const CamCamera* c = find(p.channel);
     HttpUrl u;
     uint32_t ip = 0;
-    if (!c || c->picture.empty() || !parseHttpUrl(c->picture, u) || !parseIpv4(u.host, ip)) continue;
+    if (!c || c->picture.empty() || !parseHttpUrl(c->address(p.sub), u) || !parseIpv4(u.host, ip)) continue;
     if (!fetch_.start(u, c->user, c->password, "", "", camHex((const uint8_t*)randomText(8).data(), 8), now)) {
       photos_.insert(photos_.begin(), p);  // no socket free: on a later pass
       return;
@@ -732,7 +790,8 @@ std::string CamCameras::pageJson() const {
   j.num("pictureChannel", picture_.empty() ? 0 : pictureChannel_).num("pictureSize", (long long)picture_.size()).array("cameras");
   for (const CamCamera& c : cameras_) {
     j.object().num("channel", c.channel).str("name", c.name).str("ip", c.ip).num("port", c.port).str("protocol", c.protocol);
-    j.flag("login", !c.user.empty()).flag("picture", !c.picture.empty()).str("result", c.result).end();
+    j.flag("login", !c.user.empty()).flag("picture", !c.picture.empty()).str("result", c.result);
+    j.str("mainSize", c.mainSize).flag("subStream", !c.pictureSub.empty()).str("subSize", c.subSize).end();
   }
   j.end().end().finish();
   return out;

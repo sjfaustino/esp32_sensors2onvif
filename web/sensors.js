@@ -437,11 +437,19 @@ function settingsPanel(base, n) {
   zone.value = n.interior ? "interior" : "perimeter";
   const camera = el("input", { maxLength: 32, value: n.camera || "", placeholder: tr("such as Camera 3, garden") });
   camera.setAttribute("list", "camNames"); // the cameras brought in from the NVR: one of these also sends a photo with each alert
+  const stream = el(
+    "select",
+    null,
+    el("option", { value: "main", textContent: tr("main stream: larger and sharper") }),
+    el("option", { value: "sub", textContent: tr("sub-stream: smaller, sent sooner") }),
+  );
+  stream.value = n.subStream ? "sub" : "main";
   return el(
     "details",
     null,
     el("summary", {
-      textContent: tr("Alert settings") + (n.hold || n.quiet || n.interior || n.camera ? tr(" (changed)") : ""),
+      textContent:
+        tr("Alert settings") + (n.hold || n.quiet || n.interior || n.camera || n.subStream ? tr(" (changed)") : ""),
     }),
     el("p", null, ...trParts("An alert lasts {hold} seconds. Empty uses the hub's default.", { hold })),
     el(
@@ -466,6 +474,14 @@ function settingsPanel(base, n) {
       ...trParts(
         "Camera to look at: {camera}. The NVR camera that covers this sensor, named in its notifications and on the Events page, so you know which recording to watch. One of the cameras brought in on the NVR page also sends its picture to Telegram with each alert.",
         { camera },
+      ),
+    ),
+    el(
+      "p",
+      null,
+      ...trParts(
+        "Photo from the camera's {stream}. Test the camera on the NVR page to find both; a camera with only one size sends that one.",
+        { stream },
       ),
     ),
     el(
@@ -506,7 +522,9 @@ function settingsPanel(base, n) {
                 "&zone=" +
                 zone.value +
                 "&camera=" +
-                encodeURIComponent(camera.value.trim()),
+                encodeURIComponent(camera.value.trim()) +
+                "&stream=" +
+                stream.value,
             ),
           tr("Saved the alert settings"),
         ),

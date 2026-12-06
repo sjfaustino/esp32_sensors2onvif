@@ -108,7 +108,7 @@ std::string CamWeb::treeJson() {
       if (!makeRoom(1500)) return std::string();  // the longest possible entry: all ten pictures, and a name and a camera all escapes
       const CamSensorSettings& set = table_.slotOf(slot).settings;
       j.object().num("input", input).str("name", table_.slotOf(slot).name).num("hold", set.holdS != 0, set.holdS);
-      j.flag("interior", set.interior).str("camera", set.camera);
+      j.flag("interior", set.interior).str("camera", set.camera).flag("subStream", set.subStream);
       if (set.quietFrom >= 0)
         j.array("quiet").num(set.quietFrom).num(set.quietTo).end();
       else

@@ -757,6 +757,15 @@ def deleting_folders_and_restarts(s):
 JPEG = bytes([0xFF, 0xD8, 0xFF, 0xE0]) + b'a picture' + bytes([0xFF, 0xD9])
 
 
+PHOTO_GAP_S = 10.5  # CamCameras::PHOTO_GAP_MS, and a little more
+
+
+def sized_jpeg(width, height):
+    """A JPEG whose start of frame gives its size, as a camera's stream's picture."""
+    return (bytes([0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08]) + height.to_bytes(2, 'big') + width.to_bytes(2, 'big')
+            + bytes([0x01, 0x01, 0x11, 0x00, 0xFF, 0xD9]))
+
+
 class PretendNetIpNvr:
     """The NVR's NetIP as the hub reads it: the login, then its cameras and their names. Each message id the hub sent is
     kept (ids), so a test shows it never sends one that changes the NVR."""
@@ -832,11 +841,15 @@ class PretendCamera:
     """A camera on the network: its ONVIF answers GetProfiles only with its login (WS-Security), and gives snapshot_uri as
     its picture address, empty as camera 12 gives; its picture is at path, behind a Digest or Basic login. With
     capabilities_login, GetCapabilities too needs the login, as the NVR's channel 6 (a GoAhead camera) does; with goahead,
-    its picture comes as that camera sends it: "Content-Type:image/jpeg", and the header ended by a bare "\\n\\n"."""
+    its picture comes as that camera sends it: "Content-Type:image/jpeg", and the header ended by a bare "\\n\\n".
+    With pictures ({path: JPEG}) and profiles ([(token, snapshot_uri)]), it has more than one stream, each at its own
+    address."""
 
     def __init__(self, ip, snapshot_uri='', path='/cgi-bin/snapshot.cgi', login='digest', user='admin', password='campass',
-                 capabilities_login=False, goahead=False):
+                 capabilities_login=False, goahead=False, pictures=None, profiles=None):
         self.asked, self.wsse_ok = [], []
+        pictures = pictures or {path: JPEG}
+        profiles = profiles or [('MainStreamToken', snapshot_uri)]
         self.fail = 0  # how many of the next pictures to refuse, as a camera off the network for a moment
         me = self
 
@@ -869,18 +882,20 @@ class PretendCamera:
                 if not good:
                     return self.answer(400, refused)
                 if 'GetProfiles' in soap:
-                    return self.answer(200, b'<s:Envelope><s:Body><trt:GetProfilesResponse><trt:Profiles token="MainStreamToken" fixed="true">'
-                                       b'</trt:Profiles></trt:GetProfilesResponse></s:Body></s:Envelope>')
-                if 'GetSnapshotUri' in soap and 'MainStreamToken' in soap:
-                    uri = snapshot_uri.replace('{port}', str(me.port))
-                    return self.answer(200, f'<s:Envelope><s:Body><trt:GetSnapshotUriResponse><trt:MediaUri><tt:Uri>{uri}</tt:Uri>'
-                                       '</trt:MediaUri></trt:GetSnapshotUriResponse></s:Body></s:Envelope>'.encode())
+                    each = ''.join(f'<trt:Profiles token="{t}" fixed="true"></trt:Profiles>' for t, _ in profiles)
+                    return self.answer(200, f'<s:Envelope><s:Body><trt:GetProfilesResponse>{each}</trt:GetProfilesResponse></s:Body></s:Envelope>'.encode())
+                for t, uri in profiles:
+                    if 'GetSnapshotUri' in soap and f'>{t}<' in soap:
+                        uri = uri.replace('{port}', str(me.port))
+                        return self.answer(200, f'<s:Envelope><s:Body><trt:GetSnapshotUriResponse><trt:MediaUri><tt:Uri>{uri}</tt:Uri>'
+                                           '</trt:MediaUri></trt:GetSnapshotUriResponse></s:Body></s:Envelope>'.encode())
                 return self.answer(400)
 
             def do_GET(self):
                 me.asked.append(self.path)
-                if self.path != path:
+                if self.path not in pictures:
                     return self.answer(404, b'', 'text/plain')
+                picture = pictures[self.path]
                 if me.fail > 0:
                     me.fail -= 1
                     return self.answer(503, b'', 'text/plain')
@@ -891,18 +906,18 @@ class PretendCamera:
                 else:
                     p = dict(re.findall(r'(\w+)="?([^",]*)"?', auth))
                     ha1 = hashlib.md5(f'{user}:cam:{password}'.encode()).hexdigest()
-                    ha2 = hashlib.md5(f'GET:{path}'.encode()).hexdigest()
+                    ha2 = hashlib.md5(f'GET:{self.path}'.encode()).hexdigest()
                     want = hashlib.md5(f'{ha1}:n0nce:{p.get("nc")}:{p.get("cnonce")}:auth:{ha2}'.encode()).hexdigest()
-                    good = auth.startswith('Digest ') and p.get('response') == want and p.get('uri') == path
+                    good = auth.startswith('Digest ') and p.get('response') == want and p.get('uri') == self.path
                     challenge = 'Digest realm="cam", nonce="n0nce", qop="auth"'
                 if not good:
                     return self.answer(401, b'', 'text/plain', [('WWW-Authenticate', challenge)])
                 if goahead:  # as the real one, byte for byte but the date
                     self.wfile.write(b'HTTP/1.1 200 OK\r\nServer: GoaHead\r\nContent-Type:image/jpeg\r\nContent-Length:'
-                                     + str(len(JPEG)).encode() + b'\r\nConnection: close\n\n' + JPEG)
+                                     + str(len(picture)).encode() + b'\r\nConnection: close\n\n' + picture)
                     self.close_connection = True
                     return
-                return self.answer(200, JPEG, 'image/jpeg')
+                return self.answer(200, picture, 'image/jpeg')
 
         self.server = http.server.ThreadingHTTPServer((ip, 0), Cam)
         self.port = self.server.server_port
@@ -1022,6 +1037,60 @@ def a_photo_follows_each_alert(s):
         check('with the camera gone, the alert still goes at once', wait_until(lambda: len(tg.sent()) > before, timeout=10))
         missing = poll(cams, lambda k: k['photo'] != 'sent', timeout=30)
         check('and the page says the camera gave no photo', missing['photo'] == 'could not reach the camera', missing)
+        clear(1)
+    finally:
+        control('end-alerts')
+        control('telegram-port 0')
+        api('POST', f'/api/sensor-settings?path={path}', '')
+        api('POST', '/api/webhook', 'url=&alerts=1&problems=1&tgforget=1&tgchat=')
+        api('POST', '/api/nvr', 'ip=')
+        nvr.close()
+        tg.close()
+        cam.close()
+
+
+@case(pc=True)
+def a_photo_comes_from_the_stream_chosen(s):
+    """Test finds a camera's main stream and its sub-stream at their own addresses, ONVIF's for each profile, by the size
+    of each one's picture; each sensor then chooses which its photo comes from, the main stream unless it says."""
+    from e2e_sensors import PretendTelegram, TOKEN
+    main, sub = sized_jpeg(1920, 1080), sized_jpeg(640, 360)
+    uri = 'http://127.0.0.2:{port}'
+    cam = PretendCamera('127.0.0.2', pictures={'/main.jpg': main, '/sub.jpg': sub},
+                        profiles=[('Profile_1', uri + '/main.jpg'), ('Profile_2', uri + '/sub.jpg')])
+    nvr = PretendNetIpNvr([{'Enable': True, 'Decoder': [{'IPAddress': '127.0.0.2', 'Port': cam.port, 'Protocol': 'ONVIF',
+                                                          'UserName': 'admin', 'PassWord': 'campass'}]}])
+    tg = PretendTelegram()
+    control(f'telegram-port {tg.port}')
+    path = name(1)
+    api('POST', '/api/nvr', f'ip={LOCAL}')
+    cams = lambda: get_json('/api/cameras')
+    try:
+        begun = time.time()  # an earlier test's last photo was asked before this
+        api('POST', '/api/webhook', f'alerts=1&problems=1&tgtoken={urllib.parse.quote(TOKEN)}&tgchat=111')
+        # An earlier test's photo may still be tried again, from a camera now gone, so the hub is busy a while; and that
+        # camera's photo was asked for within the gap.
+        check('the cameras come in', wait_until(lambda: api('POST', '/api/cameras/import', 'user=admin&password=nvrpass')[0] == 200, timeout=30, step=0.5))
+        poll(cams, lambda k: k['import'] != 'looking')
+        check('and its test starts', wait_until(lambda: api('POST', '/api/cameras/test', 'channel=1')[0] == 200, timeout=30, step=0.5))
+        gate = poll(cams, lambda k: not k['busy'], timeout=60)['cameras'][0]
+        check("Test finds the camera's main stream and its sub-stream, each by its picture's size", gate['result'] == 'found'
+              and gate['mainSize'] == '1920x1080' and gate['subStream'] and gate['subSize'] == '640x360', (gate, cam.asked))
+        check('and the page shows the larger', api('GET', '/api/cameras/picture?channel=1')[1] == main)
+        check('a sensor refuses a stream that is neither', api('POST', f'/api/sensor-settings?path={path}', 'camera=Gate&stream=third')[0] == 400)
+        check('a sensor can choose the sub-stream', api('POST', f'/api/sensor-settings?path={path}', 'camera=Gate&stream=sub')[0] == 200)
+        time.sleep(max(0, PHOTO_GAP_S - (time.time() - begun)))
+        got = lambda after, picture: [p for p in tg.photos()[after:] if p.get('photo') == picture]
+        before = len(tg.photos())  # and any of that earlier photo's tries again, now from this camera, are passed by
+        get(f'/sensor?{sid(1)}')
+        check("its photo is the sub-stream's", wait_until(lambda: got(before, sub), timeout=20))
+        clear(1)
+        control('end-alerts')
+        api('POST', f'/api/sensor-settings?path={path}', 'camera=Gate')  # no stream: the main one
+        time.sleep(PHOTO_GAP_S)
+        before = len(tg.photos())
+        get(f'/sensor?{sid(1)}')
+        check("left unchosen, it is the main stream's", wait_until(lambda: got(before, main), timeout=20), len(tg.photos()))
         clear(1)
     finally:
         control('end-alerts')

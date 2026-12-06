@@ -398,7 +398,15 @@ A photo follows each alert in Telegram, from the camera that covers the sensor. 
 from the NVR and **Test** the ones you want, so the hub knows where each gives its picture (some give none at all, such
 as TP-Link's Tapo cameras, which give only video; a sensor on one of them sends no photo); then, in a sensor's **Alert
 settings**, choose one of them as its **Camera to look at**. When that sensor's alert is sent, or a test alert, the hub
-fetches the camera's picture and sends it after the message, captioned with the alert and the camera. The message never
+fetches the camera's picture and sends it after the message, captioned with the alert and the camera.
+
+A camera gives a picture of each of its streams: the main stream's, large and sharp, and the sub-stream's, smaller. **Test**
+tries every address the camera may give one at (ONVIF's for each of its profiles, and each make's usual ones) and keeps
+the largest picture as the main stream's and the smallest as the sub-stream's; the NVR page shows both sizes, or one when
+the camera gives only one. In the sensor's **Alert settings**, **Photo from the camera's** chooses which: the main stream
+unless you choose the sub-stream, which is smaller and so reaches Telegram sooner. Test a camera again after changing its
+streams' sizes. Some cameras give their picture only from the sub-stream, at a size that changes when the NVR or a viewer
+asks the sub-stream for more, so the same photo may come larger one time than the next. The message never
 waits for it: a slow or missing camera only means no photo, which the NVR page then says. A camera sends at most one photo
 every 10 seconds, as the next would show the same; an alert from the past, played back later, sends none, as a picture
 taken now would not show it. Photos are sent again as alerts are when Telegram cannot be reached. A camera that cannot be

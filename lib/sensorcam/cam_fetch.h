@@ -165,4 +165,7 @@ void camNvrStatsBack(CamNvrStats& s, const CamNvrDoubt& d, const std::vector<Cam
 // The picture address an ONVIF camera gives in its GetSnapshotUri answer, or empty, as many give none.
 std::string camOnvifSnapshotUri(const std::string& answer);
 std::string camOnvifMediaAddress(const std::string& capabilities);  // the media service, from GetCapabilities
-std::string camOnvifFirstProfile(const std::string& profiles);      // the first profile's token, from GetProfiles
+// Each profile's token, from GetProfiles, at most most of them: most cameras give their main stream first, then the rest.
+std::vector<std::string> camOnvifProfiles(const std::string& profiles, size_t most);
+// A JPEG's size in pixels, from its start of frame; false for one that has none before its picture data.
+bool camJpegSize(const std::string& jpeg, int& width, int& height);

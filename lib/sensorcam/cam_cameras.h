@@ -15,9 +15,12 @@
 struct CamCamera {
   int channel = 0;  // the NVR's, from 1
   std::string name, ip, protocol, user, password;
-  uint16_t port = 0;    // where the NVR reaches it: ONVIF's port, or NetIP's
-  std::string picture;  // the address its picture came from, once found; empty until then
-  std::string result;   // how the last test went, in English
+  uint16_t port = 0;  // where the NVR reaches it: ONVIF's port, or NetIP's
+  // Where its pictures came from, once a test found them: the largest, its main stream's, and the smallest, its
+  // sub-stream's; the same when it gives only one size; empty until then. Each size as "1920x1080", if it could be read.
+  std::string picture, pictureSub, mainSize, subSize;
+  const std::string& address(bool sub) const { return sub && !pictureSub.empty() ? pictureSub : picture; }
+  std::string result;  // how the last test went, in English
 };
 
 class CamCameras {
@@ -32,12 +35,13 @@ class CamCameras {
   // hubIp: the hub's own address, as the NVR records it too: left out, as the hub takes no picture of itself.
   bool startImport(const std::string& nvrIp, const std::string& hubIp, const std::string& user, const std::string& password, bool keepPassword,
                    uint32_t now);
-  // Finds the camera's picture address, ONVIF's first, then the usual ones of each make, and fetches its picture.
+  // Finds the camera's picture addresses: ONVIF's for each profile, the usual ones of each make, and the ones it had,
+  // each fetched; the largest picture is its main stream's, the smallest its sub-stream's.
   bool startTest(int channel, uint32_t now);  // false while another job runs, or for no such camera
   // A photo from the camera of that name, for an alert: fetched from its picture address once the hub is free, then
-  // given to onPhoto with its caption. False for no such camera, one with no picture address yet, one asked within
-  // PHOTO_GAP_MS, or when PHOTOS_WAITING already wait.
-  bool photo(const std::string& camera, const std::string& caption, uint32_t now);
+  // given to onPhoto with its caption; sub: from its sub-stream's address, when it has one. False for no such camera, one with no picture address
+  // yet, one asked within PHOTO_GAP_MS, or when PHOTOS_WAITING already wait.
+  bool photo(const std::string& camera, const std::string& caption, bool sub, uint32_t now);
   std::function<void(const std::string& caption, const std::string& jpeg)> onPhoto;
   static const uint32_t PHOTO_GAP_MS = 10000;
   static const size_t PHOTOS_WAITING = 4;
@@ -102,6 +106,8 @@ class CamCameras {
   void photoStep(fd_set& rd, fd_set& wr, uint32_t now);
   void nextPhoto(uint32_t now);
   void nextCandidate(uint32_t now);
+  void addCandidate(const std::string& url);  // once only, and no more than CANDIDATES_MOST
+  void nextSnapshotUri(uint32_t now);         // ONVIF's picture address for the next profile, or on to the addresses
   void finishTest(const std::string& result);
   bool startSoap(const std::string& url, const std::string& body, bool login, uint32_t now);
   std::string randomText(int bytes);
@@ -142,12 +148,21 @@ class CamCameras {
   int testing_ = 0;  // the camera under test
   std::string media_;
   std::vector<std::string> candidates_;  // picture addresses still to try
-  std::vector<std::string> deadPorts_;   // "host:port" that would not connect: the rest of its addresses are not tried
+  std::vector<std::string> profiles_;    // ONVIF's profiles still to ask the picture address of
+  static const size_t CANDIDATES_MOST = 40, PROFILES_MOST = 4;
+  size_t tried_ = 0;  // addresses tried in this test, of CANDIDATES_MOST
+  struct Found {
+    std::string url, size;
+    long long pixels = -1;  // -1 for none yet; 0 for a picture whose size could not be read
+  };
+  Found largest_, smallest_;            // of this test's pictures
+  std::vector<std::string> deadPorts_;  // "host:port" that would not connect: the rest of its addresses are not tried
   std::string picture_;
   int pictureChannel_ = 0;
   struct Photo {
     int channel;
     std::string caption;
+    bool sub;
     int tries;       // made before this one
     uint32_t after;  // not before, for a try again
   };

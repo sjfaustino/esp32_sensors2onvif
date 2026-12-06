@@ -7,6 +7,11 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **A photo from the main stream or the sub-stream**, chosen in each sensor's Alert settings: the main stream unless the
+  sub-stream is chosen. A camera's **Test** now tries every address it may give a picture at, ONVIF's for each profile
+  and each make's usual ones (Hikvision's sub-stream, and HiSilicon's `/tmpfs/snap.jpg` and `/tmpfs/auto.jpg` among
+  them), and keeps the largest picture as the main stream's and the smallest as the sub-stream's; the NVR page shows
+  their sizes.
 - **Clear the event history**, in Maintenance's Danger zone, asks first and deletes every event, on storage and in
   memory. The first event left, **history cleared**, says when and from where, and is sent as the hub's events are, so
   clearing it never goes unseen.

@@ -918,8 +918,8 @@ msgstr "o formato tem de ser json, text, ntfy ou gotify"
 msgid "the history is being downloaded already; try again when that is done"
 msgstr "o histórico já está a ser descarregado; tente outra vez quando acabar"
 
-msgid "the hold must be 1 to 3600 seconds, quiet hours need a start and an end that differ, and the zone must be interior or perimeter"
-msgstr "a duração tem de ser de 1 a 3600 segundos, as horas de silêncio precisam de um início e um fim diferentes, e a zona tem de ser interior ou perímetro"
+msgid "the hold must be 1 to 3600 seconds, quiet hours need a different start and end, the zone interior or perimeter, the stream main or sub"
+msgstr "a duração tem de ser de 1 a 3600 segundos, as horas de silêncio precisam de um início e um fim diferentes, a zona interior ou perímetro, o fluxo principal ou secundário"
 
 msgid "the hub always needs a password; enter a new one to change it"
 msgstr "a central precisa sempre de uma palavra-passe; indique uma nova para a mudar"
@@ -4495,8 +4495,8 @@ msgstr "Trazer as câmaras do NVR"
 msgid "Cameras"
 msgstr "Câmaras"
 
-msgid "For a photo with each alert. The hub reads the NVR's cameras, with each one's login, from the NVR itself, changing nothing there. Then Test finds where each camera gives its picture."
-msgstr "Para uma fotografia com cada alerta. A central lê as câmaras do NVR, com o acesso de cada uma, a partir do próprio NVR, sem lá mudar nada. Depois, Testar encontra onde cada câmara dá a sua imagem."
+msgid "For a photo with each alert. The hub reads the NVR's cameras, with each one's login, from the NVR itself, changing nothing there. Then Test finds where each camera gives its picture, for its main stream and its smaller sub-stream; each sensor chooses which one its photo comes from."
+msgstr "Para uma fotografia com cada alerta. A central lê as câmaras do NVR, com o acesso de cada uma, a partir do próprio NVR, sem lá mudar nada. Depois, Testar encontra onde cada câmara dá a sua imagem, do fluxo principal e do fluxo secundário, mais pequeno; cada sensor escolhe de qual vem a sua fotografia."
 
 msgid "The NVR's password"
 msgstr "A palavra-passe do NVR"
@@ -5333,3 +5333,18 @@ msgstr "O histórico de eventos foi apagado na página Manutenção: todos os ev
 
 msgid "If nobody you know did it, someone with the hub password may be hiding what happened: change the password."
 msgstr "Se ninguém que conhece o fez, alguém com a palavra-passe do hub pode estar a esconder o que aconteceu: mude a palavra-passe."
+
+msgid "main stream {main}, sub-stream {sub}"
+msgstr "fluxo principal {main}, fluxo secundário {sub}"
+
+msgid "one size, {size}"
+msgstr "um só tamanho, {size}"
+
+msgid "main stream: larger and sharper"
+msgstr "fluxo principal: maior e mais nítida"
+
+msgid "sub-stream: smaller, sent sooner"
+msgstr "fluxo secundário: mais pequena, enviada mais cedo"
+
+msgid "Photo from the camera's {stream}. Test the camera on the NVR page to find both; a camera with only one size sends that one."
+msgstr "Fotografia do {stream} da câmara. Teste a câmara na página do NVR para encontrar ambos; uma câmara com um só tamanho envia esse."

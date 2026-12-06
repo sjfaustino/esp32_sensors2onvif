@@ -117,18 +117,20 @@ void CamWeb::postSensorSettings(const ApiRequest& r) {
     }
     return;
   }
-  std::string hold = r.field("hold"), from = r.field("from"), to = r.field("to"), zone = r.field("zone"), camera = r.field("camera");
+  std::string hold = r.field("hold"), from = r.field("from"), to = r.field("to"), zone = r.field("zone"), camera = r.field("camera"),
+              stream = r.field("stream");
   bool sensor = table_.slotForPath(path) != 0;
   CamSensorSettings s;
   std::string text = (hold.empty() ? "" : "hold=" + hold + "\n") + (from.empty() && to.empty() ? "" : "quiet=" + from + "-" + to + "\n") +
-                     (zone.empty() ? "" : "zone=" + zone + "\n");
+                     (zone.empty() ? "" : "zone=" + zone + "\n") + (stream.empty() ? "" : "stream=" + stream + "\n");
   if (!sensor) {
     c.out = jsonFail(404, "no such sensor");
   } else if (!camera.empty() && !camValidCamera(camera)) {  // checked here, as a line break in it would start a line of its own
     c.out = jsonFail(400, "the camera's name must be up to 32 characters, on one line");
   } else if (!camParseSensorSettings(text + (camera.empty() ? "" : "camera=" + camera + "\n"), s)) {
     c.out = jsonFail(
-        400, "the hold must be 1 to 3600 seconds, quiet hours need a start and an end that differ, and the zone must be interior or perimeter");
+        400,
+        "the hold must be 1 to 3600 seconds, quiet hours need a different start and end, the zone interior or perimeter, the stream main or sub");
   } else {
     CamSensorFile f = camReadSensorFile(storage_, path);  // its name stays
     f.settings = s;

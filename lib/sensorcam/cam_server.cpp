@@ -188,7 +188,8 @@ void SensorCamServer::notifyHook(int id, CamEventKind kind, bool delayed) {
   if (!alert || !webhook_.telegramOn() || !webhook_.settings().alerts) return;
   const std::string& camera = table_.slotOf(id).settings.camera;
   std::string name = table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name;
-  if (!camera.empty()) cameras_.photo(camera, "📷 " + camText("{0}, when {1} fired", {camera, name}), millis_());
+  bool sub = table_.slotOf(id).settings.subStream;
+  if (!camera.empty()) cameras_.photo(camera, "📷 " + camText("{0}, when {1} fired", {camera, name}), sub, millis_());
 }
 
 void SensorCamServer::notifyHubHook(CamEventKind kind, const std::string& detail, const std::string& message) {
