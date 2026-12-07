@@ -355,7 +355,36 @@ static void the_messages_carry_the_solar_fields() {
   TEST_ASSERT_FALSE(camParseHardware("7,3,2,255,34,1,0,255,25,26", parsed));
 }
 
+// Open-Meteo's answer for Portimão on 2026-12-07, as it came: the hub could not read it.
+static const char WEATHER_REAL[] =
+    "{\"latitude\":37.139145,\"longitude\":-8.498937,\"generationtime_ms\":0.15556812286376953,\"utc_offset_seco"
+    "nds\":0,\"timezone\":\"Europe/Lisbon\",\"timezone_abbreviation\":\"GMT\",\"elevation\":12.0,\"daily_units\":{\"tim"
+    "e\":\"iso8601\",\"shortwave_radiation_sum\":\"MJ/m²\",\"sunrise\":\"iso8601\",\"sunset\":\"iso8601\"},\"daily\":{\"tim"
+    "e\":[\"2026-11-23\",\"2026-11-24\",\"2026-11-25\",\"2026-11-26\",\"2026-11-27\",\"2026-11-28\",\"2026-11-29\",\"2026"
+    "-11-30\",\"2026-12-01\",\"2026-12-02\",\"2026-12-03\",\"2026-12-04\",\"2026-12-05\",\"2026-12-06\",\"2026-12-07\",\""
+    "2026-12-08\",\"2026-12-09\",\"2026-12-10\",\"2026-12-11\",\"2026-12-12\",\"2026-12-13\"],\"shortwave_radiation_s"
+    "um\":[11.91,3.84,7.94,10.50,11.25,9.87,8.69,7.26,10.10,10.50,10.29,10.53,10.45,10.39,10.54,10.48,10.5"
+    "7,10.63,10.37,10.31,8.60],\"sunrise\":[\"2026-11-23T07:20\",\"2026-11-24T07:21\",\"2026-11-25T07:22\",\"2026-"
+    "11-26T07:23\",\"2026-11-27T07:25\",\"2026-11-28T07:25\",\"2026-11-29T07:26\",\"2026-11-30T07:27\",\"2026-12-01"
+    "T07:28\",\"2026-12-02T07:29\",\"2026-12-03T07:30\",\"2026-12-04T07:31\",\"2026-12-05T07:32\",\"2026-12-06T07:3"
+    "3\",\"2026-12-07T07:34\",\"2026-12-08T07:34\",\"2026-12-09T07:35\",\"2026-12-10T07:36\",\"2026-12-11T07:37\",\"2"
+    "026-12-12T07:38\",\"2026-12-13T07:38\"],\"sunset\":[\"2026-11-23T17:19\",\"2026-11-24T17:19\",\"2026-11-25T17:"
+    "18\",\"2026-11-26T17:18\",\"2026-11-27T17:18\",\"2026-11-28T17:17\",\"2026-11-29T17:17\",\"2026-11-30T17:17\",\""
+    "2026-12-01T17:17\",\"2026-12-02T17:16\",\"2026-12-03T17:16\",\"2026-12-04T17:16\",\"2026-12-05T17:16\",\"2026-"
+    "12-06T17:16\",\"2026-12-07T17:16\",\"2026-12-08T17:16\",\"2026-12-09T17:16\",\"2026-12-10T17:16\",\"2026-12-11"
+    "T17:16\",\"2026-12-12T17:17\",\"2026-12-13T17:17\"]}}";
+
+static void open_meteos_real_answer_is_read() {
+  std::vector<CamWeatherDay> days;
+  TEST_ASSERT_TRUE(camParseWeather(WEATHER_REAL, days));
+  TEST_ASSERT_EQUAL(21, (int)days.size());
+  TEST_ASSERT_EQUAL(camDayNumber(2026, 11, 23), days[0].day);
+  TEST_ASSERT_EQUAL(1191, days[0].centiMj);
+  TEST_ASSERT_TRUE(days[20].sunrise > 0 && days[20].sunset > days[20].sunrise);
+}
+
 void runSolarTests() {
+  RUN_TEST(open_meteos_real_answer_is_read);
   RUN_TEST(dates_go_both_ways);
   RUN_TEST(a_place_is_a_latitude_and_longitude);
   RUN_TEST(json_numbers_keep_two_decimals);

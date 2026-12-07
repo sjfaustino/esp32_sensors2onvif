@@ -2,7 +2,8 @@
 // that answers the sensors and the NVR must never wait for one. The loop hands it one request and later takes the answer;
 // the server's certificate is checked against the root certificates built into the firmware. The path holds the bot's
 // token, so nothing here logs it. The outside check's calls (cam_checkin.h) take the same task: a GET to the address
-// given, http or https, its certificate checked the same way; that address too is never logged.
+// given, http or https, its certificate checked the same way; that address too is never logged. The weather's
+// (cam_solar.h) too, which reads the answer the check-in has no use for.
 #include "hub_telegram.h"
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
@@ -89,7 +90,7 @@ class HubTelegram : public CamTelegramLink {
     int status = 0;
     std::string answer;
     if (fetch)
-      get(path, timeoutMs, status);
+      get(path, timeoutMs, status, answer);
     else
       post(path, body, type, timeoutMs, status, answer);
     wipe(path);
@@ -125,8 +126,8 @@ class HubTelegram : public CamTelegramLink {
     esp_http_client_cleanup(h);
   }
 
-  // A GET to a whole address; only its status is kept, as a check-in service says all it has to in it.
-  static void get(std::string& url, uint32_t timeoutMs, int& status) {
+  // A GET to a whole address: its status, and its answer up to ANSWER_MOST, chunked or not.
+  static void get(std::string& url, uint32_t timeoutMs, int& status, std::string& answer) {
     esp_http_client_config_t cfg = {};
     cfg.url = url.c_str();
     cfg.method = HTTP_METHOD_GET;
@@ -137,9 +138,9 @@ class HubTelegram : public CamTelegramLink {
     if (!h) return;
     if (esp_http_client_open(h, 0) == ESP_OK && esp_http_client_fetch_headers(h) >= 0) {
       status = esp_http_client_get_status_code(h);
-      char buf[256];
-      for (int i = 0; i < 16 && esp_http_client_read(h, buf, sizeof(buf)) > 0; i++) {  // its few words, read and dropped
-      }
+      char buf[512];
+      int n;
+      while (answer.size() < ANSWER_MOST && (n = esp_http_client_read(h, buf, sizeof(buf))) > 0) answer.append(buf, n);
     }
     esp_http_client_close(h);
     esp_http_client_cleanup(h);
