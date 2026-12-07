@@ -144,12 +144,14 @@ std::string CamWeb::overviewJson(uint32_t now) {
       // Until its hardware is chosen, a node runs its built-in default, which may not match what is wired.
       const CamSensorTable::Node& node = table_.nodeOf(id);
       bool unchosen = node.info.hasHardware && node.info.hardware.number == 0 && !node.settings.hwSet && !node.settings.hwOk;
-      const char* problem = h.silent       ? "silent"
-                            : h.lowBattery ? "low battery"
-                            : h.weak       ? "weak signal"
-                            : h.refused    ? "messages refused"
-                            : unchosen     ? "hardware not chosen"
-                                           : nullptr;
+      const char* problem = h.silent           ? "silent"
+                            : h.lowBattery     ? "low battery"
+                            : node.notCharging ? "not charging"
+                            : node.solarLow    ? "battery to run low"
+                            : h.weak           ? "weak signal"
+                            : h.refused        ? "messages refused"
+                            : unchosen         ? "hardware not chosen"
+                                               : nullptr;
       if (problem) j.object().str("sensor", table_.slotName(id)).str("name", table_.slotOf(id).name).str("problem", problem).end();
     }
     j.end().array("muted");  // the sensors whose messages are muted from Telegram, and for how long more
@@ -172,7 +174,7 @@ std::string CamWeb::overviewJson(uint32_t now) {
       weak[n] = weak[n] || h.weak;
     }
     int nodes = 0, fine = 0, unheard = 0, silentN = 0, lowN = 0, weakN = 0, updating = 0, restarting = 0, runningOut = 0, signalDropped = 0,
-        lostAlerts = 0;
+        lostAlerts = 0, notCharging = 0;
     for (int n = 0; n < CAM_MAX_SENSORS; n++) {
       const CamSensorTable::Node& node = table_.nodeAt(n + 1);
       if (!node.used || !has[n] || (!node.paired && node.info.version.empty())) continue;  // an HTTP sensor's folder
@@ -182,21 +184,24 @@ std::string CamWeb::overviewJson(uint32_t now) {
       weakN += weak[n];
       updating += node.updating;
       // A fault restart today often precedes a failing battery or wire; a battery with under a month left needs buying.
-      bool faulty = alarm_.faultsToday(node) > 0, ending = !low[n] && node.daysLeft >= 0 && node.daysLeft < 30;
+      bool faulty = alarm_.faultsToday(node) > 0, ending = !low[n] && ((node.daysLeft >= 0 && node.daysLeft < 30) || node.solarLow);
+      bool uncharged = node.notCharging;                                        // its solar panel did not charge it on sunny days
       bool dropped = !silent[n] && node.signalDropped;                          // far below its own usual: something in the way, or it was moved
       bool lost = node.lostRecently && now - node.lostAt < CAM_ALERT_TIMES_MS;  // lost alerts as its power went, this week
       restarting += faulty;
       runningOut += ending;
+      notCharging += uncharged;
       signalDropped += dropped;
       lostAlerts += lost;
       // Not heard, by this start or the last, is not well: nothing says it is there at all.
       unheard += !nodeHeard[n];
-      fine += nodeHeard[n] && !silent[n] && !low[n] && !weak[n] && !faulty && !ending && !dropped && !lost;
+      fine += nodeHeard[n] && !silent[n] && !low[n] && !weak[n] && !faulty && !ending && !dropped && !lost && !uncharged;
     }
     j.object("nodes").num("count", nodes).num("fine", fine).num("unheard", unheard).num("silent", silentN).num("lowBattery", lowN).num("weak", weakN);
     j.num("updating", updating)
         .num("restarting", restarting)
         .num("runningOut", runningOut)
+        .num("notCharging", notCharging)
         .num("signalDropped", signalDropped)
         .num("lostAlerts", lostAlerts)
         .end();

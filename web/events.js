@@ -150,6 +150,16 @@
       tr("Said from Telegram, with the button under its alert: the sensor's alert before this was caused by you."),
       tr("If it fires often for people who are expected, consider its place or its quiet hours."),
     ],
+    35: [
+      tr(
+        "From what its solar panel gave it on past days and the sunshine forecast for the coming ones, its battery will run low.",
+      ),
+      tr("Clean or turn the panel, or charge the battery. The sensor's page shows the forecast."),
+    ],
+    36: [
+      tr("Its solar panel did not charge the battery on sunny days, where it did before."),
+      tr("Check the panel and its wire: it may be covered, dirty, broken or stolen."),
+    ],
   };
   function explain(e) {
     if (e.kind == 0 && !e.active)
@@ -272,7 +282,7 @@
   }
   // Filtered here, from the list the hub sends, so the hub builds nothing more for it.
   const ALERT_KINDS = [0, 3, 5, 10, 13, 15],
-    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28];
+    PROBLEM_KINDS = [1, 2, 4, 5, 6, 9, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 35, 36];
   // Label colours: red alert, amber problem, green NVR back, the arm modes their own, grey the rest.
   function kindChip(e, what) {
     const k = e.kind,

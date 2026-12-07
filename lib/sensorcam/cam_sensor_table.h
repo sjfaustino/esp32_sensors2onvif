@@ -7,6 +7,7 @@
 #include "cam_config.h"
 #include "cam_pairing.h"
 #include "cam_sensors.h"
+#include "cam_solar.h"
 #include "cam_storage.h"
 
 class CamSensorTable {
@@ -45,9 +46,16 @@ class CamSensorTable {
     int64_t batteryAt = 0;  // the newest reading in battery.txt
     int daysLeft = -1;      // how long its battery will last, from that file; -1 unknown
     // Only in memory:
-    uint32_t walkUntil = 0;                                   // the end of a walk test started on the page, on the hub's clock in seconds since 1970
-    bool sealed = false;                                      // its last report was sealed, so no one listening could read it
-    bool runningOut = false;                                  // its battery is forecast to run out within a week, and that was logged
+    uint32_t walkUntil = 0;   // the end of a walk test started on the page, on the hub's clock in seconds since 1970
+    bool sealed = false;      // its last report was sealed, so no one listening could read it
+    bool runningOut = false;  // its battery is forecast to run out within a week, and that was logged
+    // Its days in solar.txt (cam_solar.h), read with its first reading after a start; its last reading; and whether its
+    // forecast running low, or its panel not charging, was logged.
+    std::vector<CamSolarDay> solarDays;
+    bool solarLoaded = false;
+    int64_t solarSavedAt = 0;
+    CamSolarReading solarLast;
+    bool solarLow = false, notCharging = false;
     uint32_t updateOffset = 0, updateSize = 0, updateAt = 0;  // how far a firmware update has got, and when it last asked
     // Where and when the node began fetching, and when it last got further: for its speed, and to tell a stall.
     uint32_t updateFrom = 0, updateBegan = 0, updateMovedAt = 0;

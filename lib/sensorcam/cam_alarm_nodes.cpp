@@ -236,6 +236,80 @@ void CamAlarm::noteBattery(int id, uint8_t percent) {
   }
 }
 
+const std::vector<CamWeatherDay>& CamAlarm::weatherDays() const {
+  static const std::vector<CamWeatherDay> none;
+  return weather_ ? weather_->days() : none;
+}
+
+int32_t CamAlarm::localDay(time_t t) const {
+  int minute = chip_->localMinute();
+  if (t < CAM_CLOCK_VALID_AFTER || minute < 0) return 0;
+  int offset = (minute - (int)((t / 60) % 1440) + 1440 + 720) % 1440 - 720;  // minutes ahead of UTC
+  return (int32_t)((t + offset * 60) / 86400);
+}
+
+CamSolarForecast CamAlarm::solarForecast(int id) const {
+  const Node& node = table_.nodeOf(id);
+  const S2oHardware& hw = node.info.hardware;
+  uint8_t percent = table_.healthOf(id).battery;
+  return camSolarForecast(node.solarDays, weatherDays(), localDay(chip_->wallTime()), percent <= 100 ? percent : -1,
+                          hw.chargePin != S2O_PIN_NONE || hw.fullPin != S2O_PIN_NONE);
+}
+
+// Each info of a node that says its charging is a reading: its day's figures go to solar.txt when the day changes, and
+// every few hours, so a restart loses little. Then its forecast: running low, or not charging on sunny days, is logged
+// and sent once, until it is over.
+void CamAlarm::noteSolar(int id) {
+  Node& node = table_.nodeOf(id);
+  uint8_t percent = table_.healthOf(id).battery;
+  time_t t = chip_->wallTime();
+  int32_t day = localDay(t);
+  if (percent > 100 || !day) return;
+  try {
+    std::string path = camMacText(node.mac) + "/solar.txt";
+    if (!node.solarLoaded) {
+      std::string text;
+      if (!storage_.readFile(path, text, 4096) || !camParseSolarLog(text, node.solarDays)) node.solarDays.clear();
+      node.solarLoaded = true;
+    }
+    CamSolarReading r;
+    r.t = t;
+    r.day = day;
+    r.minute = chip_->localMinute();
+    r.percent = percent;
+    r.charge = node.info.charge;
+    int32_t lastDay = node.solarDays.empty() ? 0 : node.solarDays.back().day;
+    bool changed = camSolarAdd(node.solarDays, node.solarLast.percent >= 0 ? &node.solarLast : nullptr, r, weatherDays());
+    node.solarLast = r;
+    if (changed && (day != lastDay || t - node.solarSavedAt >= 3 * 3600)) {
+      std::string text = camSolarLogText(node.solarDays);
+      storage_.writeFile(path, text.data(), text.size());
+      node.solarSavedAt = t;
+    }
+    CamSolarForecast f = solarForecast(id);
+    S2oReport report;
+    report.battery = percent;
+    if (f.lowDay && !node.solarLow) {
+      node.solarLow = true;
+      logEvent(id, report, false, CAM_EVENT_SOLAR_LOW);
+      outside_.notifyHook(id, CAM_EVENT_SOLAR_LOW, false);
+    } else if (f.ready && !f.lowDay && !f.days.empty()) {
+      bool clear = true;
+      for (const CamSolarForecast::Day& d : f.days) clear = clear && d.percent > 2 * CAM_SOLAR_LOW_PERCENT;
+      if (clear) node.solarLow = false;
+    }
+    if (f.notCharging && !node.notCharging) {
+      node.notCharging = true;
+      logEvent(id, report, false, CAM_EVENT_NOT_CHARGING);
+      outside_.notifyHook(id, CAM_EVENT_NOT_CHARGING, false);
+    } else if (r.charge == CAM_CHARGE_ON || r.charge == CAM_CHARGE_FULL) {
+      node.notCharging = false;
+    }
+  } catch (const std::bad_alloc&) {
+    failures_.note();
+  }
+}
+
 // Saved only when it changes. A node's restart for a fault, such as a brownout, is logged: it shows a node failing early.
 void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len, bool sealed) {
   int id = table_.findNode(mac);
@@ -280,6 +354,7 @@ void CamAlarm::nodeInfoPacket(const uint8_t mac[6], const uint8_t* data, int len
   time_t t = chip_->wallTime();
   if (f && f->pilot == camMacText(mac) && info.version == f->version && !f->pilotRan && t >= CAM_CLOCK_VALID_AFTER)
     images_.notePilotRan(info.chip, (uint32_t)t);
+  if (info.takesSolar) noteSolar(id);
   if (info == old) return;
   if (info.longRange != old.longRange) radio_->espNowLongRange(mac, info.longRange);  // it now sends so, and hears so
   camWriteNodeFile(storage_, camMacText(mac), CamNodeFile{node.settings, info});

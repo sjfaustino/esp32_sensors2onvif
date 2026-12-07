@@ -83,7 +83,7 @@ report, gets no confirmation, and is sent once per node, not per input:
 | 1 + n | The same for its firmware version |
 | 9 | Optional: the hardware settings it runs, as in Hardware settings below. A node from before them leaves these out |
 | 4 | Optional, only after the hardware settings: the number from the hub's last confirmation, as a report carries it |
-| 5 | Optional, only after that number, and only to a hub whose confirmations carry flag `32`, the extras: how many times the node sent its last alert before the hub confirmed it, through every wake that took, `1` when the first arrived (1 byte); how many alerts it lost with its power, since it was set up (2 bytes); and its second sensor's kind and GPIO, as in Hardware settings (1 byte each). Firmware before the second sensor sends only the first 3. Such a hub ignores anything after them, so later firmware can add more |
+| 5 | Optional, only after that number, and only to a hub whose confirmations carry flag `32`, the extras: how many times the node sent its last alert before the hub confirmed it, through every wake that took, `1` when the first arrived (1 byte); how many alerts it lost with its power, since it was set up (2 bytes); and its second sensor's kind and GPIO, as in Hardware settings (1 byte each). Firmware before the second sensor sends only the first 3. Then, from firmware that reads a solar charger, 8 more: the battery's voltage in millivolts, `0` unknown (2 bytes); its charging, `0` unknown (no charger wired), `1` not charging, `2` charging, `3` full (1 byte); the panel's voltage in millivolts, `0` unknown (2 bytes); and the charger's CHRG, DONE and panel GPIOs it runs, as in Hardware settings (1 byte each). Such a hub ignores anything after them, so later firmware can add more |
 | 8 | The signature, as a report's |
 
 A hub from before flag `32` refuses node info longer than it knows, so a node adds the extras only once a confirmation
@@ -178,7 +178,7 @@ settings, its confirmations carry flag `4`, and the node, with nothing else to r
 
 The hub answers at once:
 
-| Settings, hub to node, 18 bytes, or 20 to a node that takes more | |
+| Settings, hub to node, 18 bytes, 20 to a node that takes more, or 23 to one that takes solar | |
 |---|---|
 | 1 | `11` |
 | 4 | Their number: one more each time they are changed on the hub. The node takes only a higher one than it runs, so a recording played back cannot set it back |
@@ -189,6 +189,9 @@ The hub answers at once:
 | 1 | The battery: `0` none, `1` a lithium-ion or lithium-polymer cell, `2` lithium iron phosphate |
 | 1 | Only to a node that takes more: a second sensor, as the sensor above, or `0` for none. It is the node's input 3 |
 | 1 | Only likewise: its GPIO, `255` for none |
+| 1 | Only to a node that takes solar: a solar charger's CHRG output, low while it charges, `255` for none. Read with the chip's pull-up |
+| 1 | Only likewise: its DONE output, low once the battery is full, `255` for none |
+| 1 | Only likewise: the panel's GPIO, read through a divider whose upper resistor is twice the lower, such as 200k and 100k, `255` for none |
 | 8 | The signature, as a confirmation's |
 
 The node checks that the settings can work on its chip (`s2oHardwareValid` in `lib/s2o_proto`: pins that can wake it
@@ -202,6 +205,12 @@ on the hub's page for a test alert from the node, the hub sets that byte's `1` o
 not an alert; after its reports the node sends an alert from its sensor's input, with the number from that
 confirmation, then the input as it is. The hub takes that alert as the test, logs and sends it as its own test alert
 is, and checks the NVR got it: the whole way, the node's radio included, from where it is mounted.
+
+A node that sends the solar fields in its info's extras takes solar: the hub sends it the longest settings, 23 bytes,
+with the three solar pins after the second sensor's, and refuses solar pins on its page for a node that does not.
+Charger pins must have a pull-up (`s2oPinReadsCharger`: not input-only, nor the flash's, USB's or PSRAM's) and the
+panel's one that reads a voltage, all with the battery's pin. The hub keeps each such node's days in `solar.txt` (see
+`lib/sensorcam/cam_solar.h`) and forecasts its battery from them and the sunshine where the hub is.
 
 ## Firmware updates
 

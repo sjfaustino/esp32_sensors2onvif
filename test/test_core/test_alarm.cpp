@@ -29,6 +29,8 @@ struct Outside : CamAlarmOutside {
 struct Chip : CamChip {
   time_t wall = 1794000000;
   time_t wallTime() override { return wall; }
+  bool local = false;  // the local clock, as UTC; else not set, as quiet hours then never apply
+  int localMinute() override { return local ? (int)((wall / 60) % 1440) : -1; }
 };
 
 // Keeps the arm mode as the board would, so a test can start the next alarm from it.
@@ -772,6 +774,71 @@ static void a_battery_that_will_run_out_within_a_week_is_reported_once() {
   TEST_ASSERT_TRUE(r.table.nodeOf(r.id()).daysLeft >= 0 && r.table.nodeOf(r.id()).daysLeft < 7);
 }
 
+// A node that says its charging, every half hour for four days: the first two its panel charges it by day, the last
+// two, sunny, it does not. Its days reach solar.txt, and the panel not charging is logged and sent once.
+static void a_solar_panel_that_stops_charging_is_reported_once() {
+  CamConfig start;
+  start.espNowKey = "shared-key";
+  Rig r("cam_alarm_solar", start);
+  r.sensor("AA-BB-CC-DD-EE-01/1");
+  r.chip.local = true;
+  r.chip.wall = (r.chip.wall / 86400 + 1) * 86400;  // midnight
+  const int32_t first = (int32_t)(r.chip.wall / 86400);
+  CamWeather weather;  // four sunny days
+  weather.set("37,-7.9", "http://127.0.0.1:9/");
+  std::string json = "{\"daily\":{\"time\":[";
+  for (int d = 0; d < 5; d++) json += std::string(d ? "," : "") + "\"" + camDateText(first + d) + "\"";
+  json += "],\"shortwave_radiation_sum\":[12,12,12,12,12]}}";
+  weather.started(0);
+  TEST_ASSERT_TRUE(weather.finished(0, 200, json, r.chip.wall));
+  r.alarm.setWeather(&weather);
+  r.start();
+  const std::string& key = r.cfg.espNowKey;
+  S2oKey k = {(const uint8_t*)key.data(), key.size()};
+  uint32_t counter = 0;
+  int percent = 70;
+  for (int half = 0; half < 4 * 48 + 2; half++) {
+    int day = half / 48, minute = (half % 48) * 30;
+    bool sun = minute >= 9 * 60 && minute < 16 * 60;
+    uint8_t charge = sun && day < 2 ? S2O_CHARGE_ON : S2O_CHARGE_OFF;
+    if (half % 4 == 0) percent += charge == S2O_CHARGE_ON ? 2 : -1;
+    S2oReport rep;
+    rep.counter = ++counter;
+    rep.battery = (uint8_t)percent;
+    uint8_t body[S2O_INFO_MAX];
+    int n = s2oAddSignature(k, DOOR, body, s2oReportBody(rep, body));
+    r.alarm.espNowReport(DOOR, body, n, -60);
+    S2oInfo i;
+    i.chip = S2O_CHIP_ESP32;
+    s2oSetText(i.version, "v0.7.0");
+    i.hasHardware = i.hasFresh = i.hasExtras = i.takesSolar = true;
+    i.hardware.sensorPin = 2;
+    i.hardware.batteryPin = 34;
+    i.hardware.cell = S2O_CELL_LITHIUM;
+    i.hardware.chargePin = 25;
+    i.charge = charge;
+    i.millivolts = 3900;
+    n = s2oAddSignature(k, DOOR, body, s2oInfoBody(i, body));
+    r.alarm.espNowReport(DOOR, body, n, -60);
+    r.chip.wall += 1800;
+  }
+  TEST_ASSERT_EQUAL(1, r.logged(CAM_EVENT_NOT_CHARGING));
+  TEST_ASSERT_EQUAL(1, r.outside.sent(CAM_EVENT_NOT_CHARGING));
+  TEST_ASSERT_TRUE(r.table.nodeOf(r.id()).notCharging);
+  std::string text;
+  TEST_ASSERT_TRUE(r.storage.readFile("AA-BB-CC-DD-EE-01/solar.txt", text, 4096));
+  std::vector<CamSolarDay> days;
+  TEST_ASSERT_TRUE(camParseSolarLog(text, days));
+  TEST_ASSERT_EQUAL(5, (int)days.size());
+  TEST_ASSERT_EQUAL(first, days[0].day);
+  TEST_ASSERT_EQUAL(7 * 60, days[0].chargeMin);  // 09:00 to 16:00
+  TEST_ASSERT_EQUAL(0, days[2].chargeMin);
+  CamSolarForecast f = r.alarm.solarForecast(r.id());
+  TEST_ASSERT_EQUAL(4, f.learnt);
+  TEST_ASSERT_EQUAL(2, f.missed);
+  TEST_ASSERT_TRUE(f.usePerDayTenths > 0);
+}
+
 static void battery_readings_need_the_clock() {
   Rig r("cam_alarm_battery_no_clock");
   r.sensor("AA-BB-CC-DD-EE-01/1");
@@ -1009,6 +1076,7 @@ void runAlarmTests() {
   RUN_TEST(the_hubs_early_events_are_logged_without_the_clock_in_the_end);
   RUN_TEST(the_nvr_listening_again_after_a_restart_is_logged);
   RUN_TEST(a_battery_that_will_run_out_within_a_week_is_reported_once);
+  RUN_TEST(a_solar_panel_that_stops_charging_is_reported_once);
   RUN_TEST(battery_readings_need_the_clock);
   RUN_TEST(the_table_reads_sensors_nodes_and_their_settings);
   RUN_TEST(the_table_reports_a_sensor_whose_folder_went);

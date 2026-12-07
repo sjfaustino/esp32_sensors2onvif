@@ -553,6 +553,113 @@ def node_test_alert_and_second_sensor(s, node):
     control('end-alerts')
 
 
+class PretendWeather:
+    """Open-Meteo: each GET's path kept in asked, answered with the last fortnight and the coming week, each day's
+    sunshine given, from today by the PC's own date."""
+
+    def __init__(self, sun=12.5):
+        import datetime
+        import http.server
+        import json
+        import threading
+        self.asked, self.code = [], 200
+        today = datetime.datetime.now(datetime.timezone.utc).date()  # the PC build's local day is UTC
+        days = [today + datetime.timedelta(days=d) for d in range(-14, 7)]
+        self.body = json.dumps({'latitude': 37.02, 'daily': {
+            'time': [d.isoformat() for d in days], 'shortwave_radiation_sum': [sun] * len(days),
+            'sunrise': [d.isoformat() + 'T07:30' for d in days], 'sunset': [d.isoformat() + 'T17:20' for d in days]}}).encode()
+        me = self
+
+        class Service(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                me.asked.append(self.path)
+                body = me.body if me.code == 200 else b'{}'
+                self.send_response(me.code)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Service)
+        self.port = self.server.server_port
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@case(pc=True)
+@with_node
+def solar_forecast(s, node):
+    """The hub's place, the weather read for it from Open-Meteo, and a node that says its charging: its voltages and
+    charging on its row, its days learnt, and the charger's pins set for it, which a node that cannot read them is
+    refused."""
+    weather = PretendWeather()
+    control(f'weather-port {weather.port}')
+    try:
+        check('a place that is not one is refused', api('POST', '/api/weather', 'place=91,0')[0] == 400)
+        check('reading the weather needs a place', api('POST', '/api/weather/test', 'x=1')[0] == 400
+              and get_json('/api/weather')['on'] is False)
+        check('the place is saved', api('POST', '/api/weather', 'place=37.0194,-7.9304')[0] == 200
+              and get_json('/api/weather')['place'] == '37.0194,-7.9304')
+        check('and the weather read for it at once', wait_until(lambda: get_json('/api/weather')['last'] == 'read', timeout=15),
+              get_json('/api/weather'))
+        w = get_json('/api/weather')
+        check('a fortnight back and a week ahead', len(w['days']) == 21 and w['days'][0]['centiMj'] == 1250
+              and w['days'][0]['sunrise'] == 7 * 60 + 30, w)
+        asked = weather.asked[-1] if weather.asked else ''
+        check("Open-Meteo is asked for the place's daily sunshine", asked.startswith('/v1/forecast?latitude=37.0194&longitude=-7.9304&daily='
+              'shortwave_radiation_sum,sunrise,sunset') and 'past_days=14' in asked, asked)
+        before = len(weather.asked)
+        check('and again when asked', api('POST', '/api/weather/test', 'x=1')[0] == 200
+              and wait_until(lambda: len(weather.asked) > before, timeout=10))
+        weather.code = 500
+        api('POST', '/api/weather/test', 'x=1')
+        check('a failed reading says so, keeping the days it has', wait_until(lambda: get_json('/api/weather')['last'] == 'the service answered 500',
+              timeout=10) and len(get_json('/api/weather')['days']) == 21, get_json('/api/weather'))
+        weather.code = 200
+
+        node.confirmed()  # the hub's number first, so the next report counts as the node's
+        node.confirmed(battery=76)
+        hw = hardware(0, 1, 2, 255, 3, 1)
+        settings = 'sensor=1&sensorPin=2&tamperPin=&batteryPin=3&cell=1'
+        check('a node that cannot read a charger is not given its pins',
+              api('POST', f'/api/node-hardware?path={node.folder}', settings + '&chargePin=14&fullPin=15&panelPin=4')[0] == 409)
+
+        def info(charge, mv=3920, panel=5810, pins=(255, 255, 255)):
+            extras = (bytes([1]) + (0).to_bytes(2, 'little') + bytes([0, 255]) + mv.to_bytes(2, 'little') + bytes([charge])
+                      + panel.to_bytes(2, 'little') + bytes(pins))
+            return node.info(hw=hw + node.fresh.to_bytes(4, 'little') + extras)
+        node.say(info(2))
+        row = node.row()
+        check('a node saying its charging takes solar', row.get('takesSolar') is True and node.tree().get('takesSolar') is True, row)
+        solar = row.get('solar') or {}
+        check('its row has its voltages and charging', solar.get('mv') == 3920 and solar.get('panelMv') == 5810 and solar.get('charge') == 'charging',
+              solar)
+        check('and the forecast learning, with the weather', solar.get('ready') is False and solar.get('weather') is True
+              and solar.get('weatherRead') is True and solar.get('needed') == 3, solar)
+        check('today begun among its days', any(d.get('today') for d in solar.get('past', [])), solar)
+        check('the charger and panel pins are set for it',
+              api('POST', f'/api/node-hardware?path={node.folder}', settings + '&chargePin=14&fullPin=15&panelPin=4')[0] == 200
+              and node.tree().get('hwSet', '').endswith(',0,255,14,15,4'), node.tree())
+        check('a charger pin the chip cannot pull up is refused',
+              api('POST', f'/api/node-hardware?path={node.folder}', settings + '&chargePin=12&fullPin=15&panelPin=4')[0] == 400)
+        sent = node.say(bytes([10]) + node.sign(bytes([10])))
+        check('the node is sent the longest settings, with them', sent and len(sent[1]) == 23 and sent[1][12:15] == bytes([14, 15, 4]), sent)
+        node.say(info(3, pins=(14, 15, 4)))
+        check('then says it runs them, and its battery full', node.row().get('solar', {}).get('charge') == 'full'
+              and node.tree().get('hwRuns', '').endswith(',14,15,4'), node.row())
+        check('the place can be forgotten', api('POST', '/api/weather', 'place=&forget=1')[0] == 200 and get_json('/api/weather')['on'] is False)
+    finally:
+        api('POST', '/api/weather', 'place=&forget=1')
+        control('weather-port 0')
+        weather.close()
+
+
 def node_firmware_image():
     image = bytearray(os.urandom(3000))
     image[0], image[12], image[13] = 0xE9, 13, 0

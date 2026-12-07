@@ -687,7 +687,7 @@ bool CamWeb::handleHttp(HttpConn& c, uint32_t now) {
     size_t n = strlen(tail);
     return target.size() > n && target.compare(target.size() - n, n, tail) == 0;
   };
-  bool batteryLog = filePut && (endsWith("/battery.txt") || endsWith("/signal.txt"));
+  bool batteryLog = filePut && (endsWith("/battery.txt") || endsWith("/signal.txt") || endsWith("/solar.txt"));
   size_t most = target == "/api/restore" ? 16384 : batteryLog ? 8192 : 2048;
   if (isApi && !borrowsFrame && contentLength > most) return refuse(413, "request is too large");
   if (borrowsFrame && !c.toFrameBuffer) {

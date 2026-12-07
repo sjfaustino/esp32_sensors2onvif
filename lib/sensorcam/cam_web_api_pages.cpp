@@ -95,7 +95,8 @@ std::string CamWeb::treeJson() {
     j.flag("hwOk", node.hwOk);
     j.num("longRange", node.longRange)
         .flag("inLongRange", info && info->longRange)
-        .flag("takesMore", info && info->takesMore);  // as set here; as the node says it sends
+        .flag("takesMore", info && info->takesMore)
+        .flag("takesSolar", info && info->takesSolar);  // as set here; as the node says it sends
     j.array("sensors");
     std::vector<CamFsEntry> inputs;
     storage_.list(s.name, inputs);
@@ -280,7 +281,9 @@ void CamWeb::apiFiles(const ApiRequest& r) {
     if (!sendFile(c, path, isText ? JSON_TYPE : isPreview ? "image/jpeg" : "video/h264")) c.out = jsonFail(404, "no such file");
   } else if (fileRoute && method == "PUT" && isText) {
     // The plan holds up to 32 sensors; a node's battery and signal logs, which a backup restores, up to 8 KB.
-    size_t most = path == "plan.json" ? 2048u : camEndsWith(path, "/battery.txt") || camEndsWith(path, "/signal.txt") ? 8192u : 1024u;
+    size_t most = path == "plan.json"                                                                                        ? 2048u
+                  : camEndsWith(path, "/battery.txt") || camEndsWith(path, "/signal.txt") || camEndsWith(path, "/solar.txt") ? 8192u
+                                                                                                                             : 1024u;
     if (bodyLen > most) {
       c.out = jsonFail(413, "text is too long");
     } else {

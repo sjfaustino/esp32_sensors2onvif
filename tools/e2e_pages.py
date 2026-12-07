@@ -1069,6 +1069,25 @@ def test_the_outside_check_card(page):
         api('POST', '/api/checkin', 'forget=1&every=5')
 
 
+def test_the_weather_card(page):
+    """The Nodes page's Weather card: the hub's place saved, spaces taken out, a place that is not one refused, and the
+    last reading said; the PC build has no weather to read, so it says it could not reach the service."""
+    page.goto(URL + '#espnow')
+    page.wait_for_selector('#wxPlace')
+    try:
+        page.fill('#wxPlace', '91, 0')
+        page.click('#savePlace')
+        check('a place that is not one is refused', wait_text(page, 'wxMsg', 'latitude'), page.text_content('#wxMsg'))
+        page.fill('#wxPlace', '37.0194, -7.9304')
+        page.click('#savePlace')
+        check('the place is saved from its card', wait_text(page, 'wxMsg', 'Saved'), page.text_content('#wxMsg'))
+        check('as the two numbers', page_wait(page, lambda: page.input_value('#wxPlace') == '37.0194,-7.9304'), page.input_value('#wxPlace'))
+        check('and the card says how reading the weather went', wait_text(page, 'wxInfo', 'could not reach the service', 15),
+              page.text_content('#wxInfo'))
+    finally:
+        api('POST', '/api/weather', 'place=&forget=1')
+
+
 def test_the_wifi_page_asks_as_the_setup_page_does(page):
     """The Wi-Fi page asks what the setup page asks, in the pages' own look: the networks the hub sees, which to join,
     and as the main network or the backup."""
@@ -1466,6 +1485,7 @@ def page_cases(nvr, storage):
         ('a_hub_that_stops_answering_is_not_shown_as_all_good', on_page(test_a_hub_that_stops_answering_is_not_shown_as_all_good)),
         ('the_wifi_page_asks_as_the_setup_page_does', on_page(test_the_wifi_page_asks_as_the_setup_page_does)),
         ('the_outside_check_card', on_page(test_the_outside_check_card)),
+        ('the_weather_card', on_page(test_the_weather_card)),
         ('telegram_commands_choice', on_page(test_telegram_commands_choice)),
         ('a_nodes_first_hour', on_page(test_a_nodes_first_hour, nvr)),
         ('the_look_and_the_nodes_card', on_page(test_the_look_and_the_nodes_card)),

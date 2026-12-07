@@ -3,6 +3,7 @@
 #include "cam_text.h"
 #include "cam_telegram.h"
 #include "cam_checkin.h"
+#include "cam_solar.h"
 #include "cam_web_server.h"
 #include "cam_number.h"
 #include <ctype.h>
@@ -174,6 +175,7 @@ const CamSetting CAM_SETTINGS[] = {
     {"net", "tgdis", CAM_KIND_FLAG, 0, 1, nullptr},                       // and disarming by them
     {"net", "chkurl", CAM_KIND_TEXT, 0, 0, camCheckUrlValid},             // the outside check's address; empty for none
     {"net", "chkmin", CAM_KIND_INT, 1, CamCheckIn::EVERY_MOST, nullptr},  // and how often, in minutes
+    {"net", "place", CAM_KIND_TEXT, 0, 0, camPlaceValid},                 // where the hub is, for the solar forecast
     // The status LEDs' pins, -1 for none; the hub checks them against its own board as it starts.
     {"net", "ledg", CAM_KIND_INT, -1, 48, nullptr},
     {"net", "ledr", CAM_KIND_INT, -1, 48, nullptr},

@@ -402,10 +402,54 @@
       $("pairMsg").textContent = e.message;
     }
   };
+  // The hub's place, for the solar nodes' sunshine forecast, and how reading the weather last went.
+  async function loadWeather(all) {
+    try {
+      const w = await call("GET", "/api/weather");
+      if (all) $("wxPlace").value = w.place;
+      const today = w.days.find((d) => d.date == w.today),
+        mj = (d) => (d && d.centiMj != null ? (d.centiMj / 100).toFixed(1) + " MJ/m²" : "-");
+      fill(
+        "wxInfo",
+        !w.on
+          ? [[tr("Weather"), tr("No place saved")]]
+          : [
+              [
+                tr("Last read"),
+                w.last
+                  ? hubText(w.last) + (w.lastAt ? ", " + new Date(w.lastAt).toLocaleString() : "")
+                  : tr("None yet"),
+              ],
+              [tr("Sunshine today"), mj(today)],
+              [tr("Days known"), w.days.length ? String(w.days.length) : "-"],
+            ],
+      );
+    } catch (e) {}
+  }
+  $("savePlace").onclick = async () => {
+    const place = $("wxPlace").value.replace(/\s+/g, "");
+    if (
+      await send(
+        $("wxMsg"),
+        "/api/weather",
+        "place=" + encodeURIComponent(place) + "&forget=" + (place ? 0 : 1),
+        place ? tr("Saved. The weather is read now.") : tr("Saved: no place, so no weather."),
+      )
+    )
+      loadWeather(true);
+  };
+  $("testPlace").onclick = async () => {
+    if (await send($("wxMsg"), "/api/weather/test", "x=1", tr("Reading the weather…")))
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        await loadWeather(false);
+      }
+  };
   function setEsp(on) {
     clearInterval(espTimer);
     if (on) {
       loadEsp();
+      loadWeather(true);
       call("GET", "/api/alerts")
         .then((a) => ($("espAlarm").checked = a.alarm))
         .catch(() => {});

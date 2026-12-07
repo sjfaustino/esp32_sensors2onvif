@@ -234,6 +234,10 @@ class CamWeb {
   void postCheckIn(const ApiRequest& r);
   void postUnmute(const ApiRequest& r);
   void postCheckInTest(const ApiRequest& r);
+  void getWeather(const ApiRequest& r);
+  void postWeather(const ApiRequest& r);
+  void postWeatherTest(const ApiRequest& r);
+  void solarJson(CamJson& j, int id);  // a node's battery and solar forecast, in its row
   void postWebhookWeekly(const ApiRequest& r);
   void postTelegramFind(const ApiRequest& r);
   void getCameras(const ApiRequest& r);

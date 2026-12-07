@@ -166,7 +166,28 @@ A node that sends node info is also logged when it restarts for a fault, such as
 readings the hub works out how long the battery will last, shown on the Nodes and pairing page, and logs **battery running out**
 once that is under a week. It keeps a reading every 6 hours in `battery.txt` in the node's folder, and needs the hub's
 clock set, at least 4 readings over 3 days, and a fall of at least 3 points. A rise of 10 points or more, a new or
-recharged battery, starts the readings again. A node on a solar panel that keeps up gets no forecast.
+recharged battery, starts the readings again. A node on a solar panel that keeps up gets no forecast from these.
+
+### Solar nodes and the weather
+
+A node whose firmware reads a solar charger says, with each report, its battery's voltage and whether it is charging,
+full or not. Wire the charger's **CHRG** and **DONE** outputs (a CN3791 pulls each low: CHRG while it charges, DONE once
+full) and, if you like, the panel's voltage through two resistors, the upper twice the lower such as 200k and 100k,
+then choose those pins under the node's **Hardware** on the Sensors page, beside the battery's.
+
+Each day the hub keeps, in `solar.txt` in the node's folder, the battery's lowest, highest and last percent, how long it
+charged and was full, and what it lost over the night, when the panel cannot help. Enter the hub's place, its latitude
+and longitude, under **Weather, for solar nodes** on the Nodes and pairing page: the hub then reads the sunshine of the
+last fortnight and the coming week from Open-Meteo, free and without an account, a few times a day, on Telegram's
+connection between its messages. After 3 whole days it knows what the node uses a day, what each MJ/m² of sunshine
+gives it, or, if the battery was always full, the least sunshine that filled it; the Battery card on the sensor's and
+the node's pages then shows how long it lasts without sun, the coming days with their sunshine and the battery
+forecast at each one's end, and its last fortnight.
+
+The hub logs and sends **battery to run low** once a coming day's battery is forecast at 10% or under, until the
+forecast is above 20% again; and **not charging** when the panel did not charge it on 2 sunny days in a row (3 days
+without the weather), as one covered, dirty, broken or stolen would. Both show on the Overview, in the daily check and
+in `/status`. Without the place the hub still learns, but cannot see cloudy days coming.
 
 Batteries run out one node at a time. When two or more nodes that had been reporting steadily stop together, within
 half an hour of each other, the hub logs **possible jamming** as one of its own events, with how many, and sends it with
@@ -450,7 +471,7 @@ on the internet, such as Pushover or ntfy.sh itself, need https, which the addre
 through a server on your network, such as Home Assistant or a self-hosted ntfy that forwards to ntfy.sh. Events are `alert`, `delayed alert`, `went silent`, `low battery`, `weak signal`,
 `node restarted by a fault`, `battery running out`, `possible jamming`, `firing often`, `alert not delivered`, `delayed alert not delivered`, `NVR not listening`,
 `NVR listening again`, `hub started`, `network lost`, `on backup network`, `back on main network`, `time refused`, `waiting alerts cleared`,
-`node update stopped`, `node update undone`, `node lost alerts`, `signal dropped`, `networks swapped`, `armed`, `disarmed` and `test`.
+`node update stopped`, `node update undone`, `node lost alerts`, `signal dropped`, `networks swapped`, `battery to run low`, `not charging`, `armed`, `disarmed` and `test`.
 The hub's own events have `"sensor":"hub"` and an empty name, and give the reason a hub started as `"detail"`. An alert not delivered is sent
 whenever alerts or node problems are; the hub's own events are sent with node problems.
 **Daily check at** sends one message a day at that local time, as event `daily check` from `"sensor":"hub"`: how many

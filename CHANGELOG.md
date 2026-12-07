@@ -7,6 +7,12 @@ before that, a new minor version may change settings or the messages.
 
 ### Added
 
+- **A solar forecast for nodes on solar power**: a node wired to its solar charger's CHRG and DONE outputs, and if
+  you like its panel's voltage, says its battery's voltage and whether it charges; the hub learns what each night uses
+  and what sunshine gives, reads the sunshine forecast for its place from Open-Meteo, and shows on the Battery card how
+  long the battery lasts without sun and its forecast for the coming days. **battery to run low** and **not charging**
+  (no charge on sunny days: a panel covered, broken or stolen) are logged and sent. The place is set on the Nodes page;
+  the charger's pins under the node's Hardware. Needs node firmware that reads the charger.
 - **Buttons under each Telegram alert**, with commands on: **Disarm** (asks first, and only when allowed), **Mute 1 h**,
   which stops that sensor's messages while the NVR still records its alerts, and **It was me**, noted in the history.
   Muted sensors show on the Overview, the sensor's page, `/status` and the daily check, with Unmute, and `/unmute`.

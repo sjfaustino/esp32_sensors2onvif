@@ -32,6 +32,7 @@ SensorCamServer::SensorCamServer(const CamConfig& cfg, std::function<std::string
 bool SensorCamServer::begin() {
   netInit();
   webhook_.setCameras(&cameras_);
+  alarm_.setWeather(&webhook_.weather());
   cameras_.onPhoto = [this](const std::string& caption, const std::string& jpeg) { webhook_.queuePhoto(caption, jpeg); };
   CamBotHooks h;
   h.status = [this]() { return botStatus(millis_()); };
@@ -271,7 +272,8 @@ CamLedState SensorCamServer::ledState(bool online, bool setupOpen) const {
   s.firing = alarm_.busy();
   for (int id = 1; id <= alarm_.board().count() && !s.problems; id++) {
     const CamSensorTable::Health& h = table_.healthOf(id);
-    s.problems = table_.slotOf(id).used && (h.silent || h.lowBattery || h.weak || h.refused);
+    const CamSensorTable::Node& node = table_.nodeOf(id);
+    s.problems = table_.slotOf(id).used && (h.silent || h.lowBattery || h.weak || h.refused || node.notCharging || node.solarLow);
   }
   return s;
 }

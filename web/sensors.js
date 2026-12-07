@@ -556,22 +556,28 @@ const CELLS = [
   [1, tr("Lithium-ion or lithium-polymer cell")],
   [2, tr("Lithium iron phosphate (LiFePO4) cell")],
 ];
+// As s2oPinWakes, s2oPinReadsBattery and s2oPinReadsCharger in lib/s2o_proto: the charger's, pins with a pull-up.
 function chipPins(chip) {
-  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i),
+    but = (list, out) => list.filter((p) => !out.includes(p));
   return chip == 13
-    ? { wake: range(0, 7), battery: range(0, 6) }
+    ? { wake: range(0, 7), battery: range(0, 6), charger: but(range(0, 23), [12, 13]) }
     : chip == 5
-      ? { wake: [0, 1, 3, 4, 5], battery: range(0, 4) }
+      ? { wake: [0, 1, 3, 4, 5], battery: range(0, 4), charger: but(range(0, 21), range(11, 19)) }
       : chip == 9
-        ? { wake: range(1, 21), battery: range(1, 10) }
+        ? { wake: range(1, 21), battery: range(1, 10), charger: but(range(0, 48), [19, 20, ...range(26, 37)]) }
         : chip == 0
-          ? { wake: [2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33, 34, 35, 36, 37, 38, 39], battery: range(32, 39) }
-          : { wake: range(0, 48), battery: range(0, 48) };
+          ? {
+              wake: [2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33, 34, 35, 36, 37, 38, 39],
+              battery: range(32, 39),
+              charger: but(range(0, 33), [1, 3, 6, 7, 8, 9, 10, 11, 20, 24, 28, 29, 30, 31]),
+            }
+          : { wake: range(0, 48), battery: range(0, 48), charger: range(0, 48) };
 }
 function hardwarePanel(s) {
   const parse = (t) => {
     const v = (t || "").split(",").map(Number);
-    return v.length == 6 || v.length == 8
+    return v.length == 6 || v.length == 8 || v.length == 11
       ? {
           number: v[0],
           sensor: v[1],
@@ -580,7 +586,10 @@ function hardwarePanel(s) {
           batteryPin: v[4],
           cell: v[5],
           sensor2: v[6] || 0,
-          sensor2Pin: v.length == 8 ? v[7] : 255,
+          sensor2Pin: v.length >= 8 ? v[7] : 255,
+          chargePin: v.length == 11 ? v[8] : 255,
+          fullPin: v.length == 11 ? v[9] : 255,
+          panelPin: v.length == 11 ? v[10] : 255,
         }
       : null;
   };
@@ -606,7 +615,10 @@ function hardwarePanel(s) {
     batteryPin = pinChoice(pins.battery, shown ? shown.batteryPin : 255, tr("The battery's pin"), true),
     cell = choice(CELLS, shown ? shown.cell : 0, tr("The battery")),
     sensor2 = choice([[0, tr("None")]].concat(SENSOR_KINDS), shown ? shown.sensor2 : 0, tr("Second sensor")),
-    sensor2Pin = pinChoice(pins.wake, shown ? shown.sensor2Pin : 255, tr("The second sensor's pin"), true);
+    sensor2Pin = pinChoice(pins.wake, shown ? shown.sensor2Pin : 255, tr("The second sensor's pin"), true),
+    chargePin = pinChoice(pins.charger, shown ? shown.chargePin : 255, tr("The charger's CHRG pin"), true),
+    fullPin = pinChoice(pins.charger, shown ? shown.fullPin : 255, tr("The charger's DONE pin"), true),
+    panelPin = pinChoice(pins.battery, shown ? shown.panelPin : 255, tr("The solar panel's pin"), true);
   const builtIn = !!runs && !set && runs.number == 0,
     kindName = (k) => (SENSOR_KINDS.find((x) => x[0] == k) || [0, ""])[1],
     watches = runs
@@ -683,6 +695,22 @@ function hardwarePanel(s) {
           }),
         )
       : "",
+    // A solar charger, such as a CN3791, and its panel: for the solar forecast and to notice a panel that stops charging.
+    s.takesSolar
+      ? el(
+          "div",
+          null,
+          el("label", { className: "netRow" }, el("span", { textContent: tr("Charger's CHRG pin") }), chargePin),
+          el("label", { className: "netRow" }, el("span", { textContent: tr("Charger's DONE pin") }), fullPin),
+          el("label", { className: "netRow" }, el("span", { textContent: tr("Solar panel's pin") }), panelPin),
+          el("p", {
+            className: "hint",
+            textContent: tr(
+              "A solar charger such as the CN3791 pulls its CHRG output low while it charges, and DONE once full: wire each straight to a pin. The panel's pin reads its voltage through two resistors, the upper twice the lower, such as 200k and 100k. All need the battery's pin.",
+            ),
+          }),
+        )
+      : "",
     el(
       "p",
       { className: "note" },
@@ -709,7 +737,10 @@ function hardwarePanel(s) {
                 batteryPin.value +
                 "&cell=" +
                 cell.value +
-                (s.takesMore ? "&sensor2=" + sensor2.value + "&sensor2Pin=" + sensor2Pin.value : ""),
+                (s.takesMore ? "&sensor2=" + sensor2.value + "&sensor2Pin=" + sensor2Pin.value : "") +
+                (s.takesSolar
+                  ? "&chargePin=" + chargePin.value + "&fullPin=" + fullPin.value + "&panelPin=" + panelPin.value
+                  : ""),
             ),
           tr("Saved the hardware; the node takes it after its next report"),
         ),

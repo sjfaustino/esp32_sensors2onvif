@@ -79,6 +79,8 @@
     silent: tr("check its battery, or whether it was moved"),
     "low battery": tr("replace or charge it"),
     "weak signal": tr("move it or the hub closer"),
+    "not charging": tr("check its solar panel: it may be covered, dirty, broken or stolen"), // not words: the key, as the hub says it
+    "battery to run low": tr("its page shows the forecast; clean or turn the panel, or charge it"), // not words: the key, as the hub says it
     "messages refused": tr("it may have the wrong key; pair it again"),
     "hardware not chosen": tr("choose its sensor and pins under Hardware on the Sensors page"), // not words: the key, as the hub says it
   };
@@ -310,6 +312,7 @@
       [n.weak, tr("{n} weak signal", { n: n.weak })],
       [n.restarting, tr("{n} restarting by a fault", { n: n.restarting })],
       [n.runningOut, tr("{n} battery running out this month", { n: n.runningOut })],
+      [n.notCharging, tr("{n} solar panel not charging", { n: n.notCharging })],
       [n.signalDropped, tr("{n} signal dropped", { n: n.signalDropped })],
       [n.lostAlerts, tr("{n} lost alerts this week", { n: n.lostAlerts })],
       [n.updating, tr("{n} updating", { n: n.updating })],

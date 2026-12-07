@@ -148,6 +148,13 @@
 <label class="drop"><input id="nfFile" type="file" accept=".bin"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span><span class="dropText">Drop a node's <code>firmware.bin</code> here, or <u>choose it</u></span><span class="dropFile"></span></span></label>
 <div class="acts"><button id="nfSend" class="primary">Put on the hub</button></div>
 <div class="portMsg" id="nfMsg"></div><table id="nfList" class="list"></table></section>
+<section class="card" data-save="savePlace"><h2>Weather, for solar nodes</h2>
+<p class="note">For a node on solar power, the hub learns what each sunny day gives its battery and what each night takes, and forecasts the coming days from the sunshine forecast where the hub is, read from Open-Meteo, free, a few times a day. It warns you when a battery will run low, and when a panel stops charging on sunny days, as one covered, broken or stolen would. Without the place, it learns without the weather.</p>
+<label class="netRow"><span>Latitude, longitude</span><input id="wxPlace" maxlength="24" autocomplete="off" inputmode="decimal" placeholder="37.0194,-7.9304"></label>
+<p class="hint">As a map gives it: in Google Maps, press and hold the place, and copy the two numbers. A few kilometres off is close enough.</p>
+<div class="acts"><button id="savePlace" class="primary">Save</button><button id="testPlace">Read the weather now</button></div>
+<div class="portMsg" id="wxMsg"></div>
+<table class="info" id="wxInfo"></table></section>
 <section class="card"><h2>Unknown senders</h2><table id="espUnknown" class="list"></table><div class="portMsg" id="espNone"></div></section></div>
 <div class="view" id="view-nvr" hidden><h1>NVR</h1>
 <section class="card" data-save="saveNvr"><h2>The NVR</h2>

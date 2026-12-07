@@ -137,12 +137,81 @@
     } catch (e) {}
     return [];
   }
-  // Its readings from battery.txt, one every 6 hours, as a line over time.
-  async function drawBattery(node, box = $("snBattery")) {
+  // A node that says its charging (row.solar from /api/espnow): its voltages and charging, what the hub has learnt of
+  // its days, the forecast for the coming ones from the sunshine forecast, and its last fortnight.
+  const dateDay = (d) => new Date(d + "T12:00:00").toLocaleDateString([], { weekday: "short", day: "numeric" });
+  const sunText = (c) => (c == null || c < 0 ? "-" : (c / 100).toFixed(1) + " MJ/m²");
+  function solarItems(s) {
+    if (!s) return [];
+    const volts = (mv) => (mv / 1000).toFixed(2) + " V",
+      rows = [];
+    let now = s.mv ? volts(s.mv) : "";
+    if (s.charge) now += (now ? ", " : "") + hubText(s.charge);
+    if (now) rows.push([tr("Now"), now]);
+    if (s.panelMv) rows.push([tr("Solar panel"), volts(s.panelMv)]);
+    if (!s.ready)
+      rows.push([
+        tr("Forecast"),
+        tr("Learning its days: {n} of {m} so far.", { n: s.learnt, m: s.needed }) +
+          (s.weather ? "" : " " + tr("Set the hub's place on the Nodes page, for the sunshine forecast.")),
+      ]);
+    else {
+      rows.push([
+        tr("Uses"),
+        tr("about {n}% a day", { n: (s.useTenths / 10).toFixed(1) }) +
+          (s.withoutSun == null
+            ? ""
+            : "; " + trCount(s.withoutSun, "lasts about {n} day without sun", "lasts about {n} days without sun")),
+      ]);
+      rows.push([
+        tr("The sun gives it"),
+        s.gainCenti != null
+          ? tr("about {n}% for each MJ/m² of sunshine", { n: (s.gainCenti / 100).toFixed(1) })
+          : tr("a full battery, on days with {sun} or more", { sun: sunText(s.fullFromCentiMj) }),
+      ]);
+    }
+    if (s.lowDate)
+      rows.push([tr("Runs low"), tr("by {date}, with the forecast weather", { date: dateDay(s.lowDate) })]);
+    if (s.notCharging)
+      rows.push([tr("Charging"), trCount(s.missed, "none on {n} sunny day", "none on {n} sunny days in a row")]);
+    const out = [
+      el("table", { className: "info" }, ...rows.map(([k, v]) => el("tr", null, el("td", null, k), el("td", null, v)))),
+    ];
+    const table = (head, list, cells) =>
+      el(
+        "table",
+        { className: "list fill" },
+        el("tr", null, ...head.map((h) => el("th", null, h))),
+        ...list.map((d) => el("tr", d.low ? { className: "lowDay" } : null, ...cells(d).map((c) => el("td", null, c)))),
+      );
+    if (s.ahead.length)
+      out.push(
+        el("h3", null, tr("The coming days")),
+        table(
+          [tr("Day"), tr("Sunshine"), tr("Battery at its end")],
+          s.ahead.map((d) => ({ ...d, low: d.percent <= 10 })),
+          (d) => [dateDay(d.date), sunText(d.centiMj), d.percent + "%"],
+        ),
+      );
+    if (s.past.length)
+      out.push(
+        el("h3", null, tr("The last days")),
+        table([tr("Day"), tr("Sunshine"), tr("Battery"), tr("Charging")], s.past.slice().reverse(), (d) => [
+          d.today ? tr("Today") : dateDay(d.date),
+          sunText(d.centiMj),
+          d.low == d.high ? d.low + "%" : d.low + "-" + d.high + "%",
+          s.chargeWired ? (d.fullMin ? tr("full") : (d.chargeMin / 60).toFixed(1) + " h") : "-",
+        ]),
+      );
+    return out;
+  }
+  // Its readings from battery.txt, one every 6 hours, as a line over time; then its solar forecast, when it says it.
+  async function drawBattery(node, box = $("snBattery"), solar = null) {
     const points = await readLog(node, "battery.txt", 2, (p) => p[1] >= 0);
     if (points.length < 2) {
       box.replaceChildren(
         el("p", { className: "note", textContent: tr("Not enough readings yet: the hub keeps one every 6 hours.") }),
+        ...solarItems(solar),
       );
       return;
     }
@@ -160,7 +229,7 @@
     add("polyline", { points: points.map((p) => x(p[0]) + "," + y(p[1])).join(" "), class: "line" });
     add("text", { x: 30, y: H - 2 }, shortDay(t0));
     add("text", { x: W - 10, y: H - 2, "text-anchor": "end" }, shortDay(t1));
-    box.replaceChildren(svg);
+    box.replaceChildren(svg, ...solarItems(solar));
   }
 
   // The week's hourly signal from signal.txt: average and weakest, against the strong and weak lines.
@@ -272,7 +341,7 @@
       $("snEvents").replaceChildren(...eventItems(mine, false));
       if (full && shown == key) {
         drawWeek(key);
-        drawBattery(n.node);
+        drawBattery(n.node, $("snBattery"), n.solar);
       }
     } catch (e) {}
   }

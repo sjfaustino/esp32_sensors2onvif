@@ -80,7 +80,14 @@ std::vector<std::string> CamWebhookSender::sensorProblems() const {
   for (int id = 1; id <= alarm_.board().count(); id++) {
     const CamSensorTable::Health& h = table_.healthOf(id);
     if (!table_.slotOf(id).used) continue;
-    const char* problem = h.silent ? "silent" : h.lowBattery ? "low battery" : h.weak ? "weak signal" : h.refused ? "messages refused" : nullptr;
+    const CamSensorTable::Node& node = table_.nodeOf(id);
+    const char* problem = h.silent           ? "silent"
+                          : h.lowBattery     ? "low battery"
+                          : node.notCharging ? "not charging"
+                          : node.solarLow    ? "battery to run low"
+                          : h.weak           ? "weak signal"
+                          : h.refused        ? "messages refused"
+                                             : nullptr;
     if (problem) out.push_back((table_.slotOf(id).name.empty() ? table_.slotName(id) : table_.slotOf(id).name) + ": " + camText(problem));
   }
   return out;
@@ -258,6 +265,12 @@ bool CamWebhookSender::checkNow() {
   return true;
 }
 
+bool CamWebhookSender::weatherNow() {
+  if (!link_ || !weather_.on()) return false;
+  weather_.fetchNow();
+  return true;
+}
+
 bool CamWebhookSender::notProtecting(uint32_t now) const { return cfg_.storageFailed || events_.nvrIp().empty() || !events_.nvrListening(now); }
 
 bool CamWebhookSender::findChats() {
@@ -285,6 +298,10 @@ void CamWebhookSender::telegramTick(uint32_t now, bool mayConnect) {
       tgAsk_ = TG_NONE;
       if (was == TG_CHECK) {
         check_.finished(now, status, chip_->wallTime());
+        return;
+      }
+      if (was == TG_WEATHER) {
+        weather_.finished(now, status, answer, chip_->wallTime());
         return;
       }
       if (was == TG_FIND) {
@@ -317,6 +334,14 @@ void CamWebhookSender::telegramTick(uint32_t now, bool mayConnect) {
       if (link_->fetch(check_.address(problem), CamCheckIn::TIMEOUT_MS)) {
         check_.started(now, problem);
         tgAsk_ = TG_CHECK;
+      }
+      return;
+    }
+    // The weather likewise, after the check: a few times a day, so it is never what holds a message up.
+    if (!messageReady && !findWanted_ && weather_.due(now)) {
+      if (link_->fetch(weather_.url(), CamWeather::TIMEOUT_MS)) {
+        weather_.started(now);
+        tgAsk_ = TG_WEATHER;
       }
       return;
     }
@@ -604,10 +629,10 @@ bool CamWebhookSender::weeklySummary(uint32_t now, bool force) {
 void CamWebhookSender::weeklyStep(uint32_t now) {
   if (!weekly_) return;
   static const uint8_t PROBLEMS[] = {
-      CAM_EVENT_SILENT,        CAM_EVENT_LOW_BATTERY,  CAM_EVENT_WEAK_SIGNAL,         CAM_EVENT_NOT_DELIVERED,       CAM_EVENT_NVR_GONE,
-      CAM_EVENT_NETWORK_LOST,  CAM_EVENT_RESTART_LOOP, CAM_EVENT_NODE_FAULT,          CAM_EVENT_BATTERY_RUNNING_OUT, CAM_EVENT_JAMMING,
-      CAM_EVENT_BUSY_SENSOR,   CAM_EVENT_TIME_REFUSED, CAM_EVENT_NODE_UPDATE_STOPPED, CAM_EVENT_NODE_UPDATE_UNDONE,  CAM_EVENT_NODE_ALERTS_LOST,
-      CAM_EVENT_SIGNAL_DROPPED};
+      CAM_EVENT_SILENT,         CAM_EVENT_LOW_BATTERY,  CAM_EVENT_WEAK_SIGNAL,         CAM_EVENT_NOT_DELIVERED,       CAM_EVENT_NVR_GONE,
+      CAM_EVENT_NETWORK_LOST,   CAM_EVENT_RESTART_LOOP, CAM_EVENT_NODE_FAULT,          CAM_EVENT_BATTERY_RUNNING_OUT, CAM_EVENT_JAMMING,
+      CAM_EVENT_BUSY_SENSOR,    CAM_EVENT_TIME_REFUSED, CAM_EVENT_NODE_UPDATE_STOPPED, CAM_EVENT_NODE_UPDATE_UNDONE,  CAM_EVENT_NODE_ALERTS_LOST,
+      CAM_EVENT_SIGNAL_DROPPED, CAM_EVENT_SOLAR_LOW,    CAM_EVENT_NOT_CHARGING};
   WeeklyWork& w = *weekly_;
   if (w.scanned) {  // the history read: now the NVR's, then it goes
     if (w.askNvr && !nvrStep(w.nvr, now)) return;

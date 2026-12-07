@@ -9,6 +9,7 @@
 #include <string>
 #include "cam_alarm.h"
 #include "cam_checkin.h"
+#include "cam_solar.h"
 #include "cam_cameras.h"
 #include "cam_nvr_report.h"
 #include "cam_config.h"
@@ -32,6 +33,7 @@ class CamWebhookSender {
         listen_(cfg.telegramListen) {
     camSetTextLanguage(settings_.language);
     check_.set(settings_.checkUrl, settings_.checkEveryMin);
+    weather_.set(settings_.place, cfg.weatherUrl);
   }
   // Queued if the settings want it. Out of memory drops the message, counted; the alert goes on.
   void notify(int id, CamEventKind kind, bool delayed);
@@ -84,6 +86,9 @@ class CamWebhookSender {
   // The outside check (cam_checkin.h): its calls go by Telegram's link, when no Telegram message is waiting to go.
   const CamCheckIn& checkIn() const { return check_; }
   bool checkNow();  // Send a check now; false without an address, or without a link
+  // The weather for the solar forecast (cam_solar.h), fetched as the outside check is, after it.
+  const CamWeather& weather() const { return weather_; }
+  bool weatherNow();  // Fetch it now; false without a place, or without a link
   // Not protecting, as the pages say it: storage that could not be read, no NVR set, or the NVR not listening. While
   // so, each call tells the service something is wrong.
   bool notProtecting(uint32_t now) const;
@@ -100,6 +105,7 @@ class CamWebhookSender {
     if (!telegramOn()) tg_.clear();  // nowhere to go
     camSetTextLanguage(w.language);  // the language of every message from here on, Home Assistant's too
     check_.set(w.checkUrl, w.checkEveryMin);
+    weather_.set(w.place, cfg_.weatherUrl);
     menuWanted_ = true;  // the / menu set again, as the token or the language may have changed
   }
 
@@ -157,8 +163,9 @@ class CamWebhookSender {
   std::unique_ptr<WeeklyWork> weekly_;
   CamTelegramLink* link_;
   CamHookQueue tg_;  // Telegram's messages: sendMessage's JSON, or "p", the boundary and sendPhoto's body
-  enum TelegramAsk : uint8_t { TG_NONE, TG_SEND, TG_FIND, TG_CHECK };
+  enum TelegramAsk : uint8_t { TG_NONE, TG_SEND, TG_FIND, TG_CHECK, TG_WEATHER };
   CamCheckIn check_;
+  CamWeather weather_;
   std::map<int, uint32_t> mutes_;  // by sensor, when its mute was set; over once MUTE_MS have passed
   CamTelegramLink* listen_;
   enum ListenAsk : uint8_t { LISTEN_NONE, LISTEN_POLL, LISTEN_MENU };

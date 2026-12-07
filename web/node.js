@@ -353,7 +353,7 @@
       if (mine) $("ndEvents").replaceChildren(...window.sensorCharts.eventItems(mine, true));
       if (full && drawn != mac) {
         drawn = mac;
-        window.sensorCharts.drawBattery(mac, $("ndBattery"));
+        window.sensorCharts.drawBattery(mac, $("ndBattery"), first.solar);
         window.sensorCharts.drawSignal(mac, $("ndSignal"));
         for (const s of node.sensors) // one at a time: the hub sends one history download at a time
           await window.sensorCharts.drawWeek(mac + "/" + s.input, $("ndWeek" + s.input), () => shown == mac);

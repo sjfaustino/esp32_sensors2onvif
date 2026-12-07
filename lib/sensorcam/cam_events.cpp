@@ -53,6 +53,8 @@ const char* camEventName(uint8_t kind, bool active, bool delayed) {
     case CAM_EVENT_MUTED: return "messages muted";
     case CAM_EVENT_UNMUTED: return "messages unmuted";
     case CAM_EVENT_WAS_YOU: return "it was you";
+    case CAM_EVENT_SOLAR_LOW: return "battery to run low";
+    case CAM_EVENT_NOT_CHARGING: return "not charging";
     default: return !active ? "clear" : delayed ? "delayed alert" : "alert";
   }
 }
@@ -115,6 +117,12 @@ std::string camEventMessage(uint8_t kind, const std::string& who, const std::str
                     camText("Every event before this one was deleted, from {0}.", {fromText(detail)}));
     case CAM_EVENT_LOW_BATTERY: return headed("🔋", camText("{0}: low battery", {who}), camText("Replace or charge it soon."));
     case CAM_EVENT_BATTERY_RUNNING_OUT: return headed("🔋", camText("{0}: battery running out", {who}), camText("It will run out within a week."));
+    case CAM_EVENT_SOLAR_LOW:
+      return headed("🔋", camText("{0}: battery to run low", {who}),
+                    camText("With the sunshine forecast for the coming days, its battery will run low. Its page shows when."));
+    case CAM_EVENT_NOT_CHARGING:
+      return headed("☀️", camText("{0}: not charging", {who}),
+                    camText("Its solar panel did not charge it on sunny days. It may be covered, dirty, broken or stolen."));
     case CAM_EVENT_WEAK_SIGNAL:
       return headed("📶", camText("{0}: weak signal", {who}), camText("Its alerts may not get through. Move it or the hub closer."));
     case CAM_EVENT_SIGNAL_DROPPED:

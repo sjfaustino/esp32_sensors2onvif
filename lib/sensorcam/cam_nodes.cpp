@@ -136,8 +136,9 @@ void CamNodes::hardwareAsk(const uint8_t mac[6], const uint8_t* data, int len) {
   if (check == CAM_PACKET_INVALID) return;
   if (check == CAM_PACKET_BAD_SIGNATURE) return alarm_.refuseSignature(id);
   if (!node.settings.hwSet) return;
-  uint8_t out[S2O_HARDWARE_LEN_MORE];
-  int n = camHardwareMessage(mac, node.settings.hw, key, out, node.info.takesMore);  // a node from before would refuse the longer
+  uint8_t out[S2O_HARDWARE_LEN_SOLAR];
+  int n =
+      camHardwareMessage(mac, node.settings.hw, key, out, node.info.takesMore, node.info.takesSolar);  // a node from before would refuse the longer
   radio_->espNowSend(mac, out, n);
 }
 

@@ -135,23 +135,29 @@ struct CamNodeInfo {
   uint16_t lost = 0;        // alerts it held unconfirmed when it lost power, since it was set up; kept
   bool longRange = false;   // it sends in ESP-NOW's Long Range mode, as asked; kept
   bool takesMore = false;   // from v0.6.0 on: a second sensor, the confirmation's second byte of flags; kept
+  bool takesSolar = false;  // it says its battery's voltage and charging, and takes the solar pins; kept
+  // Not kept, as they change with every info: its battery's and panel's millivolts (0 unknown), and its charging.
+  uint16_t millivolts = 0, panelMillivolts = 0;
+  uint8_t charge = S2O_CHARGE_UNKNOWN;
   // Everything node.txt keeps of it.
   bool operator==(const CamNodeInfo& o) const {
     return everyS == o.everyS && saving == o.saving && restart == o.restart && restarts == o.restarts && chip == o.chip && refused == o.refused &&
            sensor == o.sensor && version == o.version && hasHardware == o.hasHardware && (!hasHardware || hardware == o.hardware) &&
-           sendsFresh == o.sendsFresh && lost == o.lost && longRange == o.longRange && takesMore == o.takesMore;
+           sendsFresh == o.sendsFresh && lost == o.lost && longRange == o.longRange && takesMore == o.takesMore && takesSolar == o.takesSolar;
   }
 };
 CamPacketCheck camCheckNodeInfo(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key, CamNodeInfo& out,
                                 bool sealed = false);  // as camCheckPacket
 bool camParseNodeInfo(const std::string& text, CamNodeInfo& out);
 std::string camNodeInfoText(const CamNodeInfo& info);
-// Hardware settings as "NUMBER,SENSOR,SENSORPIN,TAMPERPIN,BATTERYPIN,CELL", 255 for no pin.
+// Hardware settings as "NUMBER,SENSOR,SENSORPIN,TAMPERPIN,BATTERYPIN,CELL", 255 for no pin, then ",SENSOR2,SENSOR2PIN"
+// with a second sensor or solar pins, then ",CHARGEPIN,FULLPIN,PANELPIN" with solar pins.
 std::string camHardwareText(const S2oHardware& hw);
 // A node asking for its hardware settings (S2O_HARDWARE_ASK), and the hub's answer, signed with the node's key.
 CamPacketCheck camCheckHardwareAsk(const uint8_t mac[6], const uint8_t* data, int len, const std::string& key);
-// Its length; more: with the second sensor, for a node that takes it.
-int camHardwareMessage(const uint8_t mac[6], const S2oHardware& hw, const std::string& key, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more);
+// Its length; more: with the second sensor, for a node that takes it; solar: with the solar pins, likewise.
+int camHardwareMessage(const uint8_t mac[6], const S2oHardware& hw, const std::string& key, uint8_t out[S2O_HARDWARE_LEN_SOLAR], bool more,
+                       bool solar = false);
 bool camParseHardware(const std::string& text, S2oHardware& out);
 // Silent time from the report interval: a quarter longer, at least 10 minutes longer; 0 when unknown. A node's own
 // setting comes first.

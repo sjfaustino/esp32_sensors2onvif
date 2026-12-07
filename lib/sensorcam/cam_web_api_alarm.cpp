@@ -195,6 +195,7 @@ void CamWeb::postNodeHardware(const ApiRequest& r) {
   uint8_t sensor = 0, cell = 0, sensor2 = S2O_SENSOR_NONE;
   bool parsed = camNumber(r.field("sensor"), sensor) && camNumber(r.field("cell"), cell) && pin("sensorPin", hw.sensorPin) &&
                 pin("tamperPin", hw.tamperPin) && pin("batteryPin", hw.batteryPin) && pin("sensor2Pin", hw.sensor2Pin) &&
+                pin("chargePin", hw.chargePin) && pin("fullPin", hw.fullPin) && pin("panelPin", hw.panelPin) &&
                 (r.field("sensor2").empty() || camNumber(r.field("sensor2"), sensor2));
   hw.sensor = sensor;
   hw.cell = cell;
@@ -206,6 +207,8 @@ void CamWeb::postNodeHardware(const ApiRequest& r) {
     c.out = jsonFail(400, "give the sensor, its pin, and the tamper switch's and battery's pins, empty for none, and the battery's kind");
   } else if (hw.sensor2 != S2O_SENSOR_NONE && !(info && info->takesMore)) {
     c.out = jsonFail(409, "this node's firmware runs one sensor: update it to v0.6.0 or later for a second");
+  } else if ((hw.chargePin != S2O_PIN_NONE || hw.fullPin != S2O_PIN_NONE || hw.panelPin != S2O_PIN_NONE) && !(info && info->takesSolar)) {
+    c.out = jsonFail(409, "this node's firmware cannot read a solar charger: update it first");
   } else if (!s2oHardwareValid(hw, info ? info->chip : S2O_CHIP_UNKNOWN, &why)) {
     c.out = jsonFail(400, why);
   } else {

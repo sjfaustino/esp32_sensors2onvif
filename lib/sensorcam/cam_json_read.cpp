@@ -93,9 +93,13 @@ struct Reader {
       n = n * 10 + d;
     }
     if (at == start) return false;
-    if (at < s.size() && s[at] == '.') {  // the fraction, dropped
+    long long cents = 0;                  // the fraction's first two digits, kept in centi
+    if (at < s.size() && s[at] == '.') {  // the fraction, dropped from number
       size_t digits = ++at;
-      while (at < s.size() && s[at] >= '0' && s[at] <= '9') at++;
+      while (at < s.size() && s[at] >= '0' && s[at] <= '9') {
+        if (at - digits < 2) cents += (s[at] - '0') * (at == digits ? 10 : 1);
+        at++;
+      }
       if (at == digits) return false;
     }
     if (at < s.size() && (s[at] == 'e' || s[at] == 'E')) {  // the exponent, dropped
@@ -107,6 +111,7 @@ struct Reader {
     }
     v.type = CamJsonValue::NUMBER;
     v.number = negative ? -(long long)n : (long long)n;
+    v.centi = n > 92233720368547757ULL ? 0 : (negative ? -1 : 1) * ((long long)n * 100 + cents);  // 0 past what fits
     return true;
   }
   bool value(CamJsonValue& v, int depth) {

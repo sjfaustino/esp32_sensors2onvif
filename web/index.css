@@ -857,6 +857,11 @@ h2.sub {
   }
 }
 
+/* A forecast day whose battery runs low. */
+tr.lowDay td {
+  color: var(--danger);
+  font-weight: 600;
+}
 /* Events that open an explanation, a sensor's week, its battery, and the guides. */
 tr.explains {
   cursor: pointer;

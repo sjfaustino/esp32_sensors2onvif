@@ -170,6 +170,8 @@ HUB_WORDS = [
     ('lib/sensorcam/cam_webhook.cpp', r'.*', r'noteResult\(' + STRING),
     ('lib/sensorcam/cam_telegram.cpp', r'.*', r'result = ' + STRING),  # how the last Telegram message went
     ('lib/sensorcam/cam_checkin.cpp', r'result_ = [^;]*;', 'all'),  # how the outside check's last call went
+    ('lib/sensorcam/cam_solar.cpp', r'result_ = [^;]*;', 'all'),  # how reading the weather last went
+    ('lib/sensorcam/cam_solar.cpp', r'const char\* camChargeName\(.*?\n}\n', 'all'),  # a node's charging
     ('lib/sensorcam/cam_webhook.cpp', r'listenResult_ = status == 0[^;]*;', 'all'),  # why commands are not heard
     # how bringing in or testing the cameras, or reading the NVR for the Timeline, went: each finish call, whose strings
     # may hold a ";"

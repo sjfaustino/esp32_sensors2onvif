@@ -102,6 +102,9 @@ struct CamWebhook {
   // only with telegramDisarm as well.
   bool telegramCommands = false;
   bool telegramDisarm = false;
+  // Where the hub is, as "37.0194,-7.9304", for the sunshine forecast of nodes on solar power (cam_solar.h); empty for
+  // none. Read from Open-Meteo by Telegram's link, as the outside check is.
+  std::string place;
 };
 
 // An MQTT broker, through which Home Assistant finds the hub and its sensors by itself.
@@ -250,6 +253,8 @@ struct CamConfig {
   // A second, for listening for commands: each request waits up to CamWebhookSender::LISTEN_WAIT_S for one to come, so
   // it must not hold up the messages on the first. None, and commands are never heard.
   CamTelegramLink* telegramListen = nullptr;
+  // Open-Meteo's forecast address, which the place is added to; empty for no weather.
+  std::string weatherUrl = "https://api.open-meteo.com/v1/forecast";
   std::string fsRoot = "/littlefs";
   std::string webPassword;                       // when set, the web port requires Digest login as "admin"
   std::string hostName;                          // the name shown in the web menu, such as esp-alarmhub.local

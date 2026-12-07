@@ -68,6 +68,8 @@ std::string CamWeb::espNowJson() {
     j.num("longRange", node.settings.longRange).flag("inLongRange", info.longRange);
     j.flag("signalDropped", node.signalDropped).num("signalUsual", node.signalUsual != 0, node.signalUsual);
     j.flag("takesMore", info.takesMore).flag("testAsked", node.testAsked).num("testAgo", node.tested, (now - node.testAt) / 1000);
+    j.flag("takesSolar", info.takesSolar);
+    if (info.takesSolar) solarJson(j, id);
     // Its slowest alert of the past week, of the last few, with the sends it needed.
     const Node::AlertTime* slow = nullptr;
     int resent = 0;
@@ -112,6 +114,36 @@ std::string CamWeb::espNowJson() {
   }
   j.finish();
   return out;
+}
+
+// A node that says its charging: its battery's and panel's voltage, its charging, its last fortnight, and its forecast.
+void CamWeb::solarJson(CamJson& j, int id) {
+  const CamSensorTable::Node& node = table_.nodeOf(id);
+  const CamNodeInfo& info = node.info;
+  const S2oHardware& hw = info.hardware;
+  CamSolarForecast f = alarm_.solarForecast(id);
+  const std::vector<CamWeatherDay>& weather = alarm_.weatherDays();
+  int32_t today = alarm_.localDay(chip_->wallTime());
+  j.object("solar");
+  j.num("mv", info.millivolts != 0, info.millivolts).num("panelMv", info.panelMillivolts != 0, info.panelMillivolts);
+  j.str("charge", camChargeName(info.charge)).flag("chargeWired", hw.chargePin != S2O_PIN_NONE || hw.fullPin != S2O_PIN_NONE);
+  j.flag("weather", webhook_.weather().on()).flag("weatherRead", !weather.empty());
+  j.num("learnt", f.learnt).num("needed", CAM_SOLAR_LEARN_DAYS).flag("ready", f.ready);
+  j.num("useTenths", f.usePerDayTenths >= 0, f.usePerDayTenths).num("gainCenti", f.gainPerMjCenti >= 0, f.gainPerMjCenti);
+  j.num("fullFromCentiMj", f.fullFromCentiMj >= 0, f.fullFromCentiMj).num("withoutSun", f.daysWithoutSun >= 0, f.daysWithoutSun);
+  j.str("lowDate", f.lowDay != 0, f.lowDay ? camDateText(f.lowDay) : std::string()).num("missed", f.missed).flag("notCharging", f.notCharging);
+  j.flag("lowLogged", node.solarLow).flag("notChargingLogged", node.notCharging);
+  j.array("ahead");
+  for (const CamSolarForecast::Day& d : f.days) j.object().str("date", camDateText(d.day)).num("centiMj", d.centiMj).num("percent", d.percent).end();
+  j.end().array("past");
+  for (const CamSolarDay& d : node.solarDays) {
+    if (d.day < today - 14) continue;
+    const CamWeatherDay* w = camWeatherOn(weather, d.day);
+    j.object().str("date", camDateText(d.day)).num("low", d.low).num("high", d.high).num("last", d.last);
+    j.num("chargeMin", d.chargeMin).num("fullMin", d.fullMin).num("seenMin", d.seenMin).num("centiMj", w && w->centiMj >= 0, w ? w->centiMj : 0);
+    j.flag("today", d.day == today).end();
+  }
+  j.end().end();
 }
 
 void CamWeb::getDevice(const ApiRequest& r) {

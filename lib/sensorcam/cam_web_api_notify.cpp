@@ -11,6 +11,7 @@
 #include "cam_frames.h"
 #include "cam_net.h"
 #include "cam_soap.h"
+#include "cam_solar.h"
 #include "cam_web.h"
 #include "cam_server_internal.h"
 #include "cam_web_checks.h"
@@ -91,6 +92,47 @@ void CamWeb::postCheckIn(const ApiRequest& r) {
 void CamWeb::postCheckInTest(const ApiRequest& r) {
   HttpConn& c = r.c;
   c.out = webhook_.checkNow() ? jsonOk(JSON_OK) : jsonFail(400, "save the check's address first");
+}
+
+// The weather for the solar forecast (cam_solar.h): where the hub is, how its last reading went, and the days it has.
+void CamWeb::getWeather(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  const CamWeather& w = webhook_.weather();
+  int64_t at = w.resultAt();
+  std::string body = jsonObject([&](CamJson& j) {
+    j.str("place", webhook_.settings().place).flag("on", w.on()).flag("busy", w.busy()).str("last", w.result());
+    j.str("lastAt", at >= CAM_CLOCK_VALID_AFTER, at >= CAM_CLOCK_VALID_AFTER ? iso((time_t)at) : std::string());
+    j.str("today", alarm_.localDay(chip_->wallTime()) != 0, camDateText(alarm_.localDay(chip_->wallTime()))).array("days");
+    for (const CamWeatherDay& d : w.days())
+      j.object()
+          .str("date", camDateText(d.day))
+          .num("centiMj", d.centiMj >= 0, d.centiMj)
+          .num("sunrise", d.sunrise >= 0, d.sunrise)
+          .num("sunset", d.sunset >= 0, d.sunset)
+          .end();
+    j.end();
+  });
+  reply(c, 200, JSON_TYPE, body);
+}
+
+// Where the hub is: place as "37.0194,-7.9304", or empty with forget=1 for none.
+void CamWeb::postWeather(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  CamWebhook w = webhook_.settings();
+  std::string place = r.field("place");
+  if (!place.empty() || r.field("forget") == "1") w.place = place;
+  if (!camSettingValid("net.place", w.place)) {
+    c.out = jsonFail(400, "enter the latitude and longitude, as 37.0194,-7.9304, with up to 4 decimals");
+  } else {
+    bool ok = store_->webhookSave(w);
+    if (ok) webhook_.setSettings(w);
+    c.out = saved(ok, "could not save the place");
+  }
+}
+
+void CamWeb::postWeatherTest(const ApiRequest& r) {
+  HttpConn& c = r.c;
+  c.out = webhook_.weatherNow() ? jsonOk(JSON_OK) : jsonFail(400, "save the hub's place first");
 }
 
 void CamWeb::postWebhookTest(const ApiRequest& r) {

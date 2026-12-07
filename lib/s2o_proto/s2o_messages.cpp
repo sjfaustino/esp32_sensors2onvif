@@ -150,24 +150,38 @@ void s2oHardwareAsk(S2oKey key, const uint8_t nodeMac[6], uint8_t out[S2O_HARDWA
   s2oAddSignature(key, nodeMac, out, 1);
 }
 
-int s2oHardwareMessage(S2oKey key, const uint8_t nodeMac[6], const S2oHardware& hw, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more) {
+int s2oHardwareMessage(S2oKey key, const uint8_t nodeMac[6], const S2oHardware& hw, uint8_t out[S2O_HARDWARE_LEN_SOLAR], bool more, bool solar) {
   out[0] = S2O_HARDWARE;
   putHardware(out + 1, hw);
   int len = S2O_HARDWARE_BODY;
-  if (more) {
+  if (more || solar) {
     out[len++] = hw.sensor2;
     out[len++] = hw.sensor2Pin;
+  }
+  if (solar) {
+    out[len++] = hw.chargePin;
+    out[len++] = hw.fullPin;
+    out[len++] = hw.panelPin;
   }
   return s2oAddSignature(key, nodeMac, out, len);
 }
 
 bool s2oReadHardware(const uint8_t* d, int len, S2oHardware& out) {
-  if ((len != S2O_HARDWARE_BODY && len != S2O_HARDWARE_BODY_MORE) || d[0] != S2O_HARDWARE || !getHardware(d + 1, out)) return false;
-  if (len == S2O_HARDWARE_BODY_MORE) {
+  S2oHardware hw;  // what a shorter form leaves out is none
+  if ((len != S2O_HARDWARE_BODY && len != S2O_HARDWARE_BODY_MORE && len != S2O_HARDWARE_BODY_SOLAR) || d[0] != S2O_HARDWARE ||
+      !getHardware(d + 1, hw))
+    return false;
+  if (len >= S2O_HARDWARE_BODY_MORE) {
     if (d[S2O_HARDWARE_BODY] >= S2O_SENSOR_KINDS) return false;
-    out.sensor2 = d[S2O_HARDWARE_BODY];
-    out.sensor2Pin = d[S2O_HARDWARE_BODY + 1];
+    hw.sensor2 = d[S2O_HARDWARE_BODY];
+    hw.sensor2Pin = d[S2O_HARDWARE_BODY + 1];
   }
+  if (len == S2O_HARDWARE_BODY_SOLAR) {
+    hw.chargePin = d[S2O_HARDWARE_BODY_MORE];
+    hw.fullPin = d[S2O_HARDWARE_BODY_MORE + 1];
+    hw.panelPin = d[S2O_HARDWARE_BODY_MORE + 2];
+  }
+  out = hw;
   return true;
 }
 
@@ -191,9 +205,28 @@ bool s2oPinReadsBattery(uint16_t chip, uint8_t pin) {
   }
 }
 
+bool s2oPinReadsCharger(uint16_t chip, uint8_t pin) {
+  switch (chip) {
+    case S2O_CHIP_ESP32C6: return pin <= 23 && pin != 12 && pin != 13;                            // not USB's
+    case S2O_CHIP_ESP32C3: return pin <= 21 && (pin < 11 || pin > 17) && pin != 18 && pin != 19;  // not the flash's or USB's
+    case S2O_CHIP_ESP32S3: return pin <= 48 && pin != 19 && pin != 20 && (pin < 26 || pin > 37);  // nor the PSRAM's
+    case S2O_CHIP_ESP32: return pin <= 33 && (pin < 6 || pin > 11) && pin != 1 && pin != 3 && pin != 20 && pin != 24 && (pin < 28 || pin > 31);
+    default: return pin < 49;
+  }
+}
+
 bool s2oHardwareValid(const S2oHardware& hw, uint16_t chip, const char** why) {
   const char* fault = nullptr;
   bool tamper = hw.tamperPin != S2O_PIN_NONE, battery = hw.batteryPin != S2O_PIN_NONE, second = hw.sensor2 != S2O_SENSOR_NONE;
+  bool charge = hw.chargePin != S2O_PIN_NONE, full = hw.fullPin != S2O_PIN_NONE, panel = hw.panelPin != S2O_PIN_NONE;
+  // Every pin set, to find one used twice.
+  uint8_t pins[7];
+  int n = 0;
+  for (uint8_t p : {hw.sensorPin, hw.tamperPin, hw.batteryPin, hw.sensor2Pin, hw.chargePin, hw.fullPin, hw.panelPin})
+    if (p != S2O_PIN_NONE) pins[n++] = p;
+  bool twice = false;
+  for (int i = 0; i < n; i++)
+    for (int j = i + 1; j < n; j++) twice = twice || pins[i] == pins[j];
   if (hw.sensor < S2O_SENSOR_GENERIC_HIGH || hw.sensor >= S2O_SENSOR_KINDS || hw.cell >= S2O_CELL_KINDS)
     fault = "no such sensor or battery";
   else if (hw.sensorPin == S2O_PIN_NONE || !s2oPinWakes(chip, hw.sensorPin))
@@ -208,8 +241,13 @@ bool s2oHardwareValid(const S2oHardware& hw, uint16_t chip, const char** why) {
     fault = "the battery's pin cannot read a voltage on this chip";
   else if (battery != (hw.cell != S2O_CELL_NONE))
     fault = "a battery needs both its pin and its kind";
-  else if ((tamper && hw.tamperPin == hw.sensorPin) || (battery && (hw.batteryPin == hw.sensorPin || hw.batteryPin == hw.tamperPin)) ||
-           (second && (hw.sensor2Pin == hw.sensorPin || hw.sensor2Pin == hw.tamperPin || hw.sensor2Pin == hw.batteryPin)))
+  else if ((charge || full || panel) && !battery)
+    fault = "a solar charger needs the battery's pin and kind";
+  else if ((charge && !s2oPinReadsCharger(chip, hw.chargePin)) || (full && !s2oPinReadsCharger(chip, hw.fullPin)))
+    fault = "a charger's pin needs one with a pull-up on this chip";
+  else if (panel && !s2oPinReadsBattery(chip, hw.panelPin))
+    fault = "the panel's pin cannot read a voltage on this chip";
+  else if (twice)
     fault = "a pin is used twice";
   else if (chip == S2O_CHIP_ESP32 && tamper && hw.sensor == S2O_SENSOR_GENERIC_LOW)
     fault = "a classic ESP32 with a tamper switch needs a sensor whose output goes high";
@@ -256,6 +294,15 @@ int s2oInfoBody(const S2oInfo& info, uint8_t* out) {
       len += 2;
       out[len++] = info.hardware.sensor2;
       out[len++] = info.hardware.sensor2Pin;
+      if (info.takesSolar) {
+        put16(out + len, info.millivolts);
+        out[len + 2] = info.charge;
+        put16(out + len + 3, info.panelMillivolts);
+        out[len + 5] = info.hardware.chargePin;
+        out[len + 6] = info.hardware.fullPin;
+        out[len + 7] = info.hardware.panelPin;
+        len += 8;
+      }
     }
   }
   return len;
@@ -304,6 +351,16 @@ bool s2oReadInfo(const uint8_t* d, int len, S2oInfo& out) {
         info.takesMore = true;
         info.hardware.sensor2 = d[at + 3];
         info.hardware.sensor2Pin = d[at + 4];
+      }
+      if (rest >= 4 + S2O_INFO_EXTRAS_SOLAR) {
+        if (d[at + 7] >= S2O_CHARGE_KINDS) return false;
+        info.takesSolar = true;
+        info.millivolts = get16(d + at + 5);
+        info.charge = d[at + 7];
+        info.panelMillivolts = get16(d + at + 8);
+        info.hardware.chargePin = d[at + 10];
+        info.hardware.fullPin = d[at + 11];
+        info.hardware.panelPin = d[at + 12];
       }
       at = len;
     }

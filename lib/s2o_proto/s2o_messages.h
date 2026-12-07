@@ -99,6 +99,8 @@ bool s2oReadConfirmation(const uint8_t* body, int len, const S2oReport& r, S2oFo
 // signature) and the hub answers (S2O_HARDWARE: 11, the fields below, the signature). The node takes only a higher
 // number than it has, so a replay cannot set it back.
 //   number (u32), sensor (S2oSensorKind), sensor pin, tamper pin, battery pin (GPIO or S2O_PIN_NONE), cell
+// then to a node that takes more the second sensor and its pin, and to one that takes solar too, the solar charger's
+// CHRG and DONE outputs and the panel's voltage divider (GPIOs or S2O_PIN_NONE).
 enum S2oSensorKind : uint8_t {
   S2O_SENSOR_GENERIC_HIGH = 1,  // any output that goes high while it detects
   S2O_SENSOR_GENERIC_LOW,       // any output that goes low
@@ -124,19 +126,30 @@ struct S2oHardware {
   // A second sensor (input 3), S2O_SENSOR_NONE for none: only to a node that takes more, in the longer message.
   uint8_t sensor2 = 0;
   uint8_t sensor2Pin = S2O_PIN_NONE;
+  // A solar charger's outputs, both open-drain and low while so: CHRG while it charges, DONE once full (as a CN3791's),
+  // read with the chip's pull-up; and the panel's voltage through a divider of 2:1 (the upper resistor twice the
+  // lower), read as the battery's is. Only to a node that takes solar, in the longest message.
+  uint8_t chargePin = S2O_PIN_NONE;
+  uint8_t fullPin = S2O_PIN_NONE;
+  uint8_t panelPin = S2O_PIN_NONE;
   bool operator==(const S2oHardware& o) const {
     return number == o.number && sensor == o.sensor && sensorPin == o.sensorPin && tamperPin == o.tamperPin && batteryPin == o.batteryPin &&
-           cell == o.cell && sensor2 == o.sensor2 && sensor2Pin == o.sensor2Pin;
+           cell == o.cell && sensor2 == o.sensor2 && sensor2Pin == o.sensor2Pin && chargePin == o.chargePin && fullPin == o.fullPin &&
+           panelPin == o.panelPin;
   }
 };
 const uint8_t S2O_SENSOR_NONE = 0;
 const int S2O_HARDWARE_FIELDS = 9;
-const int S2O_HARDWARE_BODY = 1 + S2O_HARDWARE_FIELDS, S2O_HARDWARE_BODY_MORE = S2O_HARDWARE_BODY + 2;
-const int S2O_HARDWARE_LEN = S2O_HARDWARE_BODY + S2O_SIG_LEN, S2O_HARDWARE_LEN_MORE = S2O_HARDWARE_BODY_MORE + S2O_SIG_LEN;
+const int S2O_HARDWARE_BODY = 1 + S2O_HARDWARE_FIELDS, S2O_HARDWARE_BODY_MORE = S2O_HARDWARE_BODY + 2,
+          S2O_HARDWARE_BODY_SOLAR = S2O_HARDWARE_BODY_MORE + 3;
+const int S2O_HARDWARE_LEN = S2O_HARDWARE_BODY + S2O_SIG_LEN, S2O_HARDWARE_LEN_MORE = S2O_HARDWARE_BODY_MORE + S2O_SIG_LEN,
+          S2O_HARDWARE_LEN_SOLAR = S2O_HARDWARE_BODY_SOLAR + S2O_SIG_LEN;
 const int S2O_HARDWARE_ASK_LEN = 1 + S2O_SIG_LEN;
 void s2oHardwareAsk(S2oKey key, const uint8_t nodeMac[6], uint8_t out[S2O_HARDWARE_ASK_LEN]);
-// Its length. more: with the second sensor, only for a node that takes more.
-int s2oHardwareMessage(S2oKey key, const uint8_t nodeMac[6], const S2oHardware& hw, uint8_t out[S2O_HARDWARE_LEN_MORE], bool more = false);
+// Its length. more: with the second sensor, only for a node that takes more; solar: with the solar pins too, only for
+// a node that takes solar.
+int s2oHardwareMessage(S2oKey key, const uint8_t nodeMac[6], const S2oHardware& hw, uint8_t out[S2O_HARDWARE_LEN_SOLAR], bool more = false,
+                       bool solar = false);
 // The settings, without checking the signature; false for an unknown sensor or cell.
 bool s2oReadHardware(const uint8_t* body, int len, S2oHardware& out);
 // The chips the nodes run on, as their firmware headers name them.
@@ -146,8 +159,11 @@ const uint16_t S2O_CHIP_ESP32 = 0, S2O_CHIP_ESP32C3 = 5, S2O_CHIP_ESP32S3 = 9, S
 bool s2oPinWakes(uint16_t chip, uint8_t pin);
 // Whether a pin can read the battery while Wi-Fi runs: an ADC1 pin.
 bool s2oPinReadsBattery(uint16_t chip, uint8_t pin);
-// Whether these settings work on this chip: waking sensor and tamper pins, an ADC1 battery pin with its cell, no pin
-// twice, and on a classic ESP32 with a tamper switch an active-high sensor (it wakes on all pins alike). why says not.
+// Whether a pin can read a charger's output: one with a pull-up, not the flash's.
+bool s2oPinReadsCharger(uint16_t chip, uint8_t pin);
+// Whether these settings work on this chip: waking sensor and tamper pins, an ADC1 battery pin with its cell, charger
+// pins with pull-ups and an ADC1 panel pin, all with a battery, no pin twice, and on a classic ESP32 with a tamper
+// switch an active-high sensor (it wakes on all pins alike). why says not.
 bool s2oHardwareValid(const S2oHardware& hw, uint16_t chip, const char** why);
 
 // ---- node info, node to hub ----
@@ -186,14 +202,23 @@ struct S2oInfo {
   //   sends (u8): sends its last alert took until confirmed (1 first time, 0 none yet)
   //   lost (u16): unconfirmed alerts lost to power cuts since setup
   //   second sensor's kind and pin (u8 each): their presence says the node takes more
+  //   battery millivolts (u16, 0 unknown), charging (S2oCharge), panel millivolts (u16, 0 unknown), and the charger's
+  //   CHRG, DONE and panel pins it runs (u8 each): their presence says the node takes solar
   bool hasExtras = false;
   uint8_t sends = 0;
   uint16_t lost = 0;
-  bool takesMore = false;  // the extras said the second sensor, which the info's hardware then holds
+  bool takesMore = false;   // the extras said the second sensor, which the info's hardware then holds
+  bool takesSolar = false;  // the extras said the solar fields, and the info's hardware then holds the solar pins
+  uint16_t millivolts = 0;
+  uint8_t charge = 0;  // S2oCharge
+  uint16_t panelMillivolts = 0;
 };
-const int S2O_INFO_EXTRAS = 5, S2O_INFO_EXTRAS_FIRST = 3;  // with and without the second sensor
+// A solar charger's state, from its CHRG and DONE outputs: unknown without them wired.
+enum S2oCharge : uint8_t { S2O_CHARGE_UNKNOWN, S2O_CHARGE_OFF, S2O_CHARGE_ON, S2O_CHARGE_FULL, S2O_CHARGE_KINDS };
+// With the solar fields, with the second sensor, and with neither.
+const int S2O_INFO_EXTRAS_SOLAR = 13, S2O_INFO_EXTRAS = 5, S2O_INFO_EXTRAS_FIRST = 3;
 const int S2O_INFO_HEAD = 17;
-const int S2O_INFO_MAX = S2O_INFO_HEAD + 2 * (1 + S2O_TEXT_MAX) + S2O_HARDWARE_FIELDS + 4 + S2O_INFO_EXTRAS + S2O_SIG_LEN;
+const int S2O_INFO_MAX = S2O_INFO_HEAD + 2 * (1 + S2O_TEXT_MAX) + S2O_HARDWARE_FIELDS + 4 + S2O_INFO_EXTRAS_SOLAR + S2O_SIG_LEN;
 // Copies text into a field, cut to S2O_TEXT_MAX, non-printable bytes made '?'.
 void s2oSetText(char out[S2O_TEXT_MAX + 1], const char* text);
 int s2oInfoBody(const S2oInfo& info, uint8_t* out);

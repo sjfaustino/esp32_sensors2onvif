@@ -5788,3 +5788,199 @@ msgstr "Mensagens de {0} silenciadas durante 1 h. O NVR continua a gravar os seu
 msgctxt "message"
 msgid "{0}: messages muted, {1} more"
 msgstr "{0}: mensagens silenciadas, mais {1}"
+
+msgid "As a map gives it: in Google Maps, press and hold the place, and copy the two numbers. A few kilometres off is close enough."
+msgstr "Como um mapa os dá: no Google Maps, mantenha premido o local e copie os dois números. Alguns quilómetros de diferença chegam."
+
+msgid "For a node on solar power, the hub learns what each sunny day gives its battery and what each night takes, and forecasts the coming days from the sunshine forecast where the hub is, read from Open-Meteo, free, a few times a day. It warns you when a battery will run low, and when a panel stops charging on sunny days, as one covered, broken or stolen would. Without the place, it learns without the weather."
+msgstr "Para um nó a energia solar, o hub aprende o que cada dia de sol dá à bateria e o que cada noite gasta, e prevê os próximos dias pela previsão de sol onde o hub está, lida no Open-Meteo, grátis, algumas vezes por dia. Avisa quando uma bateria vai ficar fraca, e quando um painel deixa de carregar em dias de sol, como um tapado, partido ou roubado deixaria. Sem o local, aprende sem a meteorologia."
+
+msgid "Latitude, longitude"
+msgstr "Latitude, longitude"
+
+msgid "Read the weather now"
+msgstr "Ler a meteorologia agora"
+
+msgid "Weather, for solar nodes"
+msgstr "Meteorologia, para nós solares"
+
+msgid "A solar charger such as the CN3791 pulls its CHRG output low while it charges, and DONE once full: wire each straight to a pin. The panel's pin reads its voltage through two resistors, the upper twice the lower, such as 200k and 100k. All need the battery's pin."
+msgstr "Um carregador solar como o CN3791 põe a saída CHRG em baixo enquanto carrega, e a DONE quando está cheio: ligue cada uma diretamente a um pino. O pino do painel lê a tensão através de duas resistências, a de cima o dobro da de baixo, como 200k e 100k. Todos precisam do pino da bateria."
+
+msgid "Battery at its end"
+msgstr "Bateria no fim do dia"
+
+msgid "Charger's CHRG pin"
+msgstr "Pino CHRG do carregador"
+
+msgid "Charger's DONE pin"
+msgstr "Pino DONE do carregador"
+
+msgid "Charging"
+msgstr "Carga"
+
+msgid "Check the panel and its wire: it may be covered, dirty, broken or stolen."
+msgstr "Verifique o painel e o fio: pode estar tapado, sujo, partido ou ter sido roubado."
+
+msgid "Clean or turn the panel, or charge the battery. The sensor's page shows the forecast."
+msgstr "Limpe ou rode o painel, ou carregue a bateria. A página do sensor mostra a previsão."
+
+msgid "Days known"
+msgstr "Dias conhecidos"
+
+msgid "Forecast"
+msgstr "Previsão"
+
+msgid "From what its solar panel gave it on past days and the sunshine forecast for the coming ones, its battery will run low."
+msgstr "Pelo que o painel solar lhe deu nos dias passados e pela previsão de sol para os próximos, a bateria vai ficar fraca."
+
+msgid "Its solar panel did not charge the battery on sunny days, where it did before."
+msgstr "O painel solar não carregou a bateria em dias de sol, quando antes carregava."
+
+msgid "Last read"
+msgstr "Última leitura"
+
+msgid "Learning its days: {n} of {m} so far."
+msgstr "A aprender os seus dias: {n} de {m} até agora."
+
+msgid "No place saved"
+msgstr "Nenhum local guardado"
+
+msgid "Now"
+msgstr "Agora"
+
+msgid "Reading the weather…"
+msgstr "A ler a meteorologia…"
+
+msgid "Runs low"
+msgstr "Fica fraca"
+
+msgid "Saved. The weather is read now."
+msgstr "Guardado. A meteorologia é lida agora."
+
+msgid "Saved: no place, so no weather."
+msgstr "Guardado: sem local, por isso sem meteorologia."
+
+msgid "Set the hub's place on the Nodes page, for the sunshine forecast."
+msgstr "Indique o local do hub na página Nós, para a previsão de sol."
+
+msgid "Solar panel"
+msgstr "Painel solar"
+
+msgid "Solar panel's pin"
+msgstr "Pino do painel solar"
+
+msgid "Sunshine"
+msgstr "Sol"
+
+msgid "Sunshine today"
+msgstr "Sol hoje"
+
+msgid "The charger's CHRG pin"
+msgstr "O pino CHRG do carregador"
+
+msgid "The charger's DONE pin"
+msgstr "O pino DONE do carregador"
+
+msgid "The coming days"
+msgstr "Os próximos dias"
+
+msgid "The last days"
+msgstr "Os últimos dias"
+
+msgid "The solar panel's pin"
+msgstr "O pino do painel solar"
+
+msgid "The sun gives it"
+msgstr "O sol dá-lhe"
+
+msgid "Uses"
+msgstr "Gasta"
+
+msgid "Weather"
+msgstr "Meteorologia"
+
+msgid "a full battery, on days with {sun} or more"
+msgstr "a bateria cheia, em dias com {sun} ou mais"
+
+msgid "about {n}% a day"
+msgstr "cerca de {n}% por dia"
+
+msgid "about {n}% for each MJ/m² of sunshine"
+msgstr "cerca de {n}% por cada MJ/m² de sol"
+
+msgid "by {date}, with the forecast weather"
+msgstr "até {date}, com a meteorologia prevista"
+
+msgid "check its solar panel: it may be covered, dirty, broken or stolen"
+msgstr "verifique o painel solar: pode estar tapado, sujo, partido ou ter sido roubado"
+
+msgid "full"
+msgstr "cheia"
+
+msgid "its page shows the forecast; clean or turn the panel, or charge it"
+msgstr "a sua página mostra a previsão; limpe ou rode o painel, ou carregue-a"
+
+msgid "{n} solar panel not charging"
+msgstr "{n} painel solar sem carregar"
+
+msgid "battery to run low"
+msgstr "bateria a ficar fraca"
+
+msgid "charging"
+msgstr "a carregar"
+
+msgid "could not read its answer"
+msgstr "não foi possível ler a resposta"
+
+msgid "could not save the place"
+msgstr "não foi possível guardar o local"
+
+msgid "enter the latitude and longitude, as 37.0194,-7.9304, with up to 4 decimals"
+msgstr "introduza a latitude e a longitude, como 37.0194,-7.9304, com até 4 casas decimais"
+
+msgid "not charging"
+msgstr "sem carregar"
+
+msgid "read"
+msgstr "lida"
+
+msgid "save the hub's place first"
+msgstr "guarde primeiro o local do hub"
+
+msgid "this node's firmware cannot read a solar charger: update it first"
+msgstr "o firmware deste nó não lê um carregador solar: atualize-o primeiro"
+
+msgctxt "message"
+msgid "Its solar panel did not charge it on sunny days. It may be covered, dirty, broken or stolen."
+msgstr "O painel solar não o carregou em dias de sol. Pode estar tapado, sujo, partido ou ter sido roubado."
+
+msgctxt "message"
+msgid "With the sunshine forecast for the coming days, its battery will run low. Its page shows when."
+msgstr "Com a previsão de sol para os próximos dias, a bateria vai ficar fraca. A sua página mostra quando."
+
+msgctxt "message"
+msgid "battery to run low"
+msgstr "bateria a ficar fraca"
+
+msgctxt "message"
+msgid "not charging"
+msgstr "sem carregar"
+
+msgctxt "message"
+msgid "{0}: battery to run low"
+msgstr "{0}: bateria a ficar fraca"
+
+msgctxt "message"
+msgid "{0}: not charging"
+msgstr "{0}: sem carregar"
+
+msgid "none on {n} sunny day"
+msgid_plural "none on {n} sunny days in a row"
+msgstr[0] "nenhuma em {n} dia de sol"
+msgstr[1] "nenhuma em {n} dias de sol seguidos"
+
+msgid "lasts about {n} day without sun"
+msgid_plural "lasts about {n} days without sun"
+msgstr[0] "dura cerca de {n} dia sem sol"
+msgstr[1] "dura cerca de {n} dias sem sol"

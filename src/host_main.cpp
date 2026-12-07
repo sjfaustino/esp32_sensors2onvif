@@ -82,6 +82,9 @@ static void radio(SensorCamServer* hub, uint8_t last, uint32_t counter, uint8_t 
   hub->espNowPacket(mac, p, len + 8, rssi);
 }
 
+// Open-Meteo's stand-in: the PC build's weather address names weather.test, which goes to this port on the PC.
+static std::atomic<int> weatherPort{0};
+
 // Telegram, as the board's link is to it but over plain HTTP, to the test's pretend Telegram on telegram-port: each
 // request on a thread of its own, as the board's has a task, so a slow or missing Telegram never holds up the hub.
 class TestTelegram : public CamTelegramLink {
@@ -97,7 +100,12 @@ class TestTelegram : public CamTelegramLink {
       int status = 0;
       std::string answer;
       HttpUrl u;
-      if (parseHttpUrl(url, u))
+      bool parsed = parseHttpUrl(url, u);
+      if (parsed && u.host == "weather.test") {
+        u.host = "127.0.0.1";
+        u.port = (uint16_t)weatherPort.load();
+      }
+      if (parsed && u.port)
         exchange(u.host, u.port, "GET " + u.path + " HTTP/1.1\r\nHost: " + u.host + "\r\nConnection: close\r\n\r\n", timeoutMs, status, answer);
       std::lock_guard<std::mutex> done(lock_);
       status_ = status;
@@ -209,6 +217,8 @@ static bool control(SensorCamServer& hub, const std::string& command, std::strin
   } else if (command.compare(0, 14, "telegram-port ") == 0) {  // where the pretend Telegram listens; 0 for nowhere
     telegram.port = (int)strtol(command.c_str() + 14, nullptr, 10);
     telegramListen.port = telegram.port.load();
+  } else if (command.compare(0, 13, "weather-port ") == 0) {  // where the pretend Open-Meteo listens
+    weatherPort = (int)strtol(command.c_str() + 13, nullptr, 10);
   } else if (command == "end-alerts") {  // so the test need not wait out each hold
     hub.alarm().endAlerts();
   } else if (command == "forget-waiting") {  // so a test need not wait out the past events another left
@@ -505,6 +515,8 @@ int main(int argc, char** argv) {
   cfg.store = &store;
   cfg.telegram = &telegram;
   cfg.telegramListen = &telegramListen;
+  // Open-Meteo, which the tests stand in for over plain http, as the PC build has no TLS: see weather-port.
+  cfg.weatherUrl = "http://weather.test/v1/forecast";
   cfg.rtspPort = 18554;
   cfg.discoveryPort = 13702;
   cfg.serial = "0123456789ab";

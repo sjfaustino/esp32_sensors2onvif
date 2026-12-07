@@ -40,8 +40,14 @@ class CamAlarm {
   // cfg holds the start-up settings, which never change; what the pages change later is the part's own. It and the parts outlive the alarm.
   CamAlarm(const CamConfig& cfg, CamChip& chip, CamRadio& radio, CamStore& store, CamStorage& storage, CamSensorTable& table,
            const CamNodeImages& images, CamAlarmOutside& outside, CamMemoryFailures& failures, std::function<uint32_t()> millisFn);
-  void begin();             // reads the sensor table, the history and the alerts that were waiting
-  void tick(uint32_t now);  // alerts, health checks, saving and confirming: once a pass, before serving the network
+  void begin();  // reads the sensor table, the history and the alerts that were waiting
+  // The weather where the hub is, for the solar forecast; left unset, it is learnt and told without it.
+  void setWeather(const CamWeather* weather) { weather_ = weather; }
+  const std::vector<CamWeatherDay>& weatherDays() const;
+  // A node's solar forecast now: from its days, the weather and its battery now.
+  CamSolarForecast solarForecast(int id) const;
+  int32_t localDay(time_t t) const;  // the local day of a time, by the hub's clock; 0 when it is not set
+  void tick(uint32_t now);           // alerts, health checks, saving and confirming: once a pass, before serving the network
   void networkUp() { networkSeen_ = true; }
   time_t lastAlive() const { return lastAlive_; }        // the last time the previous run knew it was running; 0 when unknown
   void networkLost(uint32_t seconds);                    // on rejoining Wi-Fi after being off it, without a restart
@@ -160,6 +166,7 @@ class CamAlarm {
   void sealedPacket(const uint8_t mac[6], const uint8_t* data, int len, int8_t rssi);
   S2oForNode forNode(int id) const;  // what goes to a node with each confirmation
   void noteBattery(int id, uint8_t percent);
+  void noteSolar(int id);  // a reading of a node that says its charging, from its info, into its solar.txt
   uint32_t freshNumber();
 #ifdef CAM_TEST_HOOKS
  public:
@@ -175,6 +182,7 @@ class CamAlarm {
   CamStorage& storage_;
   CamSensorTable& table_;  // the alarm is the one part that changes it
   const CamNodeImages& images_;
+  const CamWeather* weather_ = nullptr;
   CamAlarmOutside& outside_;
   std::function<uint32_t()> millis_;
   CamMemoryFailures& failures_;

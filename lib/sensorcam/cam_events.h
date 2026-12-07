@@ -48,6 +48,8 @@ enum CamEventKind : uint8_t {
   CAM_EVENT_MUTED = 32,                // a sensor's alert messages muted for a while, from Telegram; the NVR still records its alerts
   CAM_EVENT_UNMUTED = 33,              // and on again before the time was up
   CAM_EVENT_WAS_YOU = 34,              // its last alert was caused by you, as said from Telegram
+  CAM_EVENT_SOLAR_LOW = 35,            // a node's battery is forecast to run low within the week's weather (cam_solar.h)
+  CAM_EVENT_NOT_CHARGING = 36,         // a node's solar panel did not charge it on sunny days: covered, broken or stolen
   CAM_EVENT_KIND_COUNT                 // not a kind: one more than the last, so code can go through them all
 };
 // The one name for each event, used by the history, the CSV file, the web page and the webhook.

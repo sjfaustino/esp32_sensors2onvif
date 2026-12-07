@@ -14,6 +14,7 @@ void runAlarmTests();
 void runRestartTests();
 void runConfirmTests();
 void runBoardTests();
+void runSolarTests();
 
 int main() {
   UNITY_BEGIN();
@@ -27,5 +28,6 @@ int main() {
   runRestartTests();
   runConfirmTests();
   runBoardTests();
+  runSolarTests();
   return UNITY_END();
 }

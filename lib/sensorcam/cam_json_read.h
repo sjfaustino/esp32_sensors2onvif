@@ -1,5 +1,5 @@
-// Reads JSON, as Telegram answers it: values in a small tree, whole numbers only (a fraction or exponent is read and
-// dropped), strings in UTF-8 with their escapes read. Nesting deeper than CAM_JSON_DEPTH is refused, so a reply cannot
+// Reads JSON, as Telegram answers it: values in a small tree, whole numbers (a fraction or exponent is read and
+// dropped, but centi keeps two decimals), strings in UTF-8 with their escapes read. Nesting deeper than CAM_JSON_DEPTH is refused, so a reply cannot
 // use up the stack.
 #pragma once
 #include <string>
@@ -13,6 +13,7 @@ struct CamJsonValue {
   Type type = NONE;  // NONE is JSON's null, and what get() gives for a member that is not there
   bool flag = false;
   long long number = 0;
+  long long centi = 0;  // the number a hundred times over, its fraction cut after two digits: 8.127 is 812
   std::string text;
   std::vector<CamJsonValue> items;                            // a list's
   std::vector<std::pair<std::string, CamJsonValue>> members;  // an object's, in order
