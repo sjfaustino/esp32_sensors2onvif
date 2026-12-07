@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from update_hub import Hub, password  # noqa: E402
 
 STACK_LEAST = 4096         # bytes the main loop's stack must keep free, after the heaviest requests
-MEMORY_LEAST = 100 * 1024  # bytes of memory free
+MEMORY_LEAST = 150 * 1024  # bytes of memory free, with Telegram listening; 122 KB before its TLS moved to PSRAM
 # The requests that go deepest into the loop's stack, as Device info's figure showed when it was first measured.
 HEAVY = ['/api/events.csv', '/api/overview', '/api/espnow', '/api/tree', '/api/health-history', '/events', '/api/info']
 

@@ -70,6 +70,9 @@ before that, a new minor version may change settings or the messages.
 
 ### Changed
 
+- The encrypted connections, to Telegram, the outside check and others, keep their memory in the board's PSRAM: with
+  Telegram commands on, the always-open listener took about 65 KB of the hub's main memory, and with a message and a
+  check at once the hub fell to 49 KB free. Main memory still serves when PSRAM is short.
 - The pages have a new look: the menu's open page a filled button, rounded cards with a soft shadow, and each section's
   title a coloured bar. **Look**, under Language, chooses Automatic, Light, Dark or Glass, frosted panels over a field
   of colour, kept on each device as its language is.

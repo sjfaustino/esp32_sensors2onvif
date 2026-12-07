@@ -6,7 +6,9 @@
 #include <Update.h>
 #include <WiFi.h>
 #include <esp_ota_ops.h>
+#include <esp_heap_caps.h>
 #include <esp_partition.h>
+#include <mbedtls/platform.h>
 #include "cam_restart_rules.h"
 #include "cam_server.h"
 #include "cam_timing.h"
@@ -23,6 +25,15 @@
 
 // The default 8 KB came within 1.1 KB of overflowing (Device info's least free stack; see loopStackLeast).
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
+// The encrypted connections' memory, about 33 KB each (Telegram's sender and listener, the outside check, updates), from
+// PSRAM: the framework's mbedTLS takes it from internal memory only, where the listener alone cost 65 KB. Internal
+// memory still serves when PSRAM is short, so a connection with an alert is not refused for that.
+static void* tlsCalloc(size_t n, size_t size) {
+  void* p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+static void tlsFree(void* p) { heap_caps_free(p); }  // frees from either, so memory taken before the change is freed too
 
 static SensorCamServer* server = nullptr;
 static std::string localIp() { return WiFi.localIP().toString().c_str(); }
@@ -241,6 +252,7 @@ static CamConfig makeConfig() {
 }
 
 void setup() {
+  if (psramFound()) mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);  // before Wi-Fi, whose security may use it
   deviceInfoBegin();
   restartBegin(&server);
   Serial.begin(115200);
