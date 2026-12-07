@@ -448,10 +448,10 @@ def test_settings_pages(page):
 
     # A node's own page, from its name on the Sensors page.
     page.click('#tree .nodeName a')
-    page.wait_for_selector('#ndFacts tr')
     node = SENSOR.split('/')[0]
+    # Its facts once drawn: a slow run can find the table still empty, or still another node's.
     check("a node's name on the Sensors page opens its own page", page.evaluate('location.hash') == '#node:' + node
-          and node in page.text_content('#ndFacts'), page.evaluate('location.hash'))
+          and page_wait(page, lambda: node in page.text_content('#ndFacts'), 15), page.evaluate('location.hash'))
     check('which shows each of its sensors', page_wait(page, lambda: page.locator('#ndSensors section').count() >= 1))
     # The first-hour checks' walk test button, on this page and in Getting started, says whether the walk test began.
     page.evaluate('n => walkTest(n)', node)
