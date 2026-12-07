@@ -204,7 +204,7 @@ void CamTelegramBot::button(const CamTelegramUpdate& u, const std::string& chat,
   const std::string& d = u.text;
   bool clockOk = now >= CAM_CLOCK_VALID_AFTER;
   if (!d.empty() && d[0] == 's') {
-    int channel = atoi(d.c_str() + 1);
+    int channel = (int)strtol(d.c_str() + 1, nullptr, 10);
     for (const CamBotCamera& c : h_.cameras())
       if (c.channel == channel) {
         snap(c, chat, &u);
@@ -234,7 +234,7 @@ void CamTelegramBot::button(const CamTelegramUpdate& u, const std::string& chat,
   } else if (!disarmAllowed) {
     m = camText("Disarming from Telegram is off: turn it on under Notifications, Telegram, on the hub's page.");
   } else {
-    uint32_t minutes = (uint32_t)atoi(d.c_str() + 1);
+    uint32_t minutes = (uint32_t)strtol(d.c_str() + 1, nullptr, 10);
     if (!h_.arm(CAM_DISARMED, minutes))
       m = "⚠️ " + std::string(camText("The change could not be saved; try again."));
     else
